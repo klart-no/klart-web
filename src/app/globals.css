@@ -49,6 +49,17 @@ h2 {
   outline: 3px solid #b3945a;
   outline-offset: 3px;
 }
+/* In the seating plan 1 SVG unit is 1 metre, so a normal focus outline becomes
+   metres wide and covers the table. Show focus with a gold border instead. */
+.room-map [role="button"]:focus,
+.room-map [role="button"]:focus-visible {
+  outline: none;
+}
+.room-map [role="button"]:focus-visible > rect,
+.room-map [role="button"]:focus-visible > circle {
+  stroke: #b3945a;
+  stroke-width: 0.08;
+}
 button:enabled,
 summary {
   cursor: pointer;
