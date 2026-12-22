@@ -1,0 +1,227 @@
+import { type Wedding, type Design, type Guest } from "@/lib/wedding";
+import { formatDate } from "@/lib/format";
+import { QRCodeSVG } from "qrcode.react";
+import { useState } from "react";
+
+const themes = ["Fjord", "Oliven", "Silke", "Midnatt"];
+const palette = ["#f4e4bf", "#415c46", "#873f50", "#ffe4a3"];
+type Details = Pick<
+  Wedding,
+  "couple" | "venue" | "event_date" | "greeting" | "deadline" | "invitation"
+>;
+export function Stationery({
+  w,
+  guest,
+  link,
+}: {
+  w: Details;
+  guest: string;
+  link?: string;
+}) {
+  const d = w.invitation || {};
+  const theme = Math.max(0, themes.indexOf(d.theme ?? ""));
+  return (
+    <article
+      className={"stationery design" + theme + (d.modern ? " modern" : "")}
+    >
+      <div className="rounded-[inherit] border border-current/40 px-5 py-10 sm:px-9">
+        <div
+          style={{
+            color: /^#[0-9a-f]{6}$/i.test(d.accent || "")
+              ? d.accent
+              : palette[theme],
+          }}
+        >
+          <div
+            aria-hidden="true"
+            className="mx-auto mb-6 flex h-9 w-16 justify-center"
+          >
+            <span className="size-9 shrink-0 rounded-full border-2" />
+            <span className="-ml-3 size-9 shrink-0 rounded-full border-2" />
+          </div>
+          <p className="eyebrow">{d.heading || "Vi gifter oss"}</p>
+          <h1 className="my-5 text-4xl sm:text-5xl">{w.couple}</h1>
+        </div>
+        <p className="text-lg font-medium">
+          {formatDate(w.event_date)}
+          {d.time && " · kl. " + d.time}
+        </p>
+        <p>{w.venue}</p>
+        <div className="mx-auto my-6 w-12 border-t border-current/50" />
+        <p className="font-serif text-2xl">Kjære {guest}</p>
+        <p className="mt-3 whitespace-pre-line">{w.greeting}</p>
+        {d.details && (
+          <p className="mt-5 whitespace-pre-line text-sm">{d.details}</p>
+        )}
+        {link && (
+          <QRCodeSVG
+            title="Personlig svarlenke"
+            value={link}
+            size={136}
+            marginSize={4}
+            className="mx-auto mt-6"
+          />
+        )}
+        <p className="mt-5 text-sm">
+          {link ? "Skann for å svare · " : ""}Svar innen{" "}
+          {formatDate(w.deadline || w.event_date)}
+        </p>
+      </div>
+    </article>
+  );
+}
+export function Designer({
+  w,
+  guests,
+  demo,
+  save,
+  busy,
+}: {
+  w: Wedding;
+  guests: Guest[];
+  demo: boolean;
+  busy: boolean;
+  save: (w: Wedding) => Promise<boolean>;
+}) {
+  const [d, set] = useState<Design>(w.invitation || {});
+  const [text, write] = useState(w.greeting);
+  const [id, pick] = useState("");
+  const [saved, mark] = useState(false);
+  const current = guests.find((g) => g.id === id);
+  const draft = { ...w, invitation: d, greeting: text };
+  const update = (v: Design) => {
+    set({ ...d, ...v });
+    mark(false);
+  };
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-2">
+      <form
+        className="panel space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          mark(await save(draft));
+        }}
+      >
+        <h2 className="text-3xl">Utform invitasjonen</h2>
+        <p className="text-sm">
+          Endringene gjelder alle personlige invitasjoner, også lenker du har
+          delt.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          {themes.map((t, i) => (
+            <button
+              type="button"
+              className={
+                "design" +
+                i +
+                " rounded-xl border p-4 font-serif text-xl aria-pressed:ring-2 aria-pressed:ring-gold-500"
+              }
+              aria-pressed={(d.theme || "Fjord") === t}
+              key={t}
+              onClick={() => update({ theme: t, accent: palette[i] })}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <label>
+            Skrift
+            <select
+              value={d.modern ? "modern" : "classic"}
+              onChange={(e) => update({ modern: e.target.value === "modern" })}
+            >
+              <option value="classic">Klassisk</option>
+              <option value="modern">Moderne</option>
+            </select>
+          </label>
+          <label>
+            Tittelfarge
+            <input
+              className="h-[52px]"
+              type="color"
+              value={d.accent || palette[0]}
+              onChange={(e) => update({ accent: e.target.value })}
+            />
+          </label>
+          <label>
+            Overskrift
+            <input
+              maxLength={55}
+              value={d.heading || ""}
+              placeholder="Vi gifter oss"
+              onChange={(e) => update({ heading: e.target.value })}
+            />
+          </label>
+          <label>
+            Klokkeslett
+            <input
+              type="time"
+              value={d.time || ""}
+              onChange={(e) => update({ time: e.target.value })}
+            />
+          </label>
+        </div>
+        <label>
+          Hilsen
+          <textarea
+            maxLength={800}
+            rows={3}
+            value={text}
+            onChange={(e) => {
+              write(e.target.value);
+              mark(false);
+            }}
+          />
+        </label>
+        <label>
+          Praktisk informasjon
+          <textarea
+            maxLength={600}
+            placeholder="Antrekk, transport og overnatting"
+            value={d.details || ""}
+            onChange={(e) => update({ details: e.target.value })}
+          />
+        </label>
+        <button className="primary" disabled={busy}>
+          Lagre invitasjon
+        </button>{" "}
+        {saved && <span role="status">Lagret</span>}
+      </form>
+      <div className="space-y-4">
+        <label>
+          Forhåndsvis for
+          <select value={id} onChange={(e) => pick(e.target.value)}>
+            <option value="">Eksempel uten QR-kode</option>
+            {guests.map((g) => (
+              <option value={g.id} key={g.id}>
+                {g.guest_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="print-sheet">
+          <Stationery
+            w={draft}
+            guest={current?.guest_name || "gjester"}
+            link={
+              current
+                ? location.origin +
+                  "/invitasjon#" +
+                  (demo ? "demo-" : "") +
+                  current.token
+                : undefined
+            }
+          />
+        </div>
+        <button className="minor" onClick={() => window.print()}>
+          Skriv ut / lagre som PDF
+        </button>
+        <p className="text-sm">
+          Velg en gjest for å få med riktig QR-kode. Husk å lagre før du deler.
+          {demo && " Demokoder virker bare i denne nettleseren."}
+        </p>
+      </div>
+    </div>
+  );
+}

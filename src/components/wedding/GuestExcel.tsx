@@ -1,0 +1,273 @@
+import { useState } from "react";
+import type { Guest } from "@/lib/wedding";
+import { people, type Room } from "@/lib/floor";
+export default function GuestExcel({
+  guests,
+  room,
+  add,
+  busy,
+}: {
+  guests: Guest[];
+  room?: Room | null;
+  add: (rows: Guest[]) => Promise<boolean>;
+  busy: boolean;
+}) {
+  const [rows, preview] = useState<Guest[]>([]);
+  const [message, tell] = useState("");
+  const [working, wait] = useState(false);
+  const [errors, report] = useState<string[]>([]);
+  async function download(template: boolean) {
+    wait(true);
+    try {
+      const { Workbook } = await import("exceljs");
+      const wb = new Workbook(),
+        ws = wb.addWorksheet("Gjesteliste", {
+          views: [{ state: "frozen", ySplit: 1 }],
+        });
+      ws.columns = [
+        "Navn",
+        "Inviterte",
+        "Kommer",
+        "Status",
+        "Hilsen",
+        "Bord og plass",
+      ].map((header, i) => ({ header, width: [34, 15, 14, 20, 45, 46][i] }));
+      const owners = people(guests);
+      if (!template)
+        for (const g of guests)
+          ws.addRow([
+            g.guest_name,
+            g.seats,
+            g.attending,
+            g.attending === null
+              ? "Venter"
+              : g.attending
+                ? "Kommer"
+                : "Kommer ikke",
+            g.note,
+            room?.items
+              .flatMap((t) =>
+                t.places.map((id, i) =>
+                  owners.some((p) => p.id === id && p.house === g.id)
+                    ? t.label + " · " + (i + 1)
+                    : "",
+                ),
+              )
+              .filter(Boolean)
+              .join(", ") || "",
+          ]);
+      ws.getRow(1).eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FF13213A" },
+        };
+      });
+      ws.autoFilter = "A1:F1";
+      const file = new Blob([await wb.xlsx.writeBuffer()], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const a = document.createElement("a");
+      a.download = template ? "Gjestemal.xlsx" : "Gjesteliste.xlsx";
+      a.href = URL.createObjectURL(file);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    } catch {
+      tell("Kunne ikke opprette Excel-filen.");
+    } finally {
+      wait(false);
+    }
+  }
+  async function read(file: File) {
+    preview([]);
+    report([]);
+    tell("");
+    wait(true);
+    try {
+      if (file.size > 3000000 || !file.name.toLowerCase().endsWith(".xlsx"))
+        throw Error();
+      const { Workbook } = await import("exceljs");
+      const wb = new Workbook();
+      await wb.xlsx.load(await file.arrayBuffer());
+      const ws = wb.worksheets[0];
+      if (!ws || ws.rowCount > 1001) throw Error();
+      const headings = Array.from(
+        { length: Math.min(ws.columnCount, 40) },
+        (_, i) =>
+          ws
+            .getCell(1, i + 1)
+            .text.trim()
+            .toLowerCase(),
+      );
+      const col = (...options: string[]) =>
+        headings.findIndex((x) => options.includes(x)) + 1;
+      const name = col("navn", "name", "gjest"),
+        seats = col("inviterte", "antall", "seats"),
+        attending = col("kommer", "attending"),
+        note = col("hilsen", "note");
+      if (!name) {
+        tell("Mangler kolonnen Navn på første rad.");
+        return;
+      }
+      const key = (x: string) =>
+        x.trim().replace(/\s+/g, " ").toLocaleLowerCase("nb-NO");
+      const seen = new Set(guests.map((g) => key(g.guest_name)));
+      const result: Guest[] = [],
+        warnings: string[] = [];
+      ws.eachRow((row, index) => {
+        if (index === 1) return;
+        function val(i: number) {
+          if (!i) return "";
+          const v = row.getCell(i).value;
+          return v === null
+            ? ""
+            : typeof v === "number" || typeof v === "string"
+              ? String(v).trim()
+              : null;
+        }
+        const n = val(name),
+          s = val(seats),
+          a = val(attending),
+          message = val(note);
+        const count = s === "" ? 1 : Number(s);
+        const reply = a === "" ? null : Number(a);
+        if (
+          !n ||
+          n.length > 100 ||
+          message === null ||
+          message.length > 500 ||
+          a === null ||
+          !Number.isInteger(count) ||
+          count < 1 ||
+          count > 12 ||
+          (reply !== null &&
+            (!Number.isInteger(reply) || reply < 0 || reply > count))
+        ) {
+          warnings.push(
+            "Rad " +
+              index +
+              " · Sjekk navn og antall. Bruk vanlig tekst og heltall.",
+          );
+          return;
+        }
+        if (seen.has(key(n))) {
+          warnings.push("Rad " + index + " · " + n + " finnes allerede.");
+          return;
+        }
+        seen.add(key(n));
+        result.push({
+          guest_name: n,
+          seats: count,
+          attending: reply,
+          note: message,
+          id: crypto.randomUUID(),
+          token: crypto.randomUUID(),
+        });
+      });
+      report(warnings);
+      preview(result);
+      tell(
+        result.length +
+          " nye invitasjoner · " +
+          warnings.length +
+          " rader hoppet over",
+      );
+    } catch {
+      tell(
+        "Bruk en .xlsx-fil på maks 3 MB med opptil 1 000 rader. Last ned malen for å se formatet.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <details className="panel">
+      <summary className="font-semibold">
+        Importer eller eksporter Excel
+      </summary>
+      <div className="mt-4 space-y-4">
+        <div className="flex flex-wrap gap-4">
+          <button
+            className="secondary"
+            disabled={working}
+            onClick={() => download(true)}
+          >
+            Last ned mal
+          </button>
+          <button
+            className="secondary"
+            disabled={working}
+            onClick={() => download(false)}
+          >
+            Eksporter gjesteliste
+          </button>
+        </div>
+        <p className="text-sm">
+          Én rad per husstand. Skriv navn, antall inviterte (1–12) og eventuelt
+          antall som kommer. Tomt svar betyr «Venter». Eksisterende navn hoppes
+          over. Bruk ulike navn for navnebrødre.
+        </p>
+        <label>
+          Velg Excel-fil
+          <input
+            type="file"
+            accept=".xlsx"
+            disabled={working || busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void read(f);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <p role="status">{working ? "Behandler fil …" : message}</p>
+        {errors.length > 0 && (
+          <ul className="max-h-36 overflow-auto text-sm text-red-800">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
+        {rows.length > 0 && (
+          <>
+            <ul className="max-h-44 overflow-auto">
+              {rows.map((g) => (
+                <li key={g.id}>
+                  {g.guest_name} · {g.seats} invitert ·{" "}
+                  {g.attending ?? "Venter"}
+                </li>
+              ))}
+            </ul>
+            <button
+              disabled={busy || rows.length + guests.length > 1000}
+              className="primary"
+              onClick={async () => {
+                if (await add(rows)) {
+                  tell(rows.length + " invitasjoner lagt til.");
+                  preview([]);
+                  report([]);
+                }
+              }}
+            >
+              Importer {rows.length} invitasjoner
+            </button>
+            {rows.length + guests.length > 1000 && (
+              <p>Maks 1 000 husstander per bryllup.</p>
+            )}{" "}
+            <button
+              className="minor"
+              onClick={() => {
+                preview([]);
+                report([]);
+                tell("");
+              }}
+            >
+              Avbryt
+            </button>
+          </>
+        )}
+      </div>
+    </details>
+  );
+}

@@ -1,6 +1,17 @@
 export type Cost = { name: string; fixed: number; per: number };
 export type Task = { name: string; done: boolean };
+export type Design = {
+  theme?: string;
+  heading?: string;
+  time?: string;
+  details?: string;
+  accent?: string;
+  modern?: boolean;
+};
 export type Wedding = {
+  invitation?: Design;
+  album_token?: string | null;
+  seating?: import("./floor").Room | null;
   couple: string;
   event_date: string;
   venue: string;
@@ -20,7 +31,7 @@ export type Guest = {
 };
 export type Invite = Pick<
   Wedding,
-  "couple" | "event_date" | "venue" | "greeting"
+  "couple" | "event_date" | "venue" | "greeting" | "invitation"
 > &
   Pick<Guest, "guest_name" | "attending" | "seats" | "note"> & {
     deadline: string;

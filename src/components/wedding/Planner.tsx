@@ -117,9 +117,23 @@ export default function Planner({ configured }: { configured: boolean }) {
   function save(wedding: Wedding) {
     return run(async () => {
       if (!demo && db) {
-        const { error } = await db
-          .from("no_weddings")
-          .upsert({ ...wedding, owner_id: owner });
+        const updates = Object.fromEntries(
+          Object.entries(wedding).filter(
+            ([k, v]) =>
+              k !== "owner_id" &&
+              (!plan || v !== plan.wedding[k as keyof Wedding]),
+          ),
+        );
+        const { error } = plan
+          ? await db
+              .from("no_weddings")
+              .update(updates)
+              .eq("owner_id", owner)
+              .select("owner_id")
+              .single()
+          : await db
+              .from("no_weddings")
+              .insert({ ...wedding, owner_id: owner });
         if (error) throw error;
       }
       if (demo)
@@ -128,6 +142,21 @@ export default function Planner({ configured }: { configured: boolean }) {
           JSON.stringify({ wedding, guests: plan?.guests ?? [] }),
         );
       setPlan((old) => ({ wedding, guests: old?.guests ?? [] }));
+    });
+  }
+  function importGuests(rows: Guest[]) {
+    return run(async () => {
+      if (!plan || !rows.length || plan.guests.length + rows.length > 1000)
+        throw Error();
+      if (!demo && db) {
+        const { error } = await db
+          .from("no_guests")
+          .insert(rows.map((g) => ({ ...g, owner_id: owner })));
+        if (error) throw error;
+      }
+      const next = { ...plan, guests: [...plan.guests, ...rows] };
+      if (demo) localStorage.setItem(demoKey, JSON.stringify(next));
+      setPlan(next);
     });
   }
   function change(guest: Guest, action: "add" | "remove" | "renew") {
@@ -298,6 +327,7 @@ export default function Planner({ configured }: { configured: boolean }) {
             onClick={() => {
               if (confirm("Tilbakestille demoen?")) {
                 localStorage.removeItem(demoKey);
+                localStorage.removeItem("nordic-album-demo");
                 setOwner("");
                 setPlan(null);
               }
@@ -316,6 +346,7 @@ export default function Planner({ configured }: { configured: boolean }) {
           busy={busy}
           save={save}
           change={change}
+          importGuests={importGuests}
           demo={demo}
         />
       ) : (

@@ -1,4 +1,5 @@
 "use client";
+import { Stationery } from "@/components/wedding/Stationery";
 import { useState, useEffect } from "react";
 import { demoKey, type Plan, type Invite, today } from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
@@ -77,15 +78,8 @@ export default function Invitation() {
     );
   return (
     <section className="planner mx-auto max-w-2xl overflow-hidden rounded-3xl bg-white text-center shadow-sm">
-      <header className="wedding-photo p-9 text-white sm:py-16">
-        <p className="eyebrow">Vi gifter oss</p>
-        <h1 className="my-5 text-5xl">{info.couple}</h1>
-        <p>{formatDate(info.event_date)}</p>
-        <p>{info.venue}</p>
-      </header>
+      <Stationery w={info} guest={info.guest_name} />
       <div className="p-6 sm:p-10">
-        <h2 className="text-3xl">Kjære {info.guest_name}</h2>
-        <p className="my-4 whitespace-pre-line">{info.greeting}</p>
         {info.closed ? (
           <p>Svarfristen er utløpt. Ta kontakt med brudeparet.</p>
         ) : saved ? (

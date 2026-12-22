@@ -1,0 +1,408 @@
+"use client";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { QRCodeCanvas } from "qrcode.react";
+import { demoKey, type Plan, type Wedding } from "@/lib/wedding";
+type Photo = { name: string; pending: boolean; url: string };
+type Gallery = { couple: string; photos: Photo[] };
+type Action = "list" | "prepare" | "upload" | "approve" | "delete";
+async function compress(file: File, demo: boolean) {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    file.size > 22000000
+  )
+    throw Error("Velg JPG, PNG eller WebP på opptil 22 MB.");
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw Error("Kunne ikke lese bildet.");
+  });
+  const ratio = Math.min(
+    1,
+    (demo ? 750 : 2200) / Math.max(bitmap.width, bitmap.height),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * ratio);
+  canvas.height = Math.round(bitmap.height * ratio);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (b) =>
+        b && b.size < 3900000
+          ? resolve(b)
+          : reject(Error("Bildet ble for stort.")),
+      "image/jpeg",
+      demo ? 0.68 : 0.85,
+    ),
+  );
+}
+async function request(
+  token: string,
+  owner: boolean,
+  action: Action,
+  photo?: Photo,
+  file?: Blob,
+): Promise<Gallery> {
+  if (token.startsWith("demo-")) {
+    const plan: Plan = JSON.parse(localStorage.getItem(demoKey) || "null");
+    if (!plan || plan.wedding.album_token !== token.slice(5))
+      throw Error("Demokoden virker kun i nettleseren der den ble laget.");
+    const key = "nordic-album-demo";
+    let photos: Photo[] = JSON.parse(localStorage.getItem(key) || "[]");
+    if (action === "upload" && file) {
+      const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      photos.unshift({
+        name: crypto.randomUUID() + ".jpg",
+        pending: !owner,
+        url,
+      });
+    }
+    if (photo && owner)
+      photos =
+        action === "approve"
+          ? photos.map((p) =>
+              p.name === photo.name ? { ...p, pending: false } : p,
+            )
+          : photos.filter((p) => p.name !== photo.name);
+    if (action !== "list")
+      try {
+        localStorage.setItem(key, JSON.stringify(photos));
+      } catch {
+        throw Error("Demoen er full. Slett noen bilder og prøv igjen.");
+      }
+    return {
+      couple: plan.wedding.couple,
+      photos: photos.filter((p) => owner || !p.pending),
+    };
+  }
+  const f = new FormData();
+  f.set("token", token);
+  f.set("owner", owner ? "yes" : "no");
+  f.set("action", action);
+  if (photo) {
+    f.set("name", photo.name);
+    f.set("pending", photo.pending ? "yes" : "no");
+  }
+  if (file) f.set("file", file, "bilde.jpg");
+  const r = await fetch("/api/album", { method: "POST", body: f });
+  if (!r.ok)
+    throw Error(
+      r.status === 404
+        ? "Albumlenken er ikke lenger gyldig."
+        : r.status === 409
+          ? "Albumet har nådd grensen på 500 bilder."
+          : r.status === 401
+            ? "Last inn siden på nytt og logg inn."
+            : "Kunne ikke åpne eller oppdatere albumet. Prøv igjen.",
+    );
+  return r.json();
+}
+export function Gallery({
+  token,
+  owner = false,
+}: {
+  token: string;
+  owner?: boolean;
+}) {
+  const [data, show] = useState<Gallery | null>(null),
+    [error, fail] = useState(""),
+    [notice, tell] = useState(""),
+    [busy, working] = useState(false);
+  const [photo, view] = useState<Photo | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const url = location.origin + "/album#" + token;
+  const refresh = useCallback(async () => {
+    try {
+      if (owner) await request(token, true, "prepare");
+      const result = await request(token, owner, "list");
+      show(result);
+      fail("");
+    } catch (e) {
+      show(null);
+      fail(e instanceof Error ? e.message : "Kunne ikke hente albumet.");
+    }
+  }, [owner, token]);
+  useEffect(() => {
+    void refresh();
+    const sync = () => {
+      if (!document.hidden) void refresh();
+    };
+    const timer = setInterval(sync, 60000);
+    window.addEventListener("storage", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("storage", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [refresh]);
+  async function process(task: () => Promise<void>) {
+    working(true);
+    fail("");
+    tell("");
+    try {
+      await task();
+      await refresh();
+    } catch (e) {
+      fail(e instanceof Error ? e.message : "Prøv igjen.");
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <div className="space-y-5">
+      {data && (
+        <section className="panel flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-xl space-y-4">
+            <p className="eyebrow">Felles fotoalbum</p>
+            <h2 className="text-3xl">{data.couple}</h2>
+            {owner ? (
+              <p>
+                Alle med albumlenken kan laste opp og se godkjente bilder. Skriv
+                ut koden til bordene. I forhåndsvisningen trengs også
+                nettstedets passord.
+              </p>
+            ) : (
+              <p>
+                Del øyeblikkene fra feiringen. Brudeparet godkjenner bildene før
+                de vises i albumet.
+              </p>
+            )}
+            <p className="text-sm text-stone-600">
+              Del bare bilder du har tillatelse til å dele. Bildene lagres som
+              komprimerte kopier. Behold originalene.
+            </p>
+            <label>
+              Legg til bilder
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                disabled={busy}
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  if (!files.length) return;
+                  void process(async () => {
+                    let count = 0;
+                    for (const file of files) {
+                      tell("Laster opp " + (count + 1) + " av " + files.length);
+                      await request(
+                        token,
+                        owner,
+                        "upload",
+                        undefined,
+                        await compress(file, token.startsWith("demo-")),
+                      );
+                      count++;
+                    }
+                    tell(
+                      count +
+                        " bilder " +
+                        (owner ? "lagt til." : "sendt til godkjenning."),
+                    );
+                  });
+                }}
+              />
+            </label>
+          </div>
+          {owner && (
+            <div className="mx-auto text-center">
+              <div className="print-sheet text-center">
+                <p className="font-serif text-2xl">Del dine bilder</p>
+                <p>{data.couple}</p>
+                <QRCodeCanvas
+                  size={900}
+                  style={{ width: 190, height: 190, margin: "auto" }}
+                  marginSize={4}
+                  value={url}
+                  ref={canvas}
+                  title="Albumkode"
+                />
+                <p>Skann for å åpne albumet</p>
+              </div>
+              <div className="mt-3 flex flex-wrap justify-center gap-4">
+                <button className="minor" onClick={() => window.print()}>
+                  Skriv ut
+                </button>
+                <button
+                  className="minor"
+                  onClick={() => {
+                    const a = document.createElement("a");
+                    a.href = canvas.current!.toDataURL();
+                    a.download = "Album-QR.png";
+                    a.click();
+                  }}
+                >
+                  Last ned QR
+                </button>
+                <a
+                  className="minor"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={url}
+                >
+                  Åpne som gjest
+                </a>
+                <button
+                  className="minor"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      tell("Lenken er kopiert.");
+                    } catch {
+                      tell("Åpne som gjest og kopier adressen.");
+                    }
+                  }}
+                >
+                  Kopier lenke
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      <button className="minor" disabled={busy} onClick={() => void refresh()}>
+        Oppdater album
+      </button>
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {data && !data.photos.length && <p>Ingen bilder ennå.</p>}
+      {data &&
+        [true, false].map((pending) => {
+          const group = data.photos.filter((p) => p.pending === pending);
+          return group.length ? (
+            <section key={String(pending)}>
+              <h3 className="mb-3 text-xl">
+                {pending ? "Venter på godkjenning" : "Delte bilder"} ·{" "}
+                {group.length}
+              </h3>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+                {group.map((p, i) => (
+                  <div
+                    key={p.name}
+                    className="overflow-hidden rounded-xl bg-white"
+                  >
+                    <button className="block w-full" onClick={() => view(p)}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        className="aspect-square w-full object-cover"
+                        loading="lazy"
+                        alt={"Vis bilde " + (i + 1)}
+                        src={p.url}
+                      />
+                    </button>
+                    {owner && (
+                      <div className="flex flex-wrap justify-around gap-3 p-3">
+                        {pending && (
+                          <button
+                            disabled={busy}
+                            className="minor"
+                            onClick={() =>
+                              process(async () => {
+                                await request(token, true, "approve", p);
+                              })
+                            }
+                          >
+                            Godkjenn
+                          </button>
+                        )}
+                        <button
+                          className="minor"
+                          disabled={busy}
+                          onClick={() => {
+                            if (confirm("Slette bildet permanent?"))
+                              void process(async () => {
+                                await request(token, true, "delete", p);
+                              });
+                          }}
+                        >
+                          Slett
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null;
+        })}
+      {photo && (
+        <dialog
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onClose={() => view(null)}
+          className="m-auto max-h-[90dvh] rounded-xl p-4 backdrop:bg-navy-950/80"
+        >
+          <button className="minor mb-3" onClick={() => view(null)}>
+            Lukk
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={photo.url}
+            alt="Bryllupsbilde"
+            className="max-h-[76dvh] object-contain"
+          />
+        </dialog>
+      )}
+    </div>
+  );
+}
+export default function Album({
+  w,
+  save,
+  demo,
+  busy,
+}: {
+  w: Wedding;
+  save: (w: Wedding) => Promise<boolean>;
+  demo: boolean;
+  busy: boolean;
+}) {
+  const token = w.album_token;
+  return (
+    <div className="space-y-5">
+      {token ? (
+        <Gallery key={token} token={(demo ? "demo-" : "") + token} owner />
+      ) : (
+        <div className="panel space-y-4">
+          <h2 className="text-3xl">Samle gjestenes bilder</h2>
+          <p>
+            Lag én felles QR-kode for hele bryllupet. Du godkjenner bildene før
+            de deles med andre gjester.
+          </p>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => save({ ...w, album_token: crypto.randomUUID() })}
+          >
+            Opprett fotoalbum
+          </button>
+        </div>
+      )}
+      {token && (
+        <button
+          className="minor"
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm(
+                "Erstatt albumlenken? Gamle QR-koder slutter å virke. Allerede åpne bildelenker kan virke i inntil 10 minutter.",
+              )
+            )
+              void save({ ...w, album_token: crypto.randomUUID() });
+          }}
+        >
+          Bytt albumlenke og QR-kode
+        </button>
+      )}
+    </div>
+  );
+}
