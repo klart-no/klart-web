@@ -1,6 +1,11 @@
 # Mitt bryllup
 
-Run the migration in `migrations/202612220001_wedding_planner.sql` once in the NordicOccasions Supabase project. It creates two new tables, two owner policies and a restricted function. The application checks this function before offering signup. Demo data always stays in the current browser.
+Run **both** migrations once, in this order, in the NordicOccasions Supabase project (SQL editor):
+
+1. `migrations/202612220001_wedding_planner.sql`: two new tables, two owner policies and a restricted function.
+2. `migrations/202612220002_wedding_studio.sql`: invitation design, seating plan and photo album columns. Without it, saving designs, seating plans and albums fails.
+
+Manually registered replies and "Ta med gjester som ikke har svart" in the seating plan need no extra migration. The application checks this function before offering signup. Demo data always stays in the current browser.
 
 Set the following variables in Vercel for each intended deployment and rebuild after changing them.
 

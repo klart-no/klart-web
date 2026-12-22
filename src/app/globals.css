@@ -127,7 +127,18 @@ body {
   font-weight: 500;
   min-width: 0;
 }
-.planner input:not([type="checkbox"]),
+/* A checkbox or radio button with its text beside it. */
+.planner label.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+}
+.planner label.choice input {
+  flex: none;
+  margin-top: 0.2rem;
+}
+.planner input:not([type="checkbox"]):not([type="radio"]),
 .planner textarea,
 .planner select {
   display: block;

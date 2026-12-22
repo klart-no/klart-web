@@ -6,10 +6,15 @@ import {
   demoPlan,
   type Wedding,
   type Guest,
+  type GuestAction,
   type Plan,
 } from "@/lib/wedding";
 import Board from "./Board";
 import Settings from "./Settings";
+
+// A reply registered by hand gets a timestamp, just like one sent through the QR code.
+const repliedAt = (g: Guest) =>
+  g.attending === null ? null : new Date().toISOString();
 
 export default function Planner({ configured }: { configured: boolean }) {
   const db = useMemo(() => (configured ? createClient() : null), [configured]);
@@ -159,20 +164,35 @@ export default function Planner({ configured }: { configured: boolean }) {
       setPlan(next);
     });
   }
-  function change(guest: Guest, action: "add" | "remove" | "renew") {
+  function change(guest: Guest, action: GuestAction) {
     return run(async () => {
       if (!plan) throw Error();
       if (!demo && db) {
         const table = db.from("no_guests");
         const op =
           action === "add"
-            ? table.insert({ ...guest, owner_id: owner })
+            ? table.insert({
+                ...guest,
+                owner_id: owner,
+                replied_at: repliedAt(guest),
+              })
             : action === "renew"
               ? table.update({ token: guest.token }).eq("id", guest.id)
-              : table.delete().eq("id", guest.id);
+              : action === "edit"
+                ? table
+                    .update({
+                      guest_name: guest.guest_name,
+                      seats: guest.seats,
+                      attending: guest.attending,
+                      note: guest.note,
+                      replied_at: repliedAt(guest),
+                    })
+                    .eq("id", guest.id)
+                : table.delete().eq("id", guest.id);
         const { error } = await op.select("id").single();
         if (error) throw error;
       }
+      // "renew" and "edit" both replace the guest in the list.
       const guests =
         action === "add"
           ? [...plan.guests, guest]

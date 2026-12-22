@@ -1,4 +1,8 @@
 import type { Guest } from "./wedding";
+
+// Everything the seating plan knows about rooms, tables and seats.
+// Pure functions only: no React, so they are easy to test.
+
 export const kinds = {
   round: "Rundbord",
   long: "Langbord",
@@ -22,7 +26,24 @@ export type Piece = {
   angle: number;
   places: string[];
 };
-export type Room = { width: number; height: number; items: Piece[] };
+export type Room = {
+  width: number;
+  height: number;
+  items: Piece[];
+  /** Also seat guests who have not replied yet. Saved with the plan. */
+  includePending?: boolean;
+};
+/** One chair-sized person. Households with several seats become several people. */
+export type Person = {
+  id: string;
+  house: string;
+  name: string;
+  pending: boolean;
+};
+
+export const maxChairs = 30;
+
+// [width, depth, chairs] in metres for a new piece.
 export const sizes: Record<Kind, [number, number, number]> = {
   round: [1.8, 1.8, 8],
   long: [3, 1, 8],
@@ -34,15 +55,79 @@ export const sizes: Record<Kind, [number, number, number]> = {
   wall: [3, 0.2, 0],
   dj: [2, 1, 0],
 };
-export function people(guests: Guest[]) {
-  return guests.flatMap((g) =>
-    Array.from({ length: g.attending || 0 }, (_, i) => ({
+
+/**
+ * Guests who need a chair. Confirmed guests get one chair per person coming.
+ * With includePending, guests who have not replied get one per invited seat.
+ * Guests who declined never get a chair.
+ */
+export function people(guests: Guest[], includePending = false): Person[] {
+  return guests.flatMap((g) => {
+    const pending = g.attending === null;
+    const count = pending ? (includePending ? g.seats : 0) : g.attending!;
+    return Array.from({ length: count }, (_, i) => ({
       id: g.id + "-" + i,
       house: g.id,
-      name: g.guest_name + (g.attending! > 1 ? " · " + (i + 1) : ""),
-    })),
+      name: g.guest_name + (count > 1 ? " · " + (i + 1) : ""),
+      pending,
+    }));
+  });
+}
+
+/** Seats that point to someone who no longer needs a chair (reply changed or guest deleted). */
+export function staleSeats(room: Room, roster: Person[]) {
+  const known = new Set(roster.map((p) => p.id));
+  return room.items.reduce(
+    (n, t) => n + t.places.filter((s) => s && !known.has(s)).length,
+    0,
   );
 }
+
+/** Empties seats that point to people who no longer need a chair. */
+export function clearStale(room: Room, roster: Person[]): Room {
+  const known = new Set(roster.map((p) => p.id));
+  return {
+    ...room,
+    items: room.items.map((t) => ({
+      ...t,
+      places: t.places.map((s) => (known.has(s) ? s : "")),
+    })),
+  };
+}
+
+/**
+ * Seats everyone without a chair, keeping each household at one table when
+ * it fits. The head table is left alone, since couples plan that by hand.
+ */
+export function autoSeat(room: Room, roster: Person[]): Room {
+  const clean = clearStale(room, roster);
+  const items = clean.items.map((t) => ({ ...t, places: [...t.places] }));
+  const tables = items.filter((t) => t.places.length && t.kind !== "top");
+  const seated = new Set(items.flatMap((t) => t.places));
+  const households = new Map<string, Person[]>();
+  for (const p of roster)
+    if (!seated.has(p.id))
+      households.set(p.house, [...(households.get(p.house) ?? []), p]);
+  const free = (t: Piece) => t.places.filter((s) => !s).length;
+  const groups = [...households.values()].sort((a, b) => b.length - a.length);
+  for (const group of groups) {
+    // Best fit: the fullest table that still has room for the whole household.
+    const fits = tables
+      .filter((t) => free(t) >= group.length)
+      .sort((a, b) => free(a) - free(b));
+    const order = fits.length
+      ? [fits[0]]
+      : [...tables].sort((a, b) => free(b) - free(a));
+    let next = 0;
+    for (const t of order)
+      t.places.forEach((s, i) => {
+        if (!s && next < group.length) t.places[i] = group[next++].id;
+      });
+  }
+  return { ...clean, items };
+}
+
+/** Where each chair sits relative to the centre of its table. */
 export function seats(t: Piece) {
   return t.places.map((id, i) => {
     if (t.kind === "round") {
@@ -67,6 +152,8 @@ export function seats(t: Piece) {
     };
   });
 }
+
+/** Half the width and depth a piece takes up once rotated, chairs included. */
 export function bounds(t: Piece) {
   const a = (t.angle * Math.PI) / 180;
   const c = Math.abs(Math.cos(a)),
@@ -77,11 +164,98 @@ export function bounds(t: Piece) {
     y: (t.width * s + t.height * c) / 2 + pad,
   };
 }
+
+/** Moves a piece back inside the room walls if it is outside. */
 export function inside(t: Piece, r: Room) {
   const b = bounds(t);
   return {
     ...t,
     x: Math.max(b.x, Math.min(r.width - b.x, t.x)),
     y: Math.max(b.y, Math.min(r.height - b.y, t.y)),
+  };
+}
+
+/** False when a piece (with chairs) is bigger than the room itself. */
+export function fitsInRoom(t: Piece, r: Room) {
+  const b = bounds(t);
+  return b.x * 2 <= r.width && b.y * 2 <= r.height;
+}
+
+/** Puts a new piece in the middle, or in the first free spot if the middle is taken. */
+export function findSpace(piece: Piece, room: Room) {
+  const start = inside(piece, room);
+  if (!room.items.some((t) => collides(t, start))) return start;
+  for (let y = 1; y < room.height; y += 1)
+    for (let x = 1; x < room.width; x += 1) {
+      const test = inside({ ...piece, x, y }, room);
+      if (!room.items.some((t) => collides(t, test))) return test;
+    }
+  return start;
+}
+
+export function collides(a: Piece, b: Piece, margin = 0) {
+  return (
+    Math.abs(a.x - b.x) < bounds(a).x + bounds(b).x - margin &&
+    Math.abs(a.y - b.y) < bounds(a).y + bounds(b).y - margin
+  );
+}
+
+// ---- Room edits. Each returns a new room and never changes the old one. ----
+
+export function editPiece(room: Room, id: string, field: Partial<Piece>) {
+  return {
+    ...room,
+    items: room.items.map((x) =>
+      x.id === id ? inside({ ...x, ...field }, room) : x,
+    ),
+  };
+}
+
+export function resizeRoom(room: Room, field: Partial<Room>): Room {
+  const r = { ...room, ...field };
+  return { ...r, items: r.items.map((t) => inside(t, r)) };
+}
+
+/** Adds a new table or element (or a copy of one) in a free spot. */
+export function addPiece(room: Room, kind: Kind, copy?: Piece) {
+  const [width, height, chairs] = sizes[kind];
+  const number = room.items.filter((t) => t.kind === kind).length + 1;
+  const piece = findSpace(
+    {
+      width,
+      height,
+      kind,
+      angle: 0,
+      ...copy,
+      label: kinds[kind] + " " + number,
+      places: Array(copy?.places.length ?? chairs).fill(""),
+      id: crypto.randomUUID(),
+      x: room.width / 2,
+      y: kind === "stage" ? height / 2 : room.height / 2,
+    },
+    room,
+  );
+  return { room: { ...room, items: [...room.items, piece] }, id: piece.id };
+}
+
+/** Puts a person on a chair, and takes them off any chair they had before. */
+export function seatPerson(
+  room: Room,
+  tableId: string,
+  index: number,
+  personId: string,
+): Room {
+  return {
+    ...room,
+    items: room.items.map((x) => ({
+      ...x,
+      places: x.places.map((old, j) =>
+        x.id === tableId && index === j
+          ? personId
+          : old === personId
+            ? ""
+            : old,
+      ),
+    })),
   };
 }

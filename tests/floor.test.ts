@@ -1,0 +1,109 @@
+// Tests for the seating-plan rules in src/lib/floor.ts.
+// Run with: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as floor from "../src/lib/floor.ts";
+
+type Guest = {
+  id: string;
+  guest_name: string;
+  token: string;
+  seats: number;
+  attending: number | null;
+  note: string;
+};
+const guest = (id: string, seats: number, attending: number | null): Guest => ({
+  id,
+  guest_name: id,
+  token: id,
+  seats,
+  attending,
+  note: "",
+});
+const guests = [
+  guest("nora", 2, 2),
+  guest("maja", 1, null),
+  guest("andreas", 1, 0),
+  guest("sofie", 3, null),
+];
+
+test("only confirmed guests get chairs by default", () => {
+  const roster = floor.people(guests);
+  assert.deepEqual(
+    roster.map((p) => p.id),
+    ["nora-0", "nora-1"],
+  );
+});
+
+test("guests who have not replied can be included", () => {
+  const roster = floor.people(guests, true);
+  assert.equal(roster.length, 2 + 1 + 3);
+  assert.ok(roster.filter((p) => p.house === "sofie").every((p) => p.pending));
+  assert.ok(
+    !roster.some((p) => p.house === "andreas"),
+    "declined never seated",
+  );
+});
+
+test("auto-seating keeps households together and skips the head table", () => {
+  let room: floor.Room = { width: 16, height: 12, items: [] };
+  room = floor.addPiece(room, "top").room;
+  room = floor.addPiece(room, "round").room; // 8 chairs
+  room = floor.addPiece(room, "round").room;
+  const roster = floor.people(guests, true);
+  const seated = floor.autoSeat(room, roster);
+  const head = seated.items.find((t) => t.kind === "top")!;
+  assert.ok(
+    head.places.every((s) => !s),
+    "head table left alone",
+  );
+  const tableOf = (id: string) =>
+    seated.items.find((t) => t.places.includes(id))?.id;
+  for (const house of ["nora", "sofie"]) {
+    const tables = new Set(
+      roster.filter((p) => p.house === house).map((p) => tableOf(p.id)),
+    );
+    assert.equal(tables.size, 1, house + " sits at one table");
+  }
+  assert.equal(
+    roster.filter((p) => !tableOf(p.id)).length,
+    0,
+    "everyone placed",
+  );
+});
+
+test("seats of guests who changed their reply are found and cleared", () => {
+  let room: floor.Room = { width: 16, height: 12, items: [] };
+  room = floor.addPiece(room, "round").room;
+  const table = room.items[0];
+  room = floor.seatPerson(room, table.id, 0, "nora-0");
+  room = floor.seatPerson(room, table.id, 1, "nora-1");
+  const fewer = floor.people([guest("nora", 2, 1)]);
+  assert.equal(floor.staleSeats(room, fewer), 1);
+  const cleaned = floor.clearStale(room, fewer);
+  assert.deepEqual(cleaned.items[0].places.slice(0, 2), ["nora-0", ""]);
+});
+
+test("moving a person to another chair frees the old one", () => {
+  let room: floor.Room = { width: 16, height: 12, items: [] };
+  room = floor.addPiece(room, "round").room;
+  const id = room.items[0].id;
+  room = floor.seatPerson(room, id, 0, "nora-0");
+  room = floor.seatPerson(room, id, 3, "nora-0");
+  assert.equal(room.items[0].places.indexOf("nora-0"), 3);
+  assert.equal(room.items[0].places[0], "");
+});
+
+test("new pieces never land on top of each other and stay inside the room", () => {
+  let room: floor.Room = { width: 16, height: 12, items: [] };
+  for (let i = 0; i < 4; i++) room = floor.addPiece(room, "round").room;
+  const [a, b, c, d] = room.items;
+  for (const [x, y] of [
+    [a, b],
+    [a, c],
+    [b, d],
+    [c, d],
+  ])
+    assert.ok(!floor.collides(x, y), "no overlap");
+  assert.ok(room.items.every((t) => floor.fitsInRoom(t, room)));
+});

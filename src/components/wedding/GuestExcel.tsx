@@ -32,7 +32,7 @@ export default function GuestExcel({
         "Hilsen",
         "Bord og plass",
       ].map((header, i) => ({ header, width: [34, 15, 14, 20, 45, 46][i] }));
-      const owners = people(guests);
+      const owners = people(guests, room?.includePending);
       if (!template)
         for (const g of guests)
           ws.addRow([
