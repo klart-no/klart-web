@@ -4,21 +4,21 @@ import StepMedia from "@/components/signup/StepMedia";
 
 export const metadata = { title: "Legg til din DJ-profil – NordicOccasions" };
 
-// «Legg til din profil i DJ-listen». Innsending lagres når Supabase er koblet på.
 export default function DjSignupPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <SignupWizard
+        kind="dj"
         steps={[
           {
             title: "Om deg som DJ",
-            intro: "Dette er det kundene ser først. Du kan endre alt senere.",
+            intro: "Dette er det kundene ser først.",
             content: <DjAboutStep />,
           },
           {
             title: "Bilder og video",
             intro:
-              "Vis frem stemningen fra gigs du har spilt. Velg bilder eller video for å teste profilen.",
+              "Vis frem stemningen fra gigs du har spilt. Velg bilder eller video som du har rett til å dele.",
             content: (
               <StepMedia
                 maxImages={10}
@@ -32,8 +32,8 @@ export default function DjSignupPage() {
             intro: "Se gjennom opplysningene dine.",
             content: (
               <p>
-                Dette er en lokal forhåndsvisning. Profilen og filene forsvinner
-                når du forlater siden.
+                Profilen sendes til vurdering. Ingenting vises offentlig før
+                profilen er godkjent.
               </p>
             ),
           },

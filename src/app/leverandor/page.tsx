@@ -8,8 +8,8 @@ export default function Supplier() {
       </p>
       <h1 className="mt-3 text-4xl sm:text-5xl">Vis frem det du gjør best</h1>
       <p className="my-6 max-w-xl text-stone-600">
-        Prøv profilbyggeren med eksempeldata. Du kan se gjennom profilen før du
-        avslutter. Ingenting publiseres i forhåndsvisningen.
+        Opprett en konto eller logg inn. Legg inn priser, erfaring og bilder, og
+        se gjennom profilen før du sender den til godkjenning.
       </p>
       <div className="grid gap-5 sm:grid-cols-2">
         {[
