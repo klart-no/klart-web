@@ -26,3 +26,4 @@ begin
 end $$;
 revoke all on function public.no_invitation(uuid,integer,text) from public,anon,authenticated;
 grant execute on function public.no_invitation(uuid,integer,text) to service_role;
+grant select (owner_id,couple,album_token) on public.no_weddings to service_role;
