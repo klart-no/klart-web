@@ -7,64 +7,69 @@ export const dynamic = "force-dynamic";
 
 export default function Home() {
   return (
-    <div className="space-y-12">
-      <section className="relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-navy-950 via-navy-800 to-navy-600 px-4 py-8 sm:px-12 sm:py-14">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1100 370"
-          preserveAspectRatio="xMaxYMin slice"
-          className="absolute inset-0 -z-10 h-full w-full text-gold-300 opacity-15 sm:opacity-40"
-          fill="none"
-          stroke="currentColor"
-        >
-          <circle
-            cx="910"
-            cy="102"
-            r="61"
-            fill="currentColor"
-            fillOpacity=".18"
-          />
-          {Array.from({ length: 16 }, (_, i) => (
-            <path
-              key={i}
-              transform={`translate(0 ${i * 7})`}
-              d={`M0 215 Q260 ${210 + i * 3} 510 215 T865 ${162 - i} Q950 ${140 + i * 2} 1100 46`}
-              opacity={1 - i / 19}
-            />
-          ))}
-        </svg>
-        <p className="text-xs tracking-[.22em] text-gold-200 uppercase">
-          Nordic Occasions
-        </p>
-        <h1 className="mt-4 max-w-xl text-balance text-4xl leading-[1.05] text-ivory sm:text-6xl">
-          Finn lokalet til din feiring
-        </h1>
-        <p className="mt-4 mb-8 max-w-md text-gold-50">
-          Sammenlign priser, kapasitet og fasiliteter. Du kan søke selv om
-          datoen ikke er bestemt.
-        </p>
-        <VenueSearchForm search={{}} compact />
-        <div className="mt-5 flex flex-wrap items-center gap-2 text-sm text-gold-50">
-          {getAllVenues().map((v) => (
+    <div className="space-y-12 sm:space-y-16">
+      <section className="fjord-hero">
+        <div className="mx-auto max-w-[1536px] px-5 pb-9 pt-12 sm:px-10 sm:pt-20 lg:pt-24 lg:pb-14">
+          <p className="text-xs font-semibold tracking-[.22em] text-gold-200 uppercase">
+            Bryllup · Bursdag · Selskap
+          </p>
+          <h1 className="mt-5 max-w-2xl font-serif text-5xl leading-[1.03] text-ivory sm:text-7xl lg:text-[5.5rem]">
+            Finn lokalet til
+            <br />
+            <em className="text-gold-100">din feiring</em>
+          </h1>
+          <p className="mt-5 mb-9 max-w-md text-base text-white sm:text-lg">
+            Se hva som er ledig, sammenlign priser og lagre favorittene dine.
+          </p>
+          <div className="max-w-6xl">
+            <VenueSearchForm search={{}} compact />
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-sm text-white">
+            {Array.from(new Set(getAllVenues().map((v) => v.place))).map(
+              (place) => (
+                <Link
+                  className="rounded-full border border-white/40 bg-navy-950/50 px-4 py-2 hover:bg-navy-800"
+                  key={place}
+                  href={"/selskapslokaler?place=" + encodeURIComponent(place)}
+                >
+                  {place}
+                </Link>
+              ),
+            )}
             <Link
-              className="rounded-full border border-white/30 px-4 py-2 hover:bg-white/10"
-              key={v.slug}
-              href={"/selskapslokaler?place=" + encodeURIComponent(v.place)}
+              className="px-2 py-2 underline underline-offset-4"
+              href="/selskapslokaler"
             >
-              {v.place} →
+              Vis alle lokaler
             </Link>
-          ))}
-          <Link
-            className="px-2 underline underline-offset-4"
-            href="/selskapslokaler"
-          >
-            Vis alle lokaler
-          </Link>
+          </div>
         </div>
       </section>
-      <section>
-        <h2 className="mb-5 text-3xl">Hva mer trenger du?</h2>
-        <CategoryGrid />
+      <section className="grid gap-6 xl:grid-cols-[1.8fr_1fr]">
+        <div>
+          <h2 className="mb-5 text-3xl sm:text-4xl">Hva mer trenger du?</h2>
+          <CategoryGrid />
+        </div>
+        <Link
+          href="/mitt-bryllup"
+          className="group relative isolate flex flex-col justify-center overflow-hidden rounded-3xl bg-navy-900 p-8 text-gold-50 sm:px-10"
+        >
+          <div
+            aria-hidden="true"
+            className="absolute -top-20 -right-12 -z-10 size-56 rounded-full border border-gold-300/40 after:absolute after:inset-0 after:translate-x-10 after:translate-y-10 after:rounded-full after:border after:border-gold-300/40"
+          />
+          <p className="text-xs tracking-[.2em] text-gold-200 uppercase">
+            Mitt bryllup
+          </p>
+          <h2 className="mt-4 text-3xl">Fra invitasjon til gjesteliste</h2>
+          <p className="mt-3 max-w-sm text-sm leading-6 text-gold-50">
+            Lag personlige QR-koder, følg svarene og hold oversikt over
+            budsjettet.
+          </p>
+          <span className="mt-5 font-medium text-gold-200 group-hover:underline">
+            Åpne planleggeren →
+          </span>
+        </Link>
       </section>
       <section className="flex flex-wrap items-center justify-between gap-6 rounded-2xl bg-gold-100 p-7 sm:p-10">
         <div>

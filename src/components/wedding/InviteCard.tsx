@@ -1,0 +1,113 @@
+import { QRCodeCanvas } from "qrcode.react";
+import { useState, useRef } from "react";
+import { formatDate } from "@/lib/format";
+import type { Wedding, Guest } from "@/lib/wedding";
+type Props = {
+  guest: Guest;
+  wedding: Wedding;
+  demo: boolean;
+  busy: boolean;
+  change: (g: Guest, action: "renew" | "remove") => Promise<boolean>;
+  close: () => void;
+};
+export default function InviteCard({
+  guest: g,
+  wedding: w,
+  demo,
+  busy,
+  change,
+  close,
+}: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [copied, setCopied] = useState("");
+  const url =
+    location.origin + "/invitasjon#" + (demo ? "demo-" : "") + g.token;
+  function download() {
+    if (!canvas.current) return;
+    const a = document.createElement("a");
+    a.href = canvas.current.toDataURL("image/png");
+    a.download = "Invitasjon-" + g.guest_name + ".png";
+    a.click();
+  }
+  return (
+    <div id="invite-card" className="my-4 rounded-2xl bg-ivory p-4 text-center">
+      <div className="flex justify-end">
+        <button onClick={close} className="minor">
+          Lukk
+        </button>
+      </div>
+      <h3 className="font-serif text-2xl">{w.couple}</h3>
+      <p className="mt-2 text-sm">
+        {formatDate(w.event_date)} · {g.guest_name}
+      </p>
+      <QRCodeCanvas
+        ref={canvas}
+        size={900}
+        marginSize={4}
+        level="M"
+        value={url}
+        title={"Invitasjon til " + g.guest_name}
+        style={{
+          width: "min(100%,210px)",
+          height: "auto",
+          margin: "16px auto",
+        }}
+      />
+      <p className="mx-auto max-w-md text-sm">
+        {demo
+          ? "Testlenken virker bare i denne nettleseren."
+          : "Del kun med denne husstanden. Personer med lenken kan endre svaret. I forhåndsvisningen kreves også nettstedets passord."}
+      </p>
+      <div className="my-4 flex flex-wrap justify-center gap-3">
+        <a href={url} target="_blank" rel="noreferrer" className="primary">
+          Åpne invitasjon
+        </a>
+        <button className="minor" onClick={download}>
+          Last ned PNG
+        </button>
+        <button
+          className="minor"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              setCopied("Lenken er kopiert");
+            } catch {
+              setCopied("Åpne invitasjonen og kopier adressen.");
+            }
+          }}
+        >
+          Kopier lenke
+        </button>
+      </div>
+      <p role="status">{copied}</p>
+      {g.note && <p className="mb-4 whitespace-pre-wrap text-sm">«{g.note}»</p>}
+      <div className="flex flex-wrap justify-center gap-4 text-xs">
+        <button
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm(
+                "Den gamle lenken og QR-koden slutter å virke. Fortsette?",
+              )
+            )
+              void change({ ...g, token: crypto.randomUUID() }, "renew");
+          }}
+        >
+          Bytt QR-kode
+        </button>
+        <button
+          className="text-red-800"
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm("Slette invitasjonen og svaret til " + g.guest_name + "?")
+            )
+              void change(g, "remove");
+          }}
+        >
+          Slett invitasjon
+        </button>
+      </div>
+    </div>
+  );
+}
