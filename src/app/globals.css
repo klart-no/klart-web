@@ -61,3 +61,98 @@ summary {
     animation-duration: 0s !important;
   }
 }
+
+body {
+  overflow-x: clip;
+}
+.fjord-hero {
+  margin-top: -2rem;
+  margin-inline: calc(50% - 50vw);
+  background:
+    linear-gradient(
+      90deg,
+      rgba(5, 11, 23, 0.9),
+      rgba(5, 11, 23, 0.48) 44%,
+      transparent 85%
+    ),
+    linear-gradient(0deg, rgba(5, 11, 23, 0.76), transparent 46%),
+    url("/fjord.webp") center 52% / cover no-repeat #0b1526;
+}
+@media (max-width: 767px) {
+  .fjord-hero {
+    background:
+      linear-gradient(90deg, #050b17db, #050b1740),
+      linear-gradient(0deg, #050b17, transparent 75%),
+      url("/fjord.webp") 68% center/cover no-repeat #0b1526;
+  }
+}
+.planner {
+  overflow-wrap: anywhere;
+}
+.planner .panel {
+  background: white;
+  border-radius: 1.35rem;
+  padding: clamp(1rem, 2.2vw, 2rem);
+  border: 1px solid #ece7db;
+}
+.planner .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: #0b1526;
+  border-radius: 0.8rem;
+  padding: 0.85rem 1.25rem;
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+.planner .primary:hover {
+  background: #2f4468;
+}
+.planner .minor {
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: #75602f;
+}
+.planner .eyebrow {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+  font-size: 0.74rem;
+}
+.planner label {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 500;
+  min-width: 0;
+}
+.planner input:not([type="checkbox"]),
+.planner textarea,
+.planner select {
+  display: block;
+  background: #fff;
+  border: 1px solid #d8d5ca;
+  padding: 0.8rem;
+  border-radius: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 400;
+  margin-top: 0.35rem;
+}
+.planner [role="alert"] {
+  color: #972c20;
+  padding: 1rem;
+  background: #fff5ee;
+  border-radius: 0.75rem;
+}
+.planner button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.wedding-photo {
+  background:
+    linear-gradient(90deg, #050b17e8, #050b1788),
+    url("/fjord.webp") center 52% / cover #0b1526;
+}

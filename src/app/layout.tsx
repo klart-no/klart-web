@@ -16,7 +16,9 @@ export default function RootLayout({
     <html lang="nb">
       <body className="bg-ivory text-navy-950 antialiased">
         <Header />
-        <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+        <main className="mx-auto max-w-[1536px] px-5 sm:px-10 py-8">
+          {children}
+        </main>
         <Footer />
       </body>
     </html>

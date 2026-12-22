@@ -7,6 +7,7 @@ export default function Footer() {
         className="mb-6 flex flex-wrap justify-center gap-5 px-5 text-white"
       >
         <Link href="/selskapslokaler">Selskapslokaler</Link>
+        <Link href="/mitt-bryllup">Mitt bryllup</Link>
         <Link href="/favoritter">Lagrede lokaler</Link>
         <Link href="/leverandor">Bli leverandør</Link>
       </nav>

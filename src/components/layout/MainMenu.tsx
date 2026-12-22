@@ -36,6 +36,15 @@ export default function MainMenu() {
               </button>
             </div>
             <ul className="space-y-1">
+              <li>
+                <Link
+                  href="/mitt-bryllup"
+                  onClick={close}
+                  className="block rounded-lg bg-navy-900 p-3 text-white"
+                >
+                  Mitt bryllup
+                </Link>
+              </li>
               {navigation.map((item) => (
                 <MenuItem key={item.href} item={item} onNavigate={close} />
               ))}
