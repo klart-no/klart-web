@@ -9,13 +9,20 @@ export default function VenueResults({
   venues: Venue[];
   search: VenueSearch;
 }) {
-  const hasSearch = Boolean(search.region || search.date || search.guests);
+  const hasSearch = Boolean(
+    search.event ||
+    search.budget ||
+    search.place ||
+    search.region ||
+    search.date ||
+    search.guests,
+  );
 
   return (
     <section>
       <h2 className="mb-4 text-xl font-semibold">
         {hasSearch
-          ? `${venues.length} ${venues.length === 1 ? "ledig lokale" : "ledige lokaler"}${search.date ? ` ${formatDate(search.date)}` : ""}`
+          ? `${venues.length} ${venues.length === 1 ? "lokale" : "lokaler"}${search.date ? ` ${formatDate(search.date)}` : ""}`
           : "Alle lokaler"}
       </h2>
 

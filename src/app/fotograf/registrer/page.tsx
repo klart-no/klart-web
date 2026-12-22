@@ -3,9 +3,6 @@ import PhotographerAboutStep from "@/components/photographer/PhotographerAboutSt
 import PhotographerCvStep from "@/components/photographer/PhotographerCvStep";
 import PortfolioStep from "@/components/photographer/PortfolioStep";
 import SignupWizard from "@/components/signup/SignupWizard";
-import StepAccount from "@/components/signup/StepAccount";
-import StepCalendar from "@/components/signup/StepCalendar";
-import StepPreview from "@/components/signup/StepPreview";
 
 export const metadata = {
   title: "Legg til din fotografprofil – NordicOccasions",
@@ -16,13 +13,7 @@ export default function PhotographerSignupPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <SignupWizard
-        doneText="Vi går gjennom porteføljen og CV-en og gir beskjed på e-post når profilen er publisert."
         steps={[
-          {
-            title: "Opprett bruker",
-            intro: "Lag en gratis bruker for å legge til fotografprofilen din.",
-            content: <StepAccount rightsNotice />,
-          },
           {
             title: "Om deg og stilen din",
             intro:
@@ -48,15 +39,14 @@ export default function PhotographerSignupPage() {
             content: <PackagesStep />,
           },
           {
-            title: "Koble kalenderen din",
-            intro:
-              "Valgfritt, men anbefalt: da får du bare forespørsler på dager du er ledig.",
-            content: <StepCalendar />,
-          },
-          {
-            title: "Send inn",
-            intro: "Sjekk at alt ser riktig ut før du sender inn.",
-            content: <StepPreview listName="fotograf-listen" />,
+            title: "Din profil",
+            intro: "Se gjennom opplysningene dine.",
+            content: (
+              <p>
+                Dette er en lokal forhåndsvisning. Profilen og filene forsvinner
+                når du forlater siden.
+              </p>
+            ),
           },
         ]}
       />

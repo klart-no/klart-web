@@ -20,6 +20,7 @@ export default function PhotographerAboutStep() {
       <label className={labelClass}>
         Navn eller firmanavn
         <input
+          required
           name="name"
           placeholder="F.eks. Lysglimt Foto"
           className={fieldClass}

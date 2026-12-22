@@ -1,3 +1,5 @@
+import VenueQuestion from "@/components/venue-page/VenueQuestion";
+import { SaveButton } from "@/components/venues/Saved";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import BefaringForm from "@/components/venue-page/BefaringForm";
@@ -26,7 +28,16 @@ export default async function VenuePage({ params, searchParams }: Props) {
       >
         ← Tilbake til alle lokaler
       </Link>
-      <VenueGallery images={venue.images} />
+      <div className="relative">
+        <VenueGallery images={venue.images} />
+        <SaveButton slug={slug} name={venue.name} />
+      </div>
+      <a
+        href="#kontakt"
+        className="block rounded-xl bg-navy-900 p-3 text-center text-white lg:hidden"
+      >
+        Spør om pris og ledighet ↓
+      </a>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
         <div className="space-y-10">
@@ -34,13 +45,23 @@ export default async function VenuePage({ params, searchParams }: Props) {
           <Reviews reviews={venue.reviews} />
           <OwnerInfo owner={venue.owner} />
         </div>
-        <aside className="lg:sticky lg:top-4 lg:self-start">
-          <BefaringForm
-            venueSlug={venue.slug}
-            venueName={venue.name}
-            unavailable={venue.bookedDates}
-            eventDate={date}
+        <aside id="kontakt" className="lg:sticky lg:top-4 lg:self-start">
+          <VenueQuestion
+            name={venue.name}
+            capacity={venue.capacity}
+            date={date}
           />
+          <details className="mt-4">
+            <summary className="rounded-xl border border-gold-300 bg-white p-4 text-center font-medium">
+              Avtal befaring
+            </summary>
+            <BefaringForm
+              venueSlug={venue.slug}
+              venueName={venue.name}
+              unavailable={venue.bookedDates}
+              eventDate={date}
+            />
+          </details>
         </aside>
       </div>
     </div>
