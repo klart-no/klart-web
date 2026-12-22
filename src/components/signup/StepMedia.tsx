@@ -1,6 +1,6 @@
 "use client";
 
-// Steg: bilder og video. Viser hvor mange filer som er valgt; opplasting til Supabase kommer senere.
+// Steg: bilder og video. Viser hvor mange filer som er valgt.
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import UploadField from "./UploadField";

@@ -8,11 +8,11 @@ export const metadata = {
   title: "Legg til din fotografprofil – NordicOccasions",
 };
 
-// «Legg til din profil i fotograf-listen». Innsending lagres når Supabase er koblet på.
 export default function PhotographerSignupPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <SignupWizard
+        kind="photographer"
         steps={[
           {
             title: "Om deg og stilen din",
@@ -43,8 +43,8 @@ export default function PhotographerSignupPage() {
             intro: "Se gjennom opplysningene dine.",
             content: (
               <p>
-                Dette er en lokal forhåndsvisning. Profilen og filene forsvinner
-                når du forlater siden.
+                Profilen sendes til vurdering. Ingenting vises offentlig før
+                profilen er godkjent.
               </p>
             ),
           },

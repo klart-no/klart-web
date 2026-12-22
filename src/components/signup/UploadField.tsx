@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-// Felt for å velge filer (bilder eller video). Selve opplastingen kobles på med Supabase.
+// Felt for å velge filer (bilder eller video). Opplasting skjer ved innsending.
 import { uploadClass } from "@/components/ui/formStyles";
 
 export default function UploadField(props: {

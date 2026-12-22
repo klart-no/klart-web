@@ -62,6 +62,8 @@ export default function DjAboutStep() {
           <input
             name="priceMin"
             type="number"
+            required
+            max={2147483647}
             min={0}
             placeholder="8000"
             className={fieldClass}
@@ -72,6 +74,8 @@ export default function DjAboutStep() {
           <input
             name="priceMax"
             type="number"
+            required
+            max={2147483647}
             min={0}
             placeholder="15000"
             className={fieldClass}

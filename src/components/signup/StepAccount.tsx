@@ -1,41 +1,102 @@
+"use client";
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
-
-// Steg 1: opprett bruker. Selve innloggingen kobles på når Supabase er på plass.
-// rightsNotice: fotografer bekrefter også at de eier rettighetene til bildene og videoene.
-export default function StepAccount({
-  rightsNotice = false,
-}: {
-  rightsNotice?: boolean;
-}) {
+export default function StepAccount() {
+  const [signup, toggle] = useState(true),
+    [busy, setBusy] = useState(false),
+    [notice, show] = useState("");
   return (
-    <>
-      <button
-        type="button"
-        className="w-full rounded-lg border border-stone-300 bg-white py-3 font-semibold hover:bg-stone-50"
+    <section className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+      <p className="text-sm font-medium text-gold-700">
+        Leverandør · NordicOccasions
+      </p>
+      <h2 className="text-3xl">{signup ? "Opprett konto" : "Logg inn"}</h2>
+      <p>
+        Bruk samme konto som i Mitt bryllup hvis du allerede er registrert.
+        E-postadressen brukes som kontaktadresse for profilen.
+      </p>
+      <form
+        className="space-y-4"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          const credentials = {
+            email: String(data.get("email")).trim(),
+            password: String(data.get("password")),
+          };
+          setBusy(true);
+          show("");
+          try {
+            const db = createClient();
+            const result = signup
+              ? await db.auth.signUp({
+                  ...credentials,
+                  options: {
+                    emailRedirectTo: location.origin + location.pathname,
+                  },
+                })
+              : await db.auth.signInWithPassword(credentials);
+            if (result.error)
+              show(
+                result.error.status === 429
+                  ? "For mange forsøk. Vent litt og prøv igjen."
+                  : signup
+                    ? "Kunne ikke opprette konto. Sjekk e-post og passord eller prøv å logge inn."
+                    : "Sjekk e-post og passord og at du har bekreftet e-postadressen.",
+              );
+            else if (!result.data.session) {
+              toggle(false);
+              show(
+                "Sjekk innboksen og bekreft e-postadressen. Gå deretter tilbake hit og logg inn. Har du allerede konto, kan du logge inn nå.",
+              );
+            }
+          } catch {
+            show("Kunne ikke koble til. Prøv igjen.");
+          } finally {
+            setBusy(false);
+          }
+        }}
       >
-        Fortsett med Google
+        <label className={labelClass}>
+          E-post
+          <input
+            className={fieldClass}
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+          />
+        </label>
+        <label className={labelClass}>
+          {signup ? "Passord (minst 8 tegn)" : "Passord"}
+          <input
+            className={fieldClass}
+            name="password"
+            type="password"
+            minLength={signup ? 8 : 1}
+            autoComplete={signup ? "new-password" : "current-password"}
+            required
+          />
+        </label>
+        <p role="status">{notice}</p>
+        <button
+          disabled={busy}
+          className="rounded-lg bg-navy-900 px-5 py-3 text-white"
+        >
+          {busy ? "Vent litt …" : signup ? "Opprett konto" : "Logg inn"}
+        </button>
+      </form>
+      <button
+        disabled={busy}
+        className="underline"
+        onClick={() => {
+          toggle(!signup);
+          show("");
+        }}
+      >
+        {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
       </button>
-      <p className="text-center text-sm text-stone-500">eller med e-post</p>
-      <label className={labelClass}>
-        E-post
-        <input
-          type="email"
-          name="email"
-          placeholder="navn@eksempel.no"
-          className={fieldClass}
-        />
-      </label>
-      <label className={labelClass}>
-        Passord
-        <input type="password" name="password" className={fieldClass} />
-      </label>
-      <label className="flex items-start gap-3 text-sm text-stone-700">
-        <input type="checkbox" name="terms" className="mt-0.5 h-5 w-5" />
-        Jeg godtar vilkårene og at profilen min vises offentlig på
-        NordicOccasions
-        {rightsNotice &&
-          ", og bekrefter at jeg har rettighetene til bildene og videoene jeg laster opp"}
-      </label>
-    </>
+    </section>
   );
 }

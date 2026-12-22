@@ -1,0 +1,94 @@
+export const bucket = "no-supplier-media";
+export const maxBytes = 50 * 1024 * 1024;
+export const types: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+  "video/webm": "webm",
+};
+export type Kind = "dj" | "photographer";
+export function media(form: HTMLFormElement, kind: Kind) {
+  const limits = kind === "dj" ? [1, 10, 3] : [1, 150, 6];
+  return Array.from(
+    form.querySelectorAll<HTMLInputElement>("input[type=file]"),
+  ).flatMap((input, i) => {
+    const files = Array.from(input.files ?? []);
+    if (files.length > limits[i])
+      throw Error("Velg maksimalt " + limits[i] + " filer i dette feltet.");
+    if (i === 1 && kind === "photographer" && files.length < 20)
+      throw Error("Velg minst 20 porteføljebilder.");
+    return files.map((file) => {
+      if (
+        !Object.hasOwn(types, file.type) ||
+        !file.type.startsWith(i === 2 ? "video/" : "image/") ||
+        !file.size ||
+        file.size > maxBytes
+      )
+        throw Error(
+          "Sjekk filtype og størrelse for " + file.name + " (maks 50 MB).",
+        );
+      return { file, group: ["profile", "gallery", "video"][i] };
+    });
+  });
+}
+export function profile(form: HTMLFormElement, kind: Kind) {
+  const data = new FormData(form);
+  const value = (name: string) => String(data.get(name) ?? "").trim();
+  const packages = Array.from({ length: 5 }, (_, i) => ({
+    name: value("package-" + i + "-name"),
+    includes: value("package-" + i + "-includes"),
+    price: value("package-" + i + "-price"),
+  })).filter((p) => p.name || p.includes || p.price);
+  if (
+    kind === "photographer" &&
+    (!packages.length || packages.some((p) => !p.name || !p.price))
+  )
+    throw Error(
+      "Fyll ut navn og pris for hver pakke. Du trenger minst én pakke.",
+    );
+  const prices =
+    kind === "dj"
+      ? [value("priceMin"), value("priceMax")]
+      : packages.map((p) => p.price);
+  if (
+    prices.some((p) => !p || !Number.isInteger(+p) || +p < 0 || +p > 2147483647)
+  )
+    throw Error("Oppgi priser i hele kroner.");
+  const details = Object.fromEntries(
+    [...data].filter(
+      ([key, v]) =>
+        typeof v === "string" &&
+        !key.startsWith("package-") &&
+        ![
+          "name",
+          "region",
+          "priceMin",
+          "priceMax",
+          "about",
+          "included",
+          "consent",
+        ].includes(key),
+    ),
+  );
+  const tags = Array.from(
+    form.querySelectorAll("button[aria-pressed=true]"),
+    (b) => b.textContent,
+  );
+  return {
+    kind,
+    name: value("name"),
+    region: value("region"),
+    about: value("about"),
+    price_min: Math.min(...prices.map(Number)),
+    price_max: Math.max(...prices.map(Number)),
+    details: {
+      ...details,
+      ...(kind === "dj"
+        ? { genres: tags, included: data.getAll("included") }
+        : { styles: tags, packages }),
+    },
+  };
+}

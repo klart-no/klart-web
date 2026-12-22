@@ -1,20 +1,76 @@
 "use client";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import ProgressBar from "./ProgressBar";
+import { createClient } from "@/lib/supabase/client";
+import { type Kind, media, profile } from "@/lib/supplier";
+import StepAccount from "./StepAccount";
+import { submit } from "./submit";
 type WizardStep = { title: string; intro: string; content: React.ReactNode };
-export default function SignupWizard({ steps }: { steps: WizardStep[] }) {
+export default function SignupWizard({
+  steps,
+  kind,
+}: {
+  steps: WizardStep[];
+  kind: Kind;
+}) {
+  const [owner, setOwner] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [progress, report] = useState("");
+  const [problem, fail] = useState("");
+  const [sent, finish] = useState(false);
+  const submission = useRef("");
+  const configured = !!(
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+  useEffect(() => {
+    if (!configured) return;
+    const { data } = createClient().auth.onAuthStateChange((_, session) => {
+      setOwner(session?.user.id ?? "");
+      setEmail(session?.user.email ?? "");
+    });
+    return () => data.subscription.unsubscribe();
+  }, [configured]);
+  useEffect(() => {
+    submission.current = crypto.randomUUID();
+    setIndex(0);
+    setPreview([]);
+    finish(false);
+    fail("");
+  }, [owner]);
+
   const [index, setIndex] = useState(0);
   const [preview, setPreview] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const last = index === steps.length - 1;
   function move(next: number) {
+    fail("");
     setIndex(next);
     requestAnimationFrame(() => heading.current?.focus());
   }
-  function advance(event: React.FormEvent<HTMLFormElement>) {
+  async function advance(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (last) return;
+    if (progress || !owner) return;
     const form = event.currentTarget;
+    fail("");
+    if (last) {
+      if (
+        !form
+          .querySelector<HTMLInputElement>("[name=consent]")
+          ?.reportValidity()
+      )
+        return;
+      report("Lagrer profil …");
+      try {
+        await submit(form, kind, owner, submission.current, report);
+        finish(true);
+      } catch (err) {
+        fail(err instanceof Error ? err.message : "Prøv igjen.");
+      } finally {
+        report("");
+      }
+      return;
+    }
     const fields = form.querySelectorAll<
       HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
     >(
@@ -32,6 +88,14 @@ export default function SignupWizard({ steps }: { steps: WizardStep[] }) {
       if (field.name === "name")
         field.setCustomValidity(field.value.trim() ? "" : "Skriv inn et navn.");
       if (!field.reportValidity()) return;
+    }
+    try {
+      if (form.querySelector('[data-active="true"] input[type=file]'))
+        media(form, kind);
+      if (index === steps.length - 2) profile(form, kind);
+    } catch (err) {
+      fail((err as Error).message);
+      return;
     }
     if (index === steps.length - 2) {
       const rows: string[] = [];
@@ -69,65 +133,115 @@ export default function SignupWizard({ steps }: { steps: WizardStep[] }) {
     }
     move(index + 1);
   }
-  return (
-    <form onSubmit={advance} noValidate className="space-y-6">
-      <div>
-        <p className="text-sm font-medium text-gold-700">
-          Forhåndsvisning · Steg {index + 1} av {steps.length}
-        </p>
-        <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold">
-          {steps[index].title}
+  if (!configured) return <p>Registreringen er midlertidig utilgjengelig.</p>;
+  if (owner === null) return <p>Åpner registreringen …</p>;
+  if (!owner)
+    return (
+      <>
+        <h1 className="mb-6 text-4xl">
+          {kind === "dj" ? "DJ-profil" : "Fotografprofil"}
         </h1>
-        <p className="mt-2 text-stone-600">{steps[index].intro}</p>
-      </div>
-      <ProgressBar current={index} total={steps.length} />
-      <div className="rounded-2xl bg-white p-6 shadow-sm">
-        {steps.map((step, i) => (
-          <div
-            key={step.title}
-            hidden={index !== i}
-            data-active={index === i}
-            className="space-y-4"
-          >
-            {step.content}
-          </div>
-        ))}
-        {last && (
-          <ul className="mt-4 divide-y divide-stone-200">
-            {preview.map((item, i) => (
-              <li key={i} className="py-3 wrap-anywhere">
-                {item}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <div className="flex justify-between gap-3">
+        <StepAccount />
+      </>
+    );
+  return (
+    <>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span className="break-all">{email}</span>
         <button
-          type="button"
-          disabled={!index}
-          onClick={() => move(index - 1)}
-          className="rounded-lg border border-stone-300 bg-white px-5 py-3 disabled:opacity-40"
+          disabled={!!progress}
+          className="underline"
+          onClick={() => void createClient().auth.signOut({ scope: "local" })}
         >
-          Tilbake
+          Logg ut
         </button>
-        {last ? (
-          <button
-            type="button"
-            onClick={() => move(0)}
-            className="rounded-lg bg-navy-900 px-5 py-3 text-white"
-          >
-            Rediger profil
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="rounded-lg bg-navy-900 px-5 py-3 text-white"
-          >
-            {index === steps.length - 2 ? "Se profil" : "Neste"}
-          </button>
-        )}
       </div>
-    </form>
+      {sent ? (
+        <section className="rounded-2xl bg-white p-7 shadow-sm" role="status">
+          <h1 className="text-3xl">Profilen er sendt til godkjenning</h1>
+          <p className="my-4">
+            Vi har mottatt opplysningene dine. Profilen er ikke offentlig ennå.
+          </p>
+          <a href="/leverandor" className="underline">
+            Tilbake til leverandørsiden
+          </a>
+        </section>
+      ) : (
+        <form key={owner} onSubmit={advance} noValidate className="space-y-6">
+          <div>
+            <p className="text-sm font-medium text-gold-700">
+              Leverandør · Steg {index + 1} av {steps.length}
+            </p>
+            <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold">
+              {steps[index].title}
+            </h1>
+            <p className="mt-2 text-stone-600">{steps[index].intro}</p>
+          </div>
+          <ProgressBar current={index} total={steps.length} />
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <fieldset disabled={!!progress} className="min-w-0">
+              {steps.map((step, i) => (
+                <div
+                  key={step.title}
+                  hidden={index !== i}
+                  data-active={index === i}
+                  className="space-y-4"
+                >
+                  {step.content}
+                </div>
+              ))}
+            </fieldset>
+            {index === 1 && (
+              <p className="mt-4 text-sm">
+                Maks 50 MB per fil. JPG, PNG, WebP, AVIF, MP4, MOV eller WebM.
+              </p>
+            )}
+            {last && (
+              <ul className="mt-4 divide-y divide-stone-200">
+                {preview.map((item, i) => (
+                  <li key={i} className="py-3 wrap-anywhere">
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {last && (
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" name="consent" required className="mt-1" />
+              Jeg har rett til å dele filene og godtar at profilen og
+              kontaktadressen vises offentlig etter godkjenning.
+            </label>
+          )}
+          {problem && (
+            <p role="alert" className="text-red-800">
+              {problem}
+            </p>
+          )}
+          <p role="status">{progress}</p>
+          <div className="flex flex-wrap justify-between gap-3">
+            <button
+              type="button"
+              disabled={!index || !!progress}
+              onClick={() => move(index - 1)}
+              className="rounded-lg border border-stone-300 bg-white px-5 py-3 disabled:opacity-40"
+            >
+              Tilbake
+            </button>
+            <button
+              disabled={!!progress}
+              type="submit"
+              className="rounded-lg bg-navy-900 px-5 py-3 text-white disabled:opacity-50"
+            >
+              {last
+                ? "Send til godkjenning"
+                : index === steps.length - 2
+                  ? "Se profil"
+                  : "Neste"}
+            </button>
+          </div>
+        </form>
+      )}
+    </>
   );
 }

@@ -75,7 +75,7 @@ export default function Home() {
         <div>
           <h2 className="text-3xl">Er du DJ eller fotograf?</h2>
           <p className="mt-2">
-            Prøv profilbyggeren og se hvordan du kan vise frem arbeidet ditt.
+            Vis frem arbeidet ditt, legg inn priser og send profilen til godkjenning.
           </p>
         </div>
         <Link
