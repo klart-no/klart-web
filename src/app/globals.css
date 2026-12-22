@@ -156,3 +156,88 @@ body {
     linear-gradient(90deg, #050b17e8, #050b1788),
     url("/fjord.webp") center 52% / cover #0b1526;
 }
+.stationery {
+  padding: 14px;
+  border-radius: 20px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.design0 {
+  background:
+    linear-gradient(#050b1780, #050b17e6),
+    url("/fjord.webp") center/cover #0b1526;
+  color: #fff;
+}
+.design1 {
+  background:
+    radial-gradient(ellipse at top left, #c6d3b9, transparent 45%),
+    radial-gradient(ellipse at bottom right, #c6d3b9, transparent 45%), #fafaf1;
+  color: #273d2f;
+}
+.design2 {
+  background: linear-gradient(135deg, #f9e3dd, #fffcf5 48%, #efd1d0);
+  color: #65283b;
+}
+.design3 {
+  background: radial-gradient(ellipse at top, #223650, #050b17);
+  color: #f9f0da;
+}
+.modern h1 {
+  font-family: system-ui, sans-serif;
+  letter-spacing: -0.04em;
+}
+.planner button:not(:disabled) {
+  transition: opacity 0.16s;
+}
+.planner button:hover:not(:disabled) {
+  opacity: 0.85;
+}
+.planner button.secondary {
+  padding: 0.6rem 1rem;
+  border: 1px solid #cfb981;
+  border-radius: 12px;
+  background: white;
+  font-size: 0.9rem;
+}
+@media print {
+  body:has(.print-sheet) * {
+    visibility: hidden;
+  }
+  body .print-sheet,
+  body .print-sheet * {
+    visibility: visible;
+  }
+  body .print-sheet {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    print-color-adjust: exact;
+  }
+  body:has(.print-sheet),
+  body:has(.print-sheet) main {
+    height: 0;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(.print-sheet) :is(nav, footer, header, form) {
+    display: none;
+  }
+  body:has(.print-sheet)
+    *:not(:has(.print-sheet), .print-sheet, .print-sheet *) {
+    display: none;
+  }
+}
+@media print {
+  .map-window {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .room-map {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-height: 65vh;
+  }
+}

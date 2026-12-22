@@ -1,3 +1,7 @@
+import { Designer } from "./Stationery";
+import GuestExcel from "./GuestExcel";
+import Album from "./Album";
+import Floor from "./Floor";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -12,6 +16,7 @@ import Settings from "./Settings";
 import InviteCard from "./InviteCard";
 
 type Props = {
+  importGuests: (rows: Guest[]) => Promise<boolean>;
   plan: Plan;
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
@@ -24,15 +29,26 @@ const pages = [
   "Budsjett",
   "Sjekkliste",
   "Innstillinger",
+  "Invitasjoner",
+  "Bordplan",
+  "Fotoalbum",
 ];
 export default function Board({
   plan: { wedding: w, guests },
+  importGuests,
   busy,
   save,
   change,
   demo,
 }: Props) {
-  const [tab, setTab] = useState(pages[0]);
+  const [tab, showTab] = useState(pages[0]);
+  const [dirty, markDirty] = useState(false);
+  function setTab(page: string) {
+    if (page === tab) return;
+    if (dirty && !confirm("Forlate siden uten å lagre bordplanen?")) return;
+    markDirty(false);
+    showTab(page);
+  }
   const [selected, select] = useState("");
   const [filter, filterBy] = useState("");
   const [search, searchFor] = useState("");
@@ -297,21 +313,23 @@ export default function Board({
         </p>
       </header>
       <nav aria-label="Bryllupsplan" className="flex flex-wrap gap-2">
-        {pages.map((p) => (
-          <button
-            key={p}
-            onClick={() => setTab(p)}
-            aria-pressed={tab === p}
-            className={
-              "rounded-full px-4 py-2.5 text-sm font-medium " +
-              (tab === p
-                ? "bg-navy-900 text-white"
-                : "bg-white hover:bg-gold-100")
-            }
-          >
-            {p}
-          </button>
-        ))}
+        {[0, 5, 1, 6, 7, 2, 3, 4]
+          .map((i) => pages[i])
+          .map((p) => (
+            <button
+              key={p}
+              onClick={() => setTab(p)}
+              aria-pressed={tab === p}
+              className={
+                "rounded-full px-4 py-2.5 text-sm font-medium " +
+                (tab === p
+                  ? "bg-navy-900 text-white"
+                  : "bg-white hover:bg-gold-100")
+              }
+            >
+              {p}
+            </button>
+          ))}
       </nav>
       {(tab === pages[0] || tab === pages[1]) && (
         <div
@@ -335,6 +353,27 @@ export default function Board({
             </button>
           ))}
         </div>
+      )}
+      {tab === pages[5] && (
+        <Designer w={w} guests={guests} save={save} busy={busy} demo={demo} />
+      )}
+      {tab === pages[6] && (
+        <Floor
+          w={w}
+          guests={guests}
+          save={save}
+          busy={busy}
+          dirty={markDirty}
+        />
+      )}
+      {tab === pages[7] && <Album w={w} demo={demo} save={save} busy={busy} />}
+      {tab === pages[1] && (
+        <GuestExcel
+          guests={guests}
+          room={w.seating}
+          busy={busy}
+          add={importGuests}
+        />
       )}
       {tab === pages[0] && (
         <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">

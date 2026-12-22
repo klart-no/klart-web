@@ -23,6 +23,7 @@ export default function Settings({
             "Skriv inn navn og velg en svarfrist senest på bryllupsdagen.",
           );
         void save({
+          ...w,
           couple: get("couple"),
           event_date: get("event_date"),
           venue: get("venue"),
