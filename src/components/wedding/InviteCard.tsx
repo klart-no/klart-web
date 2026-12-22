@@ -1,13 +1,14 @@
 import { QRCodeCanvas } from "qrcode.react";
 import { useState, useRef } from "react";
 import { formatDate } from "@/lib/format";
-import type { Wedding, Guest } from "@/lib/wedding";
+import type { Wedding, Guest, GuestAction } from "@/lib/wedding";
+import EditGuestForm from "./guests/EditGuestForm";
 type Props = {
   guest: Guest;
   wedding: Wedding;
   demo: boolean;
   busy: boolean;
-  change: (g: Guest, action: "renew" | "remove") => Promise<boolean>;
+  change: (g: Guest, action: GuestAction) => Promise<boolean>;
   close: () => void;
 };
 export default function InviteCard({
@@ -20,6 +21,7 @@ export default function InviteCard({
 }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState("");
+  const [editing, setEditing] = useState(false);
   const url =
     location.origin + "/invitasjon#" + (demo ? "demo-" : "") + g.token;
   function download() {
@@ -36,6 +38,18 @@ export default function InviteCard({
           Lukk
         </button>
       </div>
+      {editing ? (
+        <EditGuestForm
+          guest={g}
+          busy={busy}
+          onSave={(next) => change(next, "edit")}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <button className="secondary mb-4" onClick={() => setEditing(true)}>
+          Rediger gjest eller registrer svar
+        </button>
+      )}
       <h3 className="font-serif text-2xl">{w.couple}</h3>
       <p className="mt-2 text-sm">
         {formatDate(w.event_date)} · {g.guest_name}

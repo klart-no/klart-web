@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "format": "prettier --write src"
+    "format": "prettier --write src",
+    "test": "node --experimental-strip-types --no-warnings --test tests/floor.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

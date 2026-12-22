@@ -1,7 +1,8 @@
 import { Designer } from "./Stationery";
 import GuestExcel from "./GuestExcel";
 import Album from "./Album";
-import Floor from "./Floor";
+import FloorPlanner from "./floor/FloorPlanner";
+import NewGuestForm from "./guests/NewGuestForm";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -10,6 +11,7 @@ import {
   type Plan,
   type Wedding,
   type Guest,
+  type GuestAction,
 } from "@/lib/wedding";
 import { formatDate, formatNok } from "@/lib/format";
 import Settings from "./Settings";
@@ -20,7 +22,7 @@ type Props = {
   plan: Plan;
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
-  change: (g: Guest, action: "add" | "remove" | "renew") => Promise<boolean>;
+  change: (g: Guest, action: GuestAction) => Promise<boolean>;
   demo: boolean;
 };
 const pages = [
@@ -144,7 +146,7 @@ export default function Board({
                     ? g.attending + " kommer"
                     : "Avslått"}
               </span>
-              <span className="text-sm text-gold-700">QR →</span>
+              <span className="text-sm text-gold-700">Åpne →</span>
             </button>
             {guest?.id === g.id && tab === pages[1] && (
               <InviteCard
@@ -358,12 +360,12 @@ export default function Board({
         <Designer w={w} guests={guests} save={save} busy={busy} demo={demo} />
       )}
       {tab === pages[6] && (
-        <Floor
-          w={w}
+        <FloorPlanner
+          wedding={w}
           guests={guests}
           save={save}
           busy={busy}
-          dirty={markDirty}
+          onDirty={markDirty}
         />
       )}
       {tab === pages[7] && <Album w={w} demo={demo} save={save} busy={busy} />}
@@ -394,69 +396,25 @@ export default function Board({
       )}
       {tab === pages[1] && (
         <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
-          <form
-            className="panel grid gap-4 lg:order-last"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = e.currentTarget;
-              const data = new FormData(f);
-              const name = String(data.get("guest")).trim();
-              if (!name) return;
-              const id = crypto.randomUUID();
-              if (
-                await change(
-                  {
-                    id,
-                    guest_name: name,
-                    seats: Number(data.get("seats")),
-                    attending: null,
-                    note: "",
-                    token: crypto.randomUUID(),
-                  },
-                  "add",
-                )
-              ) {
-                f.reset();
+          <NewGuestForm
+            deadline={w.deadline || w.event_date}
+            busy={busy}
+            onAdd={async (newGuest, openCard) => {
+              const ok = await change(newGuest, "add");
+              if (ok) {
                 filterBy("");
                 searchFor("");
-                select(id);
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById("invite-card")
-                    ?.scrollIntoView({ block: "center" }),
-                );
+                select(openCard ? newGuest.id : "");
+                if (openCard)
+                  requestAnimationFrame(() =>
+                    document
+                      .getElementById("invite-card")
+                      ?.scrollIntoView({ block: "center" }),
+                  );
               }
+              return ok;
             }}
-          >
-            <h2 className="text-2xl">Ny invitasjon</h2>
-            <label>
-              Navn på gjest eller husstand
-              <input
-                name="guest"
-                required
-                maxLength={100}
-                placeholder="Nora og Elias"
-              />
-            </label>
-            <label>
-              Antall inviterte, inkludert følge
-              <input
-                name="seats"
-                type="number"
-                min={1}
-                max={12}
-                required
-                defaultValue={1}
-              />
-            </label>
-            <button className="primary" disabled={busy}>
-              Lag personlig QR-kode
-            </button>
-            <p className="text-sm text-stone-600">
-              Svarfrist {formatDate(w.deadline || w.event_date)}. Klikk på et
-              navn for å åpne invitasjonen. Svar oppdateres hvert 15. sekund.
-            </p>
-          </form>
+          />
           {list}
         </div>
       )}

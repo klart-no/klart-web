@@ -29,6 +29,8 @@ export type Guest = {
   attending: number | null;
   note: string;
 };
+/** What the couple can do with one guest. "edit" changes name, seats, reply and note by hand. */
+export type GuestAction = "add" | "remove" | "renew" | "edit";
 export type Invite = Pick<
   Wedding,
   "couple" | "event_date" | "venue" | "greeting" | "invitation"
