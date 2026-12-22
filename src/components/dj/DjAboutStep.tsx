@@ -34,6 +34,7 @@ export default function DjAboutStep() {
       <label className={labelClass}>
         Artistnavn
         <input
+          required
           name="name"
           placeholder="F.eks. DJ Nordlys"
           className={fieldClass}

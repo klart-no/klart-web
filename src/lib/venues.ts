@@ -15,12 +15,29 @@ export function isAvailable(venue: Venue, date?: string): boolean {
 }
 
 export function searchVenues(search: VenueSearch): Venue[] {
-  return venues.filter(
+  const results = venues.filter(
     (v) =>
       (!search.region || v.region === search.region) &&
       (!search.guests || v.capacity >= search.guests) &&
+      (!search.place || v.place === search.place) &&
+      (!search.event || v.eventTypes.includes(search.event)) &&
+      (!search.budget || v.priceMin <= search.budget) &&
       isAvailable(v, search.date),
   );
+  if (search.sort === "price") results.sort((a, b) => a.priceMin - b.priceMin);
+  if (search.sort === "capacity")
+    results.sort((a, b) => b.capacity - a.capacity);
+  return results;
+}
+
+function validDate(value?: string) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+  const date = new Date(value + "T00:00:00Z");
+  if (
+    Number.isFinite(date.valueOf()) &&
+    date.toISOString().slice(0, 10) === value
+  )
+    return value;
 }
 
 // Leser søket fra nettadressen (?region=...&date=...&guests=...)
@@ -34,7 +51,11 @@ export function parseSearch(
   const guests = Number(first("guests"));
   return {
     region: first("region"),
-    date: first("date"),
+    date: validDate(first("date")),
+    place: first("place"),
+    event: first("event"),
+    sort: first("sort"),
+    budget: Number(first("budget")) > 0 ? Number(first("budget")) : undefined,
     guests: guests > 0 ? guests : undefined,
   };
 }

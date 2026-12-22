@@ -3,7 +3,7 @@ import { validateBefaring } from "@/lib/befaring";
 import { getVenue } from "@/lib/venues";
 
 // Tar imot befaringsforespørsler.
-// Nå: logges i serverloggen. Senere: lagres i Supabase + e-post til eier.
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const result = validateBefaring(body);
@@ -16,12 +16,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Ukjent lokale" }, { status: 404 });
   }
 
-  console.log("NY BEFARINGSFORESPØRSEL", {
-    receivedAt: new Date().toISOString(),
-    venue: venue.name,
-    ownerEmail: venue.owner.email,
-    ...result.data,
-  });
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, preview: true });
 }

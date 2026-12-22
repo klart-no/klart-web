@@ -47,9 +47,9 @@ export default function RequestForm(props: Props) {
   if (status === "sent") {
     return (
       <div className="rounded-2xl bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold">Takk! Forespørselen er sendt</h2>
+        <h2 className="text-xl font-semibold">Forespørselen er kontrollert</h2>
         <p className="mt-2 text-stone-600">
-          {props.vendorName} svarer deg direkte på e-post.
+          Dette er en test. Ingen melding er sendt til {props.vendorName}.
         </p>
       </div>
     );

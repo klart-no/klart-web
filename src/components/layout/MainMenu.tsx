@@ -39,6 +39,15 @@ export default function MainMenu() {
               {navigation.map((item) => (
                 <MenuItem key={item.href} item={item} onNavigate={close} />
               ))}
+              <li>
+                <Link
+                  href="/leverandor"
+                  onClick={close}
+                  className="block rounded-lg bg-gold-100 p-3"
+                >
+                  Bli leverandør
+                </Link>
+              </li>
             </ul>
           </nav>
           <button
@@ -70,6 +79,7 @@ function MenuItem({
           className="block rounded-lg px-3 py-3 hover:bg-stone-100"
         >
           {item.label}
+          {item.href === "/bryllupskort" && " · Kommer snart"}
         </Link>
       </li>
     );
@@ -99,6 +109,15 @@ function MenuItem({
               </Link>
             </li>
           ))}
+          <li>
+            <Link
+              href="/leverandor"
+              onClick={close}
+              className="block rounded-lg bg-gold-100 p-3"
+            >
+              Bli leverandør
+            </Link>
+          </li>
         </ul>
       )}
     </li>

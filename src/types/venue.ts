@@ -42,4 +42,8 @@ export type VenueSearch = {
   region?: string;
   date?: string;
   guests?: number;
+  place?: string;
+  event?: string;
+  budget?: number;
+  sort?: string;
 };

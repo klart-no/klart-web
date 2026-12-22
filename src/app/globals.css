@@ -44,3 +44,20 @@ h2 {
 .logo-blend {
   mask-image: radial-gradient(ellipse at center, #000 62%, transparent 100%);
 }
+
+:focus-visible {
+  outline: 3px solid #b3945a;
+  outline-offset: 3px;
+}
+button:enabled,
+summary {
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
