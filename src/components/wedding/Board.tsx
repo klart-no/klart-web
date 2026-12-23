@@ -10,7 +10,7 @@ import GuestExcel from "./GuestExcel";
 import Album from "./Album";
 import FloorPlanner from "./floor/FloorPlanner";
 import NewGuestForm from "./guests/NewGuestForm";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   chairsFor,
@@ -66,23 +66,27 @@ export default function Board({
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter((c): c is string => !!c)),
   ].sort();
-  const [formDirty, markForm] = useState(false);
+  // Each mounted form owns its own draft. Failed submissions leave the marker intact.
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!formDirty) return;
     function warn(e: BeforeUnloadEvent) {
+      if (!panel.current?.querySelector("form[data-draft]")) return;
       e.preventDefault();
       e.returnValue = "";
     }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [formDirty]);
-
+  }, []);
   const [dirty, markDirty] = useState(false);
   function setTab(page: string) {
     if (page === tab) return;
     if (dirty && !confirm("Forlate siden uten å lagre bordplanen?")) return;
-    if (formDirty && !confirm("Forlate siden uten å lagre skjemaet?")) return;
-    markForm(false);
+    if (
+      panel.current?.querySelector("form[data-draft]") &&
+      !confirm("Forlate siden uten å lagre skjemaet?")
+    )
+      return;
+
     markDirty(false);
     history.replaceState(null, "", "#plan-" + pages.indexOf(page));
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -414,7 +418,6 @@ export default function Board({
       w={w}
       save={async (next) => {
         const ok = await save(next);
-        if (ok) markForm(false);
         return ok;
       }}
       busy={busy}
@@ -460,11 +463,15 @@ export default function Board({
       </nav>
       <div
         className="min-w-0 space-y-5"
+        ref={panel}
         onChangeCapture={(e) => {
-          const el = e.target as HTMLElement;
-          if (el.closest("form") && !el.closest("[data-auto]")) markForm(true);
+          const form = (e.target as HTMLElement).closest("form");
+          if (form)
+            form.dataset.draft = String(Number(form.dataset.draft || 0) + 1);
         }}
-        onSubmitCapture={() => markForm(false)}
+        onResetCapture={(e) => {
+          delete (e.target as HTMLFormElement).dataset.draft;
+        }}
       >
         {tab === pages[0] && (
           <header className="wedding-photo rounded-3xl p-7 text-white sm:p-12">
@@ -719,7 +726,6 @@ export default function Board({
             save={async (wedding) => {
               const ok = await save(wedding);
               if (ok) {
-                markForm(false);
                 showTab(pages[0]);
                 history.replaceState(null, "", "#plan-0");
                 window.scrollTo(0, 0);

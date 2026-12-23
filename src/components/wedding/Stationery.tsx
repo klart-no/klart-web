@@ -140,7 +140,11 @@ export function Designer({
         className="panel space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
-          mark(await save(draft));
+          const form = e.currentTarget;
+          const version = form.dataset.draft;
+          const ok = await save(draft);
+          if (ok && version === form.dataset.draft) delete form.dataset.draft;
+          mark(ok);
         }}
       >
         <h2 className="text-3xl">Utform invitasjonen</h2>

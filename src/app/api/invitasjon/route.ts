@@ -25,6 +25,7 @@ export async function POST(req: Request) {
         body.count === undefined
           ? []
           : body.members.map((m: import("@/lib/wedding").Member) => ({
+              slot: m.slot,
               name: m.name,
               allergy: m.allergy,
               diet: m.diet,

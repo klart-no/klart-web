@@ -10,6 +10,7 @@ export type Quote = {
   per: number;
   extra: number;
   source?: string;
+  confirmedFree?: boolean;
 };
 export const categories: Record<string, string> = {
   venue: "Lokale",
@@ -44,11 +45,11 @@ export function category(c: Cost) {
 }
 export function quotes(c: Cost): Quote[] {
   if (c.quotes) return c.quotes;
-  return c.supplier
+  return c.supplier || c.booked
     ? [
         {
           id: "original",
-          name: c.supplier,
+          name: c.supplier || "Tidligere bestilling",
           email: "",
           phone: "",
           notes: "",
@@ -60,8 +61,14 @@ export function quotes(c: Cost): Quote[] {
       ]
     : [];
 }
+// Missing amounts must never silently replace an estimate with zero.
+export function priced(q: Quote) {
+  return q.fixed > 0 || q.per > 0 || q.extra > 0 || q.confirmedFree === true;
+}
 export function effective(c: Cost) {
   const chosen = quotes(c).find((q) => q.status === "booked");
+  if (chosen && !priced(chosen))
+    return { ...c, supplier: chosen.name, booked: false };
   return chosen
     ? {
         ...c,
@@ -73,6 +80,8 @@ export function effective(c: Cost) {
     : c;
 }
 export function updateQuote(c: Cost, q: Quote): Cost {
+  if (q.status === "booked" && !priced(q))
+    throw Error("Bekreft at avtalen er gratis eller oppgi pris.");
   const list = quotes(c)
     .filter((v) => v.id !== q.id)
     .map((v) =>

@@ -166,3 +166,16 @@ export function validateContacts(input: Contact[], guests: Guest[]) {
   });
   return { rows, errors };
 }
+
+// Group filters are for display only. A destination may belong to another household.
+export function destinationOwners(
+  guests: Pick<Guest, "id" | "phone" | "email">[],
+  channel: Channel,
+) {
+  const owners = new Map<string, string[]>();
+  for (const g of guests) {
+    const dest = recipient(g, channel);
+    if (dest) owners.set(dest, [...(owners.get(dest) || []), g.id]);
+  }
+  return owners;
+}

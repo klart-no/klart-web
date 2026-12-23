@@ -1,9 +1,45 @@
 # Mitt bryllup
 
-Run **both** migrations once, in this order, in the NordicOccasions Supabase project (SQL editor):
+## Installation and upgrades
 
-1. `migrations/202612220001_wedding_planner.sql`: two new tables, two owner policies and a restricted function.
-2. `migrations/202612220002_wedding_studio.sql`: invitation design, seating plan and photo album columns. Without it, saving designs, seating plans and albums fails.
+The nine project migrations extend an existing marketplace. They cannot bootstrap a blank PostgreSQL database by themselves. For a new deployment, provision Supabase Auth and Storage first, then restore the original reviewed marketplace schema and grants (listings and listings_grants) from the project schema backup or the original migration archive. Those two baseline migrations are external to this repository. Restore schema only in a disposable test project. Do not import customer data. If the baseline is missing, stop before running supplier migrations and obtain the original schema from the project owner.
+
+### Baseline checks
+
+Run the following read-only checks as the migration operator before a fresh installation.
+
+```sql
+select to_regclass('auth.users'), to_regprocedure('auth.uid()'),
+       to_regclass('storage.objects'), to_regclass('public.listings'),
+       to_regclass('public.listing_busy_dates'), to_regtype('public.listing_kind'),
+       to_regprocedure('public.search_listings(public.listing_kind,text,date,integer,integer)');
+select rolname from pg_roles where rolname in ('anon','authenticated','service_role');
+select table_name, column_name, data_type from information_schema.columns
+where table_schema='public' and table_name in ('listings','listing_busy_dates')
+order by table_name,ordinal_position;
+select tablename,policyname,cmd from pg_policies
+where schemaname='public' and tablename in ('listings','listing_busy_dates');
+select tgname from pg_trigger where tgrelid='public.listings'::regclass and not tgisinternal;
+```
+
+Require all three roles and all objects. A missing enum may cause signature lookup to fail. Confirm ownership policies, publication guard and table grants against the baseline. Verify that suppliers can write only their own drafts and cannot self-publish. Never replace missing policies with broad grants.
+
+- listings needs id (UUID), kind, owner_user_id, slug, status, name, region, price_min, price_max, capacity, event_types, about, contact_email, details, reviews, created_at and updated_at. Status must support draft, pending and published. Registration writes through signup/submit.ts.
+- listing_busy_dates needs listing_id, date and source. Confirm availability filtering on a known synthetic booked date.
+- search_listings returns SETOF listings. The named parameters are p_kind listing_kind, p_region text, p_date date, p_guests integer and p_max_price integer. The last four default to NULL. Budget.tsx and Savings.tsx use this function. Verify the authenticated role can execute it and see published results.
+
+### Migration order
+
+Compare the target's applied migrations with the SQL files before upgrading. Apply only missing changes in filename order. If migration timestamps differ, compare the actual definitions before marking any migration applied. Never replay all scripts on a populated project.
+
+1. 202612220001 and 202612220002 create planner records, owner policies and studio fields.
+2. 202612220003 and 202612220004 install supplier media policies and correct the storage path reference.
+3. 202612230001 adds partner access, RSVP revisions, dietary sharing and editorial checks.
+4. 202612230002 and 202612230003 install the dispatch ledger and rolling quota.
+5. 202612230004 adds seat identity and delivery generations. It replaces earlier dispatch and RSVP functions.
+6. 202612230005 replaces no_guest_identity in place. Apply before deploying the updated RSVP form. The trigger validates submitted slots against prior household members. No existing rows are rewritten.
+
+After installation run tests/member_slots.sql on the disposable project. It creates synthetic records inside a transaction, checks same-name reordering and attendance changes, then rolls back. Confirm no_identity exists on public.no_guests and the test finishes without an exception. Use two test accounts for the access checks below. Keep invitation sending disabled. A successful isolated SQL test does not check email redirects, Storage or the real marketplace baseline.
 
 Manually registered replies and "Ta med gjester som ikke har svart" in the seating plan need no extra migration. The application checks this function before offering signup. Demo data always stays in the current browser.
 

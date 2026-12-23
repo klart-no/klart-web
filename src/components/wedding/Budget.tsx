@@ -10,6 +10,7 @@ import {
   price,
   savings,
   stages,
+  priced,
   updateQuote,
   type Quote,
 } from "@/lib/budget";
@@ -382,6 +383,15 @@ export default function Budget({
                 extra: Number(val("extra")),
                 source: edit.q?.source || edit.seed?.source,
               };
+              if (q.status === "booked" && !priced(q)) {
+                if (
+                  !confirm(
+                    "Alle beløp er 0 kr. Er avtalen faktisk gratis? Avbryt for å beholde anslaget.",
+                  )
+                )
+                  return;
+                q.confirmedFree = true;
+              }
               if (i < 0)
                 c = {
                   ...blank,
@@ -613,7 +623,9 @@ export default function Budget({
               className="flex flex-wrap items-end gap-3"
               onSubmit={async (e) => {
                 e.preventDefault();
-                const f = new FormData(e.currentTarget);
+                const form = e.currentTarget;
+                const version = form.dataset.draft;
+                const f = new FormData(form);
                 if (
                   await save({
                     ...w,
@@ -621,6 +633,7 @@ export default function Budget({
                     estimate: Number(f.get("estimate")) || null,
                   })
                 ) {
+                  if (form.dataset.draft === version) delete form.dataset.draft;
                   change(null);
                   tell("Budsjettet er oppdatert.");
                 }
@@ -808,7 +821,9 @@ export default function Budget({
                 >
                   <div>
                     <span className="rounded-full bg-gold-100 px-3 py-1 text-xs">
-                      {stages[q.status]}
+                      {q.status === "booked" && !priced(q)
+                        ? "Pris mangler · bruker anslag"
+                        : stages[q.status]}
                     </span>
                     <h4 className="mt-2 font-semibold">{q.name}</h4>
                     <p className="text-sm">
@@ -852,11 +867,7 @@ export default function Budget({
                     </div>
                   </div>
                   <div className="text-sm sm:text-right">
-                    <b>
-                      {price(q, n) || q.status === "booked"
-                        ? nok(price(q, n))
-                        : "Pris mangler"}
-                    </b>
+                    <b>{priced(q) ? nok(price(q, n)) : "Pris mangler"}</b>
                     <p>Inkl. {nok(q.extra)} i tillegg</p>
                     {q.status === "quoted" && price(q, n) > 0 && (
                       <>

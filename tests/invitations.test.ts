@@ -199,3 +199,57 @@ test("supplier comparisons include fees, use only the best quote and replace an 
     24000,
   );
 });
+
+import { destinationOwners } from "../src/lib/invitations.ts";
+test("a blank quote cannot replace a forecast unless explicitly free", () => {
+  const cost = { name: "DJ", fixed: 35000, per: 0 };
+  const q: Quote = {
+    name: "DJ",
+    status: "booked",
+    id: "1",
+    email: "",
+    phone: "",
+    notes: "",
+    fixed: 0,
+    extra: 0,
+    per: 0,
+  };
+  assert.throws(() => updateQuote(cost, q));
+  assert.equal(amount({ ...cost, quotes: [q] }, 100), 35000);
+  assert.equal(
+    amount(updateQuote(cost, { ...q, confirmedFree: true }), 100),
+    0,
+  );
+});
+test("older bookings without supplier name survive a saved alternative", () => {
+  const cost = { name: "DJ", booked: true, fixed: 35000, per: 0 };
+  const updated = updateQuote(cost, {
+    name: "New",
+    status: "saved",
+    id: "1",
+    email: "",
+    phone: "",
+    notes: "",
+    fixed: 22000,
+    extra: 0,
+    per: 0,
+  });
+  assert.equal(totalsFor([updated], 20).booked, 35000);
+});
+test("contact conflicts include different groups and prior recipients", () => {
+  const guests = [
+    { id: "1", circle: "A", phone: "90000001", email: "A@example.no" },
+    {
+      id: "2",
+      circle: "B",
+      sent_at: "yes",
+      phone: "+47 900 00 001",
+      email: "a@example.no",
+    },
+  ];
+  assert.equal(destinationOwners(guests, "sms").get("+4790000001")?.length, 2);
+  assert.equal(
+    destinationOwners(guests, "email").get("a@example.no")?.length,
+    2,
+  );
+});

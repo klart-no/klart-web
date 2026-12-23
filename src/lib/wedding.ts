@@ -138,6 +138,7 @@ export function readMembers(data: FormData, count: number): Member[] {
   return Array.from({ length: count }, (_, i) => {
     const at = (key: string) => String(data.get(key + i) ?? "").trim();
     return {
+      ...(at("slot") ? { slot: at("slot") } : {}),
       name: at("person"),
       allergy: at("allergy"),
       diet: at("diet"),
@@ -152,6 +153,8 @@ export function validMembers(value: unknown, count: number): value is Member[] {
     value.every(
       (m) =>
         m &&
+        (m.slot === undefined ||
+          (typeof m.slot === "string" && m.slot.length <= 36)) &&
         typeof m.name === "string" &&
         m.name.trim() &&
         m.name.length <= 100 &&
@@ -258,14 +261,22 @@ export function allergySummary(food: { allergy: string }[]) {
 export function preservePeople(before: Guest, next: Member[]) {
   const old = before.members || [];
   const key = (m: Member) => m.name.trim().toLowerCase();
+  const used = new Set<string>();
   return next.map((m, i) => {
     const matches = old
       .map((p, j) => (key(m) && key(p) === key(m) ? j : -1))
       .filter((j) => j >= 0);
+    // Trust a submitted slot only when it belongs to this household and the name still matches.
+    const hint = matches.find((j) => (old[j].slot ?? String(j)) === m.slot);
+    const sameCount = old.length === next.length;
     const found =
-      matches.length === 1 && next.filter((n) => key(n) === key(m)).length === 1
+      hint ??
+      (matches.length === 1 &&
+      next.filter((n) => key(n) === key(m)).length === 1
         ? matches[0]
-        : -1;
+        : sameCount && matches.includes(i)
+          ? i
+          : -1);
     const slot =
       found >= 0
         ? (old[found].slot ?? String(found))
@@ -274,6 +285,8 @@ export function preservePeople(before: Guest, next: Member[]) {
           : old[i] && !old[i].name
             ? (old[i].slot ?? String(i))
             : crypto.randomUUID();
+    if (used.has(slot)) throw Error("Velg ulike personer.");
+    used.add(slot);
     return { ...m, slot };
   });
 }
