@@ -195,3 +195,51 @@ test("allergy counts are per person, preserving the original entry", () => {
   );
   assert.deepEqual(allergySummary([]), []);
 });
+
+import {
+  preservePeople,
+  chairsFor,
+  scheduleTasks,
+  taskDone,
+  demoPlan,
+} from "../src/lib/wedding.ts";
+test("a retained attendee keeps their chair and food details across RSVP changes", () => {
+  const { guests, wedding } = demoPlan();
+  const member = (name: string) => ({
+    name,
+    allergy: "",
+    diet: "",
+    consent: false,
+  });
+  const kari = { ...member("Kari"), allergy: "Fisk", consent: true };
+  const g = { ...guests[0], members: [member("Anne"), kari] };
+  const room = floor.addPiece(
+    { width: 12, height: 10, items: [] },
+    "round",
+  ).room;
+  room.items[0].places = [g.id + "-0", g.id + "-1"];
+  const updated = { ...g, attending: 1, members: preservePeople(g, [kari]) };
+  assert.equal(floor.people([updated])[0].id, g.id + "-1");
+  assert.equal(
+    chairsFor({ ...wedding, seating: room, show_seats: true }, updated)[0].seat,
+    2,
+  );
+  assert.equal(meals([updated], room)[0].spot, "0-1");
+  assert.equal(
+    chairsFor(
+      { ...wedding, seating: room, show_seats: true },
+      { ...g, attending: 1, members: preservePeople(g, [member("Nora")]) },
+    ).length,
+    0,
+  );
+});
+test("date based timeline and automatic completion respond to new guests", () => {
+  const { wedding, guests } = demoPlan();
+  const tasks = scheduleTasks("2028-08-10", "2028-07-01", "2028-01-01");
+  assert.equal(tasks.length, 20);
+  assert.equal(tasks.find((t) => t.rule === "responses")?.due, "2028-06-24");
+  const sent = tasks.find((t) => t.rule === "sent")!;
+  assert.equal(taskDone(sent, wedding, guests, 0), false);
+  assert.equal(taskDone(sent, wedding, [guests[0]], 0), true);
+  assert.equal(taskDone(sent, wedding, [], 0), false);
+});

@@ -1,6 +1,7 @@
 "use client";
 import People from "@/components/wedding/People";
 import {
+  preservePeople,
   chairsFor,
   readMembers,
   type Member,
@@ -35,7 +36,8 @@ async function request(
       if (revision !== (guest.revision || 0))
         throw Error("Opplysningene er endret. Last inn siden på nytt.");
       guest.revision = revision + 1;
-      guest.members = members;
+      guest.members = preservePeople(guest, members);
+      guest.replied_at = new Date().toISOString();
       guest.attending = count;
       guest.message = note;
       localStorage.setItem(demoKey, JSON.stringify({ wedding, guests }));

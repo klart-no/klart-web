@@ -129,3 +129,22 @@ test("Excel headers, blank cells and 300 contacts", () => {
   ]);
   assert.equal(validateContacts(contacts, []).rows.length, 300);
 });
+test("custom text uses the intended guest and always includes a personal link", () => {
+  const w = { couple: "A og B", event_date: "2028-08-10", deadline: null };
+  const g = {
+    guest_name: "Anne A",
+    id: "1",
+    seats: 1,
+    attending: null,
+    token: "2",
+    note: "",
+  };
+  assert.equal(
+    invitationText(w, g, false, "private", "Hei {fornavn} fra {brudepar}"),
+    "Hei Anne fra A og B\nprivate",
+  );
+  assert.equal(
+    invitationText(w, g, false, "private", "{navn} {lenke}"),
+    "Anne A private",
+  );
+});

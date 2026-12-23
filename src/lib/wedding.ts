@@ -6,7 +6,16 @@ export type Cost = {
   fixed: number;
   per: number;
 };
-export type Task = { name: string; done: boolean };
+export type Task = {
+  name: string;
+  done: boolean;
+  due?: string;
+  responsible?: string;
+  note?: string;
+  priority?: boolean;
+  relative?: boolean;
+  rule?: "design" | "sent" | "responses" | "program" | "chairs" | "kitchen";
+};
 export type Design = {
   photo?: string;
   theme?: string;
@@ -38,6 +47,7 @@ export type Wedding = {
   tasks: Task[];
 };
 export type Guest = {
+  replied_at?: string | null;
   revision?: number;
   members?: Member[];
   message?: string;
@@ -114,6 +124,7 @@ export function demoPlan(): Plan {
   };
 }
 export type Member = {
+  slot?: string;
   name: string;
   allergy: string;
   diet: string;
@@ -155,12 +166,11 @@ export function chairsFor(w: Wedding, g: Guest): Chair[] {
   if (!w.show_seats) return [];
   return (w.seating?.items || []).flatMap((t) =>
     t.places.flatMap((pid, i) => {
-      const person = Number(pid.slice(g.id.length + 1));
-      return pid.startsWith(g.id + "-") &&
-        person >= 0 &&
-        person < (g.attending || 0)
-        ? [{ person, table: t.label, seat: i + 1 }]
-        : [];
+      const person = Array.from(
+        { length: g.attending || 0 },
+        (_, j) => g.id + "-" + (g.members?.[j]?.slot ?? j),
+      ).indexOf(pid);
+      return person >= 0 ? [{ person, table: t.label, seat: i + 1 }] : [];
     }),
   );
 }
@@ -183,7 +193,7 @@ export function meals(rows: Guest[], seating: Wedding["seating"]) {
                 name: String(m.name),
                 allergy: String(m.allergy || ""),
                 diet: String(m.diet || ""),
-                ...(positions.get(g.id + "-" + i) || {
+                ...(positions.get(g.id + "-" + (m.slot ?? i)) || {
                   place: "Mangler plass",
                   spot: "",
                 }),
@@ -240,4 +250,112 @@ export function allergySummary(food: { allergy: string }[]) {
   return [...counts].sort(
     ([a, n], [b, m]) => m - n || a.localeCompare(b, "nb"),
   );
+}
+
+// Match the database trigger in the offline demo. Never reuse a named chair on an ambiguous change.
+export function preservePeople(before: Guest, next: Member[]) {
+  const old = before.members || [];
+  const key = (m: Member) => m.name.trim().toLowerCase();
+  return next.map((m, i) => {
+    const matches = old
+      .map((p, j) => (key(m) && key(p) === key(m) ? j : -1))
+      .filter((j) => j >= 0);
+    const found =
+      matches.length === 1 && next.filter((n) => key(n) === key(m)).length === 1
+        ? matches[0]
+        : -1;
+    const slot =
+      found >= 0
+        ? (old[found].slot ?? String(found))
+        : !old.length && before.attending !== 0
+          ? String(i)
+          : old[i] && !old[i].name
+            ? (old[i].slot ?? String(i))
+            : crypto.randomUUID();
+    return { ...m, slot };
+  });
+}
+
+export function scheduleTasks(
+  date: string,
+  deadline: string | null,
+  start = today(),
+): Task[] {
+  const steps: [number, string, Task["rule"]?][] = [
+    [-420, "Avklar budsjett og gjestetall"],
+    [-365, "Velg lokale"],
+    [-300, "Finn fotograf"],
+    [-270, "Bestill DJ eller musikere"],
+    [-240, "Avklar meny og catering"],
+    [-210, "Send hold av datoen"],
+    [-180, "Planlegg antrekk og ringer"],
+    [-150, "Avklar transport og overnatting"],
+    [-120, "Utform invitasjonen", "design"],
+    [-90, "Send invitasjoner", "sent"],
+    [-49, "Følg opp manglende svar", "responses"],
+    [-35, "Lag program for dagen", "program"],
+    [-28, "Bekreft antall middagsgjester"],
+    [-21, "Ferdigstill bordplanen", "chairs"],
+    [-14, "Bekreft matbehov med gjestene"],
+    [-7, "Bekreft tider med leverandørene"],
+    [-3, "Skriv ut QR-koder til fotoalbumet"],
+    [-1, "Del oppdatert serveringsliste", "kitchen"],
+    [0, "Sjekk kontaktpersoner og kjøreplan"],
+    [14, "Send takkekort og del bilder"],
+  ];
+  return steps.map(([offset, name, rule]) => {
+    const base =
+      deadline && (rule === "responses" || rule === "sent" || rule === "design")
+        ? deadline
+        : date;
+    const days =
+      base === date
+        ? offset
+        : rule === "responses"
+          ? -7
+          : rule === "sent"
+            ? -45
+            : -60;
+    const due = new Date(Date.parse(base) + days * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    return {
+      name,
+      done: false,
+      rule,
+      due: due < start ? start : due,
+      relative: true,
+    };
+  });
+}
+export function taskDone(
+  t: Task,
+  w: Wedding,
+  guests: Guest[],
+  unseated: number,
+) {
+  if (t.done) return true;
+  switch (t.rule) {
+    case "design":
+      return !!w.invitation;
+    case "sent":
+      return (
+        guests.length > 0 &&
+        guests.every((g) => !!g.sent_at || g.attending !== null)
+      );
+    case "responses":
+      return guests.length > 0 && guests.every((g) => g.attending !== null);
+    case "program":
+      return !!w.program?.length;
+    case "chairs":
+      return guests.some((g) => !!g.attending) && !unseated;
+    case "kitchen":
+      return (
+        !!w.kitchen_token &&
+        !!w.kitchen_until &&
+        Date.parse(w.kitchen_until) > Date.now()
+      );
+    default:
+      return false;
+  }
 }

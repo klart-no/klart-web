@@ -32,6 +32,10 @@ function Person({
   member?: Member;
   guest: boolean;
 }) {
+  const [name, rename] = useState(member?.name || "");
+  const changed =
+    !!member?.name &&
+    name.trim().toLowerCase() !== member.name.trim().toLowerCase();
   const initial = allergyLabels(member?.allergy || "");
   const [answer, respond] = useState(
     initial.length ? "yes" : guest ? "" : "no",
@@ -59,10 +63,18 @@ function Person({
         <input
           name={"person" + i}
           required={guest || !!(allergy || diet)}
-          defaultValue={member?.name}
+          value={name}
+          onChange={(e) => rename(e.target.value)}
           maxLength={100}
         />
       </label>
+      {changed && (
+        <label className="choice text-sm rounded-lg bg-amber-50 p-3">
+          <input required type="checkbox" key={name} />
+          Jeg har kontrollert matbehov og samtykke for {name || "gjesten"}. Ved
+          navnebytte må bordplassen kontrolleres.
+        </label>
+      )}
       <fieldset className="space-y-3">
         <legend className="font-medium">
           Har du allergier eller intoleranser?
@@ -167,10 +179,60 @@ export default function People({
   count: number;
   guest?: boolean;
 }) {
+  const [picks, pick] = useState<number[]>([]);
+  const named = (members || [])
+    .map((m, i) => ({ i, name: m.name }))
+    .filter((m) => m.name);
+  const selecting = count > 0 && named.length > count;
   return (
     <div className="grid min-w-0 gap-3">
+      {selecting && (
+        <p className="text-sm">
+          Velg hvem som kommer. Lagret plass og matbehov følger navnet.
+          Kontroller opplysningene før du lagrer.
+        </p>
+      )}
       {Array.from({ length: Math.min(12, count) }, (_, i) => (
-        <Person key={i} i={i} member={members?.[i]} guest={guest} />
+        <div key={i} className="grid gap-3">
+          {selecting && (
+            <label>
+              Hvem kommer som gjest {i + 1}?
+              <select
+                required
+                value={picks[i] ?? ""}
+                onChange={(e) => {
+                  const next = picks.slice(0, count);
+                  next[i] = Number(e.target.value);
+                  pick(next);
+                }}
+              >
+                <option value="" disabled>
+                  Velg person
+                </option>
+                {named.map((n) => (
+                  <option
+                    key={n.i}
+                    value={n.i}
+                    disabled={picks
+                      .slice(0, count)
+                      .some((j, index) => index !== i && j === n.i)}
+                  >
+                    {n.name}
+                  </option>
+                ))}
+                <option value={-1}>En annen person</option>
+              </select>
+            </label>
+          )}
+          {(!selecting || picks[i] !== undefined) && (
+            <Person
+              key={selecting ? "pick" + picks[i] : "default"}
+              i={i}
+              member={members?.[selecting ? picks[i] : i]}
+              guest={guest}
+            />
+          )}
+        </div>
       ))}
       {count > 0 && (
         <p className="text-sm">
