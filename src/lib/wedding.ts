@@ -212,3 +212,32 @@ export function serviceMap(room: Wedding["seating"]) {
     })),
   };
 }
+
+// Summary keys only. Keep the original wording in the guest's row.
+export function allergyLabels(text: string) {
+  const labels = new Set<string>();
+  for (const part of text.split(/[,;\n]/)) {
+    const key = part
+      .normalize("NFC")
+      .trim()
+      .replace(/\s+/g, " ")
+      .toLocaleLowerCase("nb-NO");
+    if (!key) continue;
+    labels.add(
+      key === "lactose"
+        ? "Laktose"
+        : key[0].toLocaleUpperCase("nb-NO") + key.slice(1),
+    );
+  }
+  return [...labels];
+}
+export function allergySummary(food: { allergy: string }[]) {
+  const counts = new Map<string, number>();
+  for (const guest of food) {
+    for (const label of allergyLabels(guest.allergy))
+      counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  return [...counts].sort(
+    ([a, n], [b, m]) => m - n || a.localeCompare(b, "nb"),
+  );
+}

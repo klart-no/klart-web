@@ -1,7 +1,14 @@
 "use client";
 import { useState } from "react";
 import { seats, kinds } from "@/lib/floor";
-import { serviceMap, meals, type Guest, type Wedding } from "@/lib/wedding";
+import {
+  allergyLabels,
+  allergySummary,
+  serviceMap,
+  meals,
+  type Guest,
+  type Wedding,
+} from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
 export type Menu = {
   date: string;
@@ -14,17 +21,73 @@ export function Report({ menu }: { menu: Menu }) {
   const [query, search] = useState("");
   const { food, total, date } = menu;
   const [spot, highlight] = useState("");
-  const active = food.find((m) => m.spot === spot && spot);
-  const allergies = food.filter((m) => m.allergy);
+  const [selected, select] = useState("");
+  const summary = allergySummary(food);
+  const filter = summary.some(([label]) => label === selected) ? selected : "";
+  const visible = food.filter(
+    (m) =>
+      (!filter || allergyLabels(m.allergy).includes(filter)) &&
+      [m.name, m.place, m.diet, m.allergy]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const active = visible.find((m) => m.spot === spot && spot);
+  const allergies = food.filter((m) => allergyLabels(m.allergy).length);
   const missing = food.filter((m) => m.place === "Mangler plass");
   return (
     <div className="panel space-y-4">
       <p className="eyebrow">Servering · {formatDate(date)}</p>
       <h2 className="text-3xl">{total} middagsgjester</h2>
-      <p>
-        {allergies.length} med registrerte allergier ·{" "}
-        {food.filter((m) => m.diet).length} med matønsker
-      </p>
+      <div className="grid grid-cols-3 gap-2 text-sm">
+        {[
+          [food.length, "Med matbehov"],
+          [allergies.length, "Allergi eller intoleranse"],
+          [food.filter((m) => m.diet).length, "Matønsker"],
+        ].map(([n, title]) => (
+          <div key={title} className="rounded-xl bg-stone-50 p-3">
+            <b className="block font-serif text-2xl">{n}</b>
+            <span className="wrap-anywhere">{title}</span>
+          </div>
+        ))}
+      </div>
+      <section aria-label="Allergioversikt" className="space-y-2">
+        <h3 className="font-serif text-xl">Allergier og intoleranser</h3>
+        {summary.length ? (
+          <>
+            <p className="text-sm">
+              Antall personer per oppføring. Én person kan ha flere behov. Velg
+              en oppføring for å se gjestene.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {summary.map(([label, n]) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={label === filter}
+                  onClick={() => {
+                    select(label === filter ? "" : label);
+                    search("");
+                    highlight("");
+                  }}
+                  className="inline-flex max-w-full items-center gap-2 rounded-xl border border-stone-200 px-3 py-2 text-sm hover:border-gold-500 aria-pressed:bg-navy-900 aria-pressed:text-white"
+                >
+                  <span className="min-w-0 text-left wrap-anywhere">
+                    {label}
+                  </span>
+                  <b className="rounded-full bg-gold-100 px-2 text-navy-900">
+                    {n}
+                  </b>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm">
+            Ingen registrerte allergier eller intoleranser.
+          </p>
+        )}
+      </section>
       {missing.length > 0 && (
         <p className="rounded-xl bg-amber-50 p-3 text-amber-900">
           {missing.length} med matbehov mangler plass. Avklar plasseringen før
@@ -44,7 +107,24 @@ export function Report({ menu }: { menu: Menu }) {
           onChange={(e) => search(e.target.value)}
         />
       </label>
-      {menu.map && food.some((m) => m.spot) && (
+      {(filter || query) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span role="status">
+            {visible.length} av {food.length} med matbehov
+          </span>
+          <button
+            className="minor"
+            onClick={() => {
+              select("");
+              search("");
+              highlight("");
+            }}
+          >
+            Vis alle
+          </button>
+        </div>
+      )}
+      {menu.map && visible.some((m) => m.spot) && (
         <div className="rounded-xl bg-stone-50 p-3">
           <p className="mb-2 text-sm">
             {active
@@ -102,7 +182,7 @@ export function Report({ menu }: { menu: Menu }) {
                     )}
                     {people.map((s, i) => {
                       const id = n + "-" + i,
-                        m = food.find((v) => v.spot === id);
+                        m = visible.find((v) => v.spot === id);
                       return (
                         <g
                           key={i}
@@ -152,45 +232,41 @@ export function Report({ menu }: { menu: Menu }) {
           </div>
         </div>
       )}
-      {food
-        .filter((m) =>
-          [m.name, m.place, m.diet, m.allergy]
-            .join(" ")
-            .toLowerCase()
-            .includes(query.toLowerCase().trim()),
-        )
-        .map((m, i) => (
-          <article
-            key={i}
-            className="space-y-1 border-t border-stone-200 py-3 wrap-anywhere"
-          >
-            <p className="flex flex-wrap justify-between gap-2">
-              <b>{m.name}</b>
-              <span>{m.place}</span>
-              {m.spot && (
-                <button
-                  className="minor"
-                  aria-pressed={spot === m.spot}
-                  onClick={(e) => {
-                    highlight(m.spot);
-                    e.currentTarget
-                      .closest(".panel")
-                      ?.querySelector("svg")
-                      ?.scrollIntoView({ block: "center", inline: "nearest" });
-                  }}
-                >
-                  Vis plass
-                </button>
-              )}
-            </p>
-            {m.allergy && (
-              <p className="font-semibold text-red-800">
-                Allergi · {m.allergy}
-              </p>
+      {visible.map((m, i) => (
+        <article
+          key={i}
+          className="space-y-1 border-t border-stone-200 py-3 wrap-anywhere"
+        >
+          <p className="flex flex-wrap justify-between gap-2">
+            <b>{m.name}</b>
+            <span>{m.spot ? m.place : "Bordplassering ikke gitt"}</span>
+            {m.spot && (
+              <button
+                className="minor"
+                aria-pressed={spot === m.spot}
+                onClick={(e) => {
+                  highlight(m.spot);
+                  e.currentTarget
+                    .closest(".panel")
+                    ?.querySelector("svg")
+                    ?.scrollIntoView({ block: "center", inline: "nearest" });
+                }}
+              >
+                Vis plass
+              </button>
             )}
-            {m.diet && <p>Matønske · {m.diet}</p>}
-          </article>
-        ))}
+          </p>
+          {m.allergy && (
+            <p className="font-semibold text-red-800">
+              Allergier og intoleranser · {m.allergy}
+            </p>
+          )}
+          {m.diet && <p>Matønske · {m.diet}</p>}
+        </article>
+      ))}
+      {!!food.length && !visible.length && (
+        <p>Ingen treff i serveringslisten.</p>
+      )}
       {!food.length && <p>Ingen delte matbehov ennå.</p>}
     </div>
   );

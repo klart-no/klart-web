@@ -175,3 +175,23 @@ test("a named group prefers a shared table without moving existing seats", () =>
   );
   assert.deepEqual(result.items[1].places.slice(0, 2), ["friend-0", "new-0"]);
 });
+
+import { allergySummary, allergyLabels } from "../src/lib/wedding.ts";
+test("allergy counts are per person, preserving the original entry", () => {
+  const entries = [
+    { allergy: "Peanøtter, Fisk, Lactose, FISK" },
+    { allergy: "fisk; laktose" },
+    { allergy: "" },
+  ];
+  assert.deepEqual(allergySummary(entries), [
+    ["Fisk", 2],
+    ["Laktose", 2],
+    ["Peanøtter", 1],
+  ]);
+  assert.equal(entries[0].allergy, "Peanøtter, Fisk, Lactose, FISK");
+  assert.deepEqual(
+    allergyLabels(" Nøtter ; nøtter, , peanøtter, melk, laktose"),
+    ["Nøtter", "Peanøtter", "Melk", "Laktose"],
+  );
+  assert.deepEqual(allergySummary([]), []);
+});

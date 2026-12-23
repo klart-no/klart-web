@@ -1,3 +1,4 @@
+import { allergyLabels } from "@/lib/wedding";
 import { useState } from "react";
 import type { Member } from "@/lib/wedding";
 function Person({
@@ -24,15 +25,30 @@ function Person({
         />
       </label>
       <label>
-        Allergier (valgfritt)
+        Allergier og intoleranser (valgfritt)
         <input
           name={"allergy" + i}
           value={allergy}
           onChange={(e) => set(e.target.value)}
           maxLength={250}
-          placeholder="F.eks. peanøtter"
+          placeholder="Peanøtter, fisk, laktose"
         />
+        <small className="block font-normal text-stone-600">
+          Skill flere med komma. La feltet stå tomt hvis du ikke har noen.
+        </small>
       </label>
+      {allergyLabels(allergy).length > 0 && (
+        <div className="flex flex-wrap gap-2" aria-live="polite">
+          {allergyLabels(allergy).map((label) => (
+            <span
+              className="rounded-xl bg-red-50 px-3 py-1 text-sm text-red-900 wrap-anywhere"
+              key={label}
+            >
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
       <label>
         Matønsker (valgfritt)
         <input
