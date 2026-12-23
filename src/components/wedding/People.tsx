@@ -1,6 +1,28 @@
 import { allergyLabels } from "@/lib/wedding";
 import { useState } from "react";
 import type { Member } from "@/lib/wedding";
+const choices = [
+  "Peanøtter",
+  "Fisk",
+  "Laktose",
+  "Melk",
+  "Egg",
+  "Gluten",
+  "Hvete",
+  "Mandler",
+  "Hasselnøtter",
+  "Cashewnøtter",
+  "Valnøtter",
+  "Pistasjnøtter",
+  "Skalldyr",
+  "Bløtdyr",
+  "Soya",
+  "Sesam",
+  "Selleri",
+  "Sennep",
+  "Lupin",
+  "Sulfitter",
+];
 function Person({
   i,
   member,
@@ -10,8 +32,25 @@ function Person({
   member?: Member;
   guest: boolean;
 }) {
-  const [allergy, set] = useState(member?.allergy || ""),
-    [diet, change] = useState(member?.diet || "");
+  const initial = allergyLabels(member?.allergy || "");
+  const [answer, respond] = useState(
+    initial.length ? "yes" : guest ? "" : "no",
+  );
+  const [checked, select] = useState(
+    initial.filter((x) => choices.includes(x)),
+  );
+  const [other, typeOther] = useState(
+    (member?.allergy || "")
+      .split(/[,;\n]/)
+      .filter((item) => !choices.includes(allergyLabels(item)[0]))
+      .join(", ")
+      .trim(),
+  );
+  const [diet, change] = useState(member?.diet || "");
+  const allergy =
+    answer === "yes"
+      ? [...checked, other.trim()].filter(Boolean).join(", ")
+      : "";
   return (
     <fieldset className="grid gap-3 rounded-xl bg-stone-50 p-4 text-left">
       <legend className="font-semibold">Gjest {i + 1}</legend>
@@ -24,31 +63,75 @@ function Person({
           maxLength={100}
         />
       </label>
-      <label>
-        Allergier og intoleranser (valgfritt)
-        <input
-          name={"allergy" + i}
-          value={allergy}
-          onChange={(e) => set(e.target.value)}
-          maxLength={250}
-          placeholder="Peanøtter, fisk, laktose"
-        />
-        <small className="block font-normal text-stone-600">
-          Skill flere med komma. La feltet stå tomt hvis du ikke har noen.
-        </small>
-      </label>
-      {allergyLabels(allergy).length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-live="polite">
-          {allergyLabels(allergy).map((label) => (
-            <span
-              className="rounded-xl bg-red-50 px-3 py-1 text-sm text-red-900 wrap-anywhere"
-              key={label}
+      <fieldset className="space-y-3">
+        <legend className="font-medium">
+          Har du allergier eller intoleranser?
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          {["no", "yes"].map((value) => (
+            <label
+              className={
+                "choice rounded-xl border p-3 " +
+                (answer === value
+                  ? "border-navy-900 bg-white"
+                  : "border-stone-200")
+              }
+              key={value}
             >
-              {label}
-            </span>
+              <input
+                required
+                type="radio"
+                name={"needs" + i}
+                value={value}
+                checked={answer === value}
+                onChange={() => respond(value)}
+              />
+              {value === "yes" ? "Ja" : "Nei"}
+            </label>
           ))}
         </div>
-      )}
+        <input type="hidden" name={"allergy" + i} value={allergy} />
+        {answer === "yes" && (
+          <>
+            <p className="text-sm">
+              Velg alle som gjelder, eller skriv inn andre behov.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {choices.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={checked.includes(item)}
+                  className="rounded-full border border-stone-300 bg-white px-3 py-2 text-sm aria-pressed:bg-navy-900 aria-pressed:text-white"
+                  onClick={() =>
+                    select((old) =>
+                      old.includes(item)
+                        ? old.filter((x) => x !== item)
+                        : [...old, item],
+                    )
+                  }
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+            <label>
+              Andre allergier eller presiseringer
+              <input
+                value={other}
+                required={!checked.length}
+                pattern={checked.length ? undefined : ".*[^,;\\s].*"}
+                onChange={(e) => typeOther(e.target.value)}
+                maxLength={250}
+                placeholder="Skill flere med komma"
+              />
+            </label>
+            {allergy.length > 250 && (
+              <p role="alert">Kort ned opplysningene til 250 tegn.</p>
+            )}
+          </>
+        )}
+      </fieldset>
       <label>
         Matønsker (valgfritt)
         <input
@@ -91,9 +174,9 @@ export default function People({
       ))}
       {count > 0 && (
         <p className="text-sm">
-          Alle med husstandens invitasjonslenke kan se og endre svaret. Fjern
-          matopplysninger ved å tømme feltene og lagre på nytt. Etter fristen
-          kan du kontakte brudeparet.
+          Alle med husstandens invitasjonslenke kan se og endre svaret. Velg
+          «Nei» og tøm matønsker for å fjerne opplysningene, og lagre på nytt.
+          Etter fristen kan du kontakte brudeparet.
         </p>
       )}
     </div>

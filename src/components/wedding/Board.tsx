@@ -3,6 +3,7 @@ import Kitchen from "./Kitchen";
 import Day from "./Day";
 import Savings from "./Savings";
 import { Designer } from "./Stationery";
+import Batch from "./Batch";
 import GuestExcel from "./GuestExcel";
 import Album from "./Album";
 import FloorPlanner from "./floor/FloorPlanner";
@@ -197,6 +198,20 @@ export default function Board({
                     : "Avslått"}
               </span>
               <span className="text-sm text-gold-700">Åpne →</span>
+              {tab === pages[1] && g.message && (
+                <span className="basis-full text-sm italic text-stone-600 wrap-anywhere">
+                  «{g.message}»
+                </span>
+              )}
+              {tab === pages[1] &&
+                !!g.attending &&
+                g.members
+                  ?.slice(0, g.attending)
+                  .some((m) => m.allergy || m.diet) && (
+                  <span className="basis-full text-sm font-medium text-amber-900">
+                    Matbehov registrert · se Catering
+                  </span>
+                )}
             </button>
             {guest?.id === g.id && tab === pages[1] && (
               <InviteCard
@@ -463,6 +478,15 @@ export default function Board({
         />
       )}
       {tab === pages[7] && <Album w={w} demo={demo} save={save} busy={busy} />}
+      {tab === pages[1] && (
+        <Batch
+          w={w}
+          guests={guests}
+          demo={demo}
+          add={importGuests}
+          busy={busy}
+        />
+      )}
       {tab === pages[1] && (
         <GuestExcel
           guests={guests}

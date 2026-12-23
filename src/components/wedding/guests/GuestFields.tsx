@@ -16,6 +16,15 @@ export function readGuestFields(form: HTMLFormElement) {
   if (!name || !Number.isInteger(seats) || seats < 1 || seats > maxSeats)
     return null;
   if (attending !== null && (attending < 0 || attending > seats)) return null;
+  const members = readMembers(data, attending ?? seats);
+  if (
+    members.some(
+      (m) =>
+        m.allergy.length > 250 ||
+        ((m.allergy || m.diet) && (!m.name || !m.consent)),
+    )
+  )
+    return null;
   return {
     guest_name: name,
     seats,
@@ -24,7 +33,7 @@ export function readGuestFields(form: HTMLFormElement) {
     circle: String(data.get("circle") || "").trim(),
     phone: String(data.get("phone") || "").trim(),
     email: String(data.get("email") || "").trim(),
-    members: readMembers(data, attending ?? seats),
+    members,
   };
 }
 

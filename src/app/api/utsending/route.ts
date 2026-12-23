@@ -1,0 +1,144 @@
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  canInvite,
+  invitationText,
+  recipient,
+  type Channel,
+} from "@/lib/invitations";
+import type { Guest } from "@/lib/wedding";
+import { channels, deliver, type Job } from "./provider";
+export const maxDuration = 60;
+function reply(data: unknown, status = 200) {
+  return Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+export async function GET() {
+  const db = await createClient();
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  return reply(
+    user?.email_confirmed_at ? channels(user.id) : { sms: false, email: false },
+  );
+}
+const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+type Target = { id: string; revision: number };
+export async function POST(req: Request) {
+  if (
+    req.headers.get("origin") !== "https://www.nordicoccasions.no" &&
+    req.headers.get("origin") !== "https://nordicoccasions.no"
+  )
+    return reply(null, 403);
+  try {
+    const {
+      channel,
+      owner,
+      revision,
+      targets,
+      reminder,
+      confirm,
+    }: {
+      channel: Channel;
+      owner: string;
+      revision: number;
+      targets: Target[];
+      reminder: boolean;
+      confirm: boolean;
+    } = await req.json();
+    if (
+      confirm !== true ||
+      !["sms", "email"].includes(channel) ||
+      !uuid.test(owner) ||
+      !Number.isInteger(revision) ||
+      typeof reminder !== "boolean" ||
+      !Array.isArray(targets) ||
+      targets.length < 1 ||
+      targets.length > 50 ||
+      targets.some(
+        (t) => !t || !uuid.test(t.id) || !Number.isInteger(t.revision),
+      ) ||
+      new Set(targets.map((t) => t.id)).size !== targets.length
+    )
+      return reply(null, 400);
+    const db = await createClient();
+    const {
+      data: { user },
+    } = await db.auth.getUser();
+    if (!user?.email_confirmed_at || !channels(user.id)[channel])
+      return reply(null, 403);
+    const [w, guests] = await Promise.all([
+      db
+        .from("no_weddings")
+        .select("owner_id,couple,event_date,deadline,revision")
+        .eq("owner_id", owner)
+        .eq("revision", revision)
+        .single(),
+      db
+        .from("no_guests")
+        .select(
+          "id,guest_name,phone,email,token,attending,sent_at,reminded_at,revision",
+        )
+        .eq("owner_id", owner)
+        .in(
+          "id",
+          targets.map((t) => t.id),
+        ),
+    ]);
+    if (w.error || guests.error || guests.data.length !== targets.length)
+      return reply(null, 409);
+    const rows = guests.data as Guest[];
+    if (
+      rows.some(
+        (g) =>
+          !recipient(g, channel) ||
+          !canInvite(g, reminder) ||
+          !targets.some((t) => t.id === g.id && t.revision === g.revision),
+      )
+    )
+      return reply(null, 409);
+    if (new Set(rows.map((g) => recipient(g, channel))).size !== rows.length)
+      return reply(null, 409);
+    const admin = createAdminClient();
+    const { data, error } = await admin.rpc("no_dispatch_claim", {
+      wid: owner,
+      actor: user.id,
+      wversion: revision,
+      targets: targets.map(({ id, revision }) => ({ id, revision })),
+      medium: channel,
+      followup: reminder,
+    });
+    if (error || !data || data.length !== targets.length)
+      return reply(null, 409);
+    const jobs: Job[] = data.map(
+      ({ job, guest }: { job: string; guest: string }) => {
+        const g = rows.find((row) => row.id === guest)!;
+        return {
+          job,
+          guest,
+          to: recipient(g, channel),
+          text: invitationText(
+            w.data,
+            g,
+            reminder,
+            "https://www.nordicoccasions.no/invitasjon#" + g.token,
+          ),
+        };
+      },
+    );
+    const results = await deliver(
+      channel,
+      jobs,
+      "Bryllup · " + w.data.couple.replace(/[\r\n]/g, " "),
+      async (results) => {
+        const { error } = await admin.rpc("no_dispatch_finish", { results });
+        return !error;
+      },
+    );
+    return reply({ results });
+  } catch {
+    return reply(null, 503);
+  }
+}
