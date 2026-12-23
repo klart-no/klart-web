@@ -1,10 +1,22 @@
 "use client";
+import People from "@/components/wedding/People";
+import {
+  chairsFor,
+  readMembers,
+  type Member,
+  validMembers,
+} from "@/lib/wedding";
 import { Stationery } from "@/components/wedding/Stationery";
 import { useState, useEffect } from "react";
 import { demoKey, type Plan, type Invite, today } from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
 
-async function request(count?: number, note = ""): Promise<Invite> {
+async function request(
+  count?: number,
+  note = "",
+  members: Member[] = [],
+  revision = 0,
+): Promise<Invite> {
   const token = window.location.hash.slice(1);
   if (token.startsWith("demo-")) {
     const raw = localStorage.getItem(demoKey);
@@ -20,32 +32,46 @@ async function request(count?: number, note = ""): Promise<Invite> {
     if (count !== undefined) {
       if (closed || count < 0 || count > guest.seats)
         throw Error("Svaret kunne ikke registreres.");
+      if (revision !== (guest.revision || 0))
+        throw Error("Opplysningene er endret. Last inn siden på nytt.");
+      guest.revision = revision + 1;
+      guest.members = members;
       guest.attending = count;
-      guest.note = note;
+      guest.message = note;
       localStorage.setItem(demoKey, JSON.stringify({ wedding, guests }));
     }
-    return { ...wedding, ...guest, deadline, closed };
+    return {
+      ...wedding,
+      ...guest,
+      note: guest.message || "",
+      chairs: chairsFor(wedding, guest),
+      deadline,
+      closed,
+    };
   }
   if (!token) throw Error("Åpne hele lenken fra invitasjonen.");
   const r = await fetch("/api/invitasjon", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ token, count, note }),
+    body: JSON.stringify({ token, count, note, members, revision }),
     cache: "no-store",
   });
   if (!r.ok)
     throw Error(
-      r.status === 401
-        ? "Last inn siden på nytt og skriv inn nettstedets passord."
-        : r.status === 503
-          ? "Tjenesten er midlertidig utilgjengelig. Prøv igjen."
-          : "Lenken er ugyldig eller svarfristen er utløpt.",
+      r.status === 409
+        ? "Opplysningene er endret eller svarfristen er utløpt. Last inn siden på nytt."
+        : r.status === 401
+          ? "Last inn siden på nytt og skriv inn nettstedets passord."
+          : r.status === 503
+            ? "Tjenesten er midlertidig utilgjengelig. Prøv igjen."
+            : "Lenken er ugyldig eller svarfristen er utløpt.",
     );
   return r.json();
 }
 export default function Invitation() {
   const [info, setInfo] = useState<Invite | null>(null);
   const [count, setCount] = useState<number | null>(null);
+  const [selected, choose] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,6 +86,7 @@ export default function Invitation() {
         if (live) {
           setInfo(data);
           setCount(data.attending);
+          choose(data.attending !== null);
         }
       })
       .catch((e) => {
@@ -80,6 +107,28 @@ export default function Invitation() {
     <section className="planner mx-auto max-w-2xl overflow-hidden rounded-3xl bg-white text-center shadow-sm">
       <Stationery w={info} guest={info.guest_name} />
       <div className="p-6 sm:p-10">
+        {!!info.program?.length && (
+          <div className="mb-7 space-y-2 text-left">
+            <h2 className="text-2xl">Program for dagen</h2>
+            {info.program.map((s, i) => (
+              <p className="flex gap-5 border-b border-stone-200 py-2" key={i}>
+                <b>{s.time}</b>
+                {s.title}
+              </p>
+            ))}
+          </div>
+        )}
+        {!!info.chairs?.length && (
+          <div className="mb-5 rounded-xl bg-gold-100 p-4">
+            <h2 className="text-2xl">Her sitter dere</h2>
+            {info.chairs.map((s, i) => (
+              <p key={i}>
+                {info.members?.[s.person]?.name || "Gjest " + (s.person + 1)} ·{" "}
+                {s.table} · plass {s.seat}
+              </p>
+            ))}
+          </div>
+        )}
         {info.closed ? (
           <p>Svarfristen er utløpt. Ta kontakt med brudeparet.</p>
         ) : saved ? (
@@ -102,7 +151,15 @@ export default function Invitation() {
               setBusy(true);
               setError("");
               try {
-                setInfo(await request(count, note));
+                const members = readMembers(
+                  new FormData(e.currentTarget),
+                  count,
+                );
+                if (!validMembers(members, count))
+                  throw Error(
+                    "Sjekk navn og tillatelse til å dele matopplysninger.",
+                  );
+                setInfo(await request(count, note, members, info.revision));
                 setSaved(true);
               } catch (e) {
                 setError(e instanceof Error ? e.message : "Kunne ikke lagre.");
@@ -119,25 +176,51 @@ export default function Invitation() {
                     key={choice}
                     type="button"
                     className="rounded-xl border border-gold-300 p-3 aria-pressed:bg-navy-900 aria-pressed:text-white"
-                    aria-pressed={i ? count === 0 : !!count}
-                    onClick={() => setCount(i ? 0 : count || 1)}
+                    aria-pressed={i ? count === 0 : selected && count !== 0}
+                    onClick={() => {
+                      choose(true);
+                      setCount(i ? 0 : count || (info.seats === 1 ? 1 : null));
+                    }}
                   >
                     {choice}
                   </button>
                 ))}
               </div>
-              {!!count && info.seats > 1 && (
+              {selected && count !== 0 && info.seats > 1 && (
                 <label>
                   Antall som kommer
                   <select
-                    value={count}
+                    value={count ?? ""}
                     onChange={(e) => setCount(Number(e.target.value))}
                   >
+                    <option value="" disabled>
+                      Velg antall
+                    </option>
                     {Array.from({ length: info.seats }, (_, i) => (
                       <option key={i}>{i + 1}</option>
                     ))}
                   </select>
                 </label>
+              )}
+              {!!count && (
+                <People
+                  guest
+                  count={count}
+                  members={
+                    info.members?.length
+                      ? info.members
+                      : info.seats === 1
+                        ? [
+                            {
+                              name: info.guest_name,
+                              diet: "",
+                              allergy: "",
+                              consent: false,
+                            },
+                          ]
+                        : []
+                  }
+                />
               )}
               <label>
                 Hilsen til brudeparet (valgfritt)

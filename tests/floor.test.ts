@@ -107,3 +107,71 @@ test("new pieces never land on top of each other and stay inside the room", () =
     assert.ok(!floor.collides(x, y), "no overlap");
   assert.ok(room.items.every((t) => floor.fitsInRoom(t, room)));
 });
+
+import { meals, serviceMap, validMembers } from "../src/lib/wedding.ts";
+test("only consented needs of attendees reach catering, with no household identifiers", () => {
+  const person = { name: "Kari", allergy: "Nøtter", diet: "", consent: true };
+  const privateInfo = {
+    name: "Other",
+    allergy: "Milk",
+    diet: "",
+    consent: false,
+  };
+  const group = {
+    ...guest("secret-id", 2, 2),
+    members: [person, privateInfo],
+    phone: "secret-phone",
+  };
+  const table: floor.Piece = {
+    label: "Rundbord 1",
+    kind: "round",
+    places: ["secret-id-1", "secret-id-0"],
+    width: 2,
+    height: 2,
+    x: 3,
+    y: 3,
+    id: "secret-table",
+    angle: 0,
+  };
+  const room = { width: 15, height: 10, items: [table] };
+  assert.equal(validMembers([privateInfo], 1), false);
+  assert.equal(validMembers([person], 2), false);
+  assert.equal(validMembers([person], 1), true);
+  assert.deepEqual(meals([group], room), [
+    {
+      name: "Kari",
+      allergy: "Nøtter",
+      diet: "",
+      place: "Rundbord 1 · plass 2",
+      spot: "0-1",
+    },
+  ]);
+  assert.equal(meals([{ ...group, attending: 0 }], room).length, 0);
+  assert.equal(meals([group], null)[0].place, "Mangler plass");
+  assert.ok(!JSON.stringify(serviceMap(room)).includes("secret"));
+});
+test("a named group prefers a shared table without moving existing seats", () => {
+  const table: floor.Piece = {
+    label: "A",
+    kind: "round",
+    places: ["", "", ""],
+    width: 2,
+    height: 2,
+    x: 3,
+    y: 3,
+    id: "a",
+    angle: 0,
+  };
+  const room = {
+    width: 15,
+    height: 10,
+    items: [table, { ...table, id: "b", places: ["friend-0", "", "", ""] }],
+  };
+  const result = floor.autoSeat(
+    room,
+    floor.people(
+      ["friend", "new"].map((id) => ({ ...guest(id, 1, 1), circle: "Venner" })),
+    ),
+  );
+  assert.deepEqual(result.items[1].places.slice(0, 2), ["friend-0", "new-0"]);
+});

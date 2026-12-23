@@ -1,3 +1,4 @@
+import { validMembers } from "@/lib/wedding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 export async function POST(req: Request) {
@@ -8,6 +9,8 @@ export async function POST(req: Request) {
     !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.token) ||
     (body.count !== undefined &&
       (!Number.isInteger(body.count) ||
+        !Number.isInteger(body.revision) ||
+        !validMembers(body.members, body.count) ||
         body.count < 0 ||
         body.count > 12 ||
         typeof body.note !== "string" ||
@@ -15,14 +18,24 @@ export async function POST(req: Request) {
   )
     return NextResponse.json(null, { status: 400 });
   try {
-    const { data, error } = await createAdminClient().rpc("no_invitation", {
-      p_token: body.token,
-      p_count: body.count ?? null,
-      p_note: body.count === undefined ? "" : body.note,
+    const { data, error } = await createAdminClient().rpc("no_rsvp", {
+      code: body.token,
+      expected: body.revision ?? null,
+      persons:
+        body.count === undefined
+          ? []
+          : body.members.map((m: import("@/lib/wedding").Member) => ({
+              name: m.name,
+              allergy: m.allergy,
+              diet: m.diet,
+              consent: m.consent,
+            })),
+      amount: body.count ?? null,
+      greeting_text: body.count === undefined ? "" : body.note,
     });
     if (error) return NextResponse.json(null, { status: 503 });
     return NextResponse.json(data, {
-      status: data ? 200 : 404,
+      status: data ? 200 : body.count !== undefined ? 409 : 404,
       headers: { "Cache-Control": "private,no-store" },
     });
   } catch {

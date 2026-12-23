@@ -1,6 +1,14 @@
-export type Cost = { name: string; fixed: number; per: number };
+export type Cost = {
+  kind?: string;
+  supplier?: string;
+  booked?: boolean;
+  name: string;
+  fixed: number;
+  per: number;
+};
 export type Task = { name: string; done: boolean };
 export type Design = {
+  photo?: string;
   theme?: string;
   heading?: string;
   time?: string;
@@ -9,6 +17,14 @@ export type Design = {
   modern?: boolean;
 };
 export type Wedding = {
+  owner_id?: string;
+  revision?: number;
+  program?: Slot[];
+  region?: string;
+  estimate?: number | null;
+  show_seats?: boolean;
+  kitchen_token?: string | null;
+  kitchen_until?: string | null;
   invitation?: Design;
   album_token?: string | null;
   seating?: import("./floor").Room | null;
@@ -22,6 +38,14 @@ export type Wedding = {
   tasks: Task[];
 };
 export type Guest = {
+  revision?: number;
+  members?: Member[];
+  message?: string;
+  email?: string;
+  circle?: string;
+  phone?: string;
+  sent_at?: string | null;
+  reminded_at?: string | null;
   id: string;
   guest_name: string;
   token: string;
@@ -30,13 +54,17 @@ export type Guest = {
   note: string;
 };
 /** What the couple can do with one guest. "edit" changes name, seats, reply and note by hand. */
-export type GuestAction = "add" | "remove" | "renew" | "edit";
+export type GuestAction = "add" | "remove" | "renew" | "edit" | "delivery";
 export type Invite = Pick<
   Wedding,
   "couple" | "event_date" | "venue" | "greeting" | "invitation"
 > &
   Pick<Guest, "guest_name" | "attending" | "seats" | "note"> & {
     deadline: string;
+    revision?: number;
+    members?: Member[];
+    program?: Slot[];
+    chairs?: Chair[];
     closed: boolean;
   };
 export function today() {
@@ -83,5 +111,104 @@ export function demoPlan(): Plan {
         note: "",
       }),
     ),
+  };
+}
+export type Member = {
+  name: string;
+  allergy: string;
+  diet: string;
+  consent: boolean;
+};
+export type Slot = { time: string; title: string };
+export type Chair = { person: number; table: string; seat: number };
+export function readMembers(data: FormData, count: number): Member[] {
+  return Array.from({ length: count }, (_, i) => {
+    const at = (key: string) => String(data.get(key + i) ?? "").trim();
+    return {
+      name: at("person"),
+      allergy: at("allergy"),
+      diet: at("diet"),
+      consent: data.has("consent" + i),
+    };
+  });
+}
+export function validMembers(value: unknown, count: number): value is Member[] {
+  return (
+    Array.isArray(value) &&
+    value.length === count &&
+    value.every(
+      (m) =>
+        m &&
+        typeof m.name === "string" &&
+        m.name.trim() &&
+        m.name.length <= 100 &&
+        typeof m.allergy === "string" &&
+        m.allergy.length <= 250 &&
+        typeof m.diet === "string" &&
+        m.diet.length <= 250 &&
+        typeof m.consent === "boolean" &&
+        (!(m.allergy || m.diet) || m.consent),
+    )
+  );
+}
+export function chairsFor(w: Wedding, g: Guest): Chair[] {
+  if (!w.show_seats) return [];
+  return (w.seating?.items || []).flatMap((t) =>
+    t.places.flatMap((pid, i) => {
+      const person = Number(pid.slice(g.id.length + 1));
+      return pid.startsWith(g.id + "-") &&
+        person >= 0 &&
+        person < (g.attending || 0)
+        ? [{ person, table: t.label, seat: i + 1 }]
+        : [];
+    }),
+  );
+}
+export function meals(rows: Guest[], seating: Wedding["seating"]) {
+  const positions = new Map<string, { place: string; spot: string }>();
+  for (const [n, item] of (seating?.items || []).entries())
+    item.places.forEach((id, i) => {
+      if (id)
+        positions.set(id, {
+          place: item.label + " · plass " + (i + 1),
+          spot: n + "-" + i,
+        });
+    });
+  return rows
+    .flatMap((g) =>
+      (g.members || []).slice(0, g.attending || 0).flatMap((m, i) =>
+        m?.consent === true && (m.allergy || m.diet)
+          ? [
+              {
+                name: String(m.name),
+                allergy: String(m.allergy || ""),
+                diet: String(m.diet || ""),
+                ...(positions.get(g.id + "-" + i) || {
+                  place: "Mangler plass",
+                  spot: "",
+                }),
+              },
+            ]
+          : [],
+      ),
+    )
+    .sort((a, b) => a.place.localeCompare(b.place, "nb", { numeric: true }));
+}
+
+// Strip all identifiers, private labels and occupants before sharing geometry.
+export function serviceMap(room: Wedding["seating"]) {
+  if (!room) return null;
+  return {
+    width: room.width,
+    height: room.height,
+    items: room.items.map(({ kind, x, y, width, height, angle, places }) => ({
+      kind,
+      x,
+      y,
+      width,
+      height,
+      angle,
+      count: places.length,
+    })),
   };
 }

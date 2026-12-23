@@ -35,6 +35,7 @@ export default function NewGuestForm({
         setError("");
         const guest: Guest = {
           ...fields,
+          sent_at: manual ? new Date().toISOString() : null,
           attending: manual ? fields.attending : null,
           id: crypto.randomUUID(),
           token: crypto.randomUUID(),
@@ -47,7 +48,7 @@ export default function NewGuestForm({
         <legend className="mb-1 font-medium">Hvordan inviterer dere?</legend>
         {(
           [
-            ["qr", "Personlig QR-kode eller lenke fra oss"],
+            ["qr", "Personlig lenke, SMS, e-post eller QR-kode"],
             ["manual", "Vi har invitert selv (papir, SMS, telefon)"],
           ] as const
         ).map(([value, label]) => (

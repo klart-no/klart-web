@@ -39,6 +39,7 @@ export type Person = {
   house: string;
   name: string;
   pending: boolean;
+  circle?: string;
 };
 
 export const maxChairs = 30;
@@ -68,7 +69,10 @@ export function people(guests: Guest[], includePending = false): Person[] {
     return Array.from({ length: count }, (_, i) => ({
       id: g.id + "-" + i,
       house: g.id,
-      name: g.guest_name + (count > 1 ? " · " + (i + 1) : ""),
+      circle: g.circle?.trim().toLowerCase(),
+      name:
+        g.members?.[i]?.name ||
+        g.guest_name + (count > 1 ? " · " + (i + 1) : ""),
       pending,
     }));
   });
@@ -109,12 +113,18 @@ export function autoSeat(room: Room, roster: Person[]): Room {
     if (!seated.has(p.id))
       households.set(p.house, [...(households.get(p.house) ?? []), p]);
   const free = (t: Piece) => t.places.filter((s) => !s).length;
+  const circles = new Map(
+    roster.filter((p) => p.circle).map((p) => [p.id, p.circle]),
+  );
   const groups = [...households.values()].sort((a, b) => b.length - a.length);
   for (const group of groups) {
     // Best fit: the fullest table that still has room for the whole household.
+    const circle = group[0].circle;
+    const near = (t: Piece) =>
+      circle ? t.places.filter((id) => circles.get(id) === circle).length : 0;
     const fits = tables
       .filter((t) => free(t) >= group.length)
-      .sort((a, b) => free(a) - free(b));
+      .sort((a, b) => near(b) - near(a) || free(a) - free(b));
     const order = fits.length
       ? [fits[0]]
       : [...tables].sort((a, b) => free(b) - free(a));
