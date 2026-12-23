@@ -207,7 +207,8 @@ export default function Invitation() {
                   guest
                   count={count}
                   members={
-                    info.members?.length
+                    info.members?.length &&
+                    (info.seats !== 1 || info.members[0].name)
                       ? info.members
                       : info.seats === 1
                         ? [
