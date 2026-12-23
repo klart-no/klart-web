@@ -1,19 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  parseGroup,
+  validateContacts,
+  alignContacts,
+  clipboardRows,
+  type Contact,
   recipient,
   invitationText,
   canInvite,
 } from "../src/lib/invitations.ts";
 import { deliver, channels } from "../src/app/api/utsending/provider.ts";
 test("spreadsheet paste normalises addresses and blocks duplicates", () => {
-  const list = parseGroup(
-    "Navn\tTelefon\tE-post\nKari; 90000001 ; A@example.invalid\nLise;+47 90000001\nOla;a@example.invalid\nAli;bad\nPer;b@example.invalid",
+  const list = validateContacts(
+    alignContacts(
+      clipboardRows(
+        "Navn\tTelefon\tE-post\nKari; 90000001 ; A@example.invalid\nLise;+47 90000001\nOla;a@example.invalid\nAli;bad\nPer;b@example.invalid",
+      ),
+    ).map(([n = "", p = "", e = ""]): Contact => [n, p, e]),
     [],
   );
   assert.equal(list.rows.length, 2);
-  assert.equal(list.errors.length, 3);
+  assert.equal(list.errors.filter(Boolean).length, 3);
   assert.equal(list.rows[0].phone, "+4790000001");
   assert.equal(recipient({ phone: "0047 90000001" }, "sms"), "+4790000001");
   assert.equal(
@@ -50,8 +57,8 @@ test("each request is for one recipient, with separate invitation and reminder e
   assert.ok(!canInvite({ ...g, attending: 0 }, false));
   assert.ok(!channels("").sms);
 });
-test("50 isolated messages through each adapter with local fakes only", async (t) => {
-  const jobs = Array.from({ length: 50 }, (_, i) => ({
+test("300 isolated messages through each adapter with local fakes only", async (t) => {
+  const jobs = Array.from({ length: 300 }, (_, i) => ({
     guest: String(i),
     job: String(i),
     to: "g" + i + "@example.invalid",
@@ -64,18 +71,21 @@ test("50 isolated messages through each adapter with local fakes only", async (t
     async (url: string, options: RequestInit) => {
       calls++;
       if (url.includes("resend.com")) {
+        const offset = (calls - 1) * 50;
         const payload = JSON.parse(String(options.body));
         assert.equal(payload.length, 50);
         for (const [i, item] of payload.entries()) {
-          assert.deepEqual(item.to, [jobs[i].to]);
-          assert.equal(item.text, jobs[i].text);
+          assert.deepEqual(item.to, [jobs[offset + i].to]);
+          assert.equal(item.text, jobs[offset + i].text);
         }
         return Response.json({
-          data: jobs.map((j) => ({ id: "email" + j.job })),
+          data: jobs
+            .slice(offset, offset + 50)
+            .map((j) => ({ id: "email" + j.job })),
         });
       }
       const params = options.body as URLSearchParams;
-      const i = Number(params.get("To")!.slice(-2));
+      const i = Number(params.get("To")!.slice(-3));
       assert.equal(params.get("Body"), jobs[i].text);
       if (i === 0) throw Error("timeout");
       if (i === 1) return Response.json({}, { status: 400 });
@@ -88,13 +98,34 @@ test("50 isolated messages through each adapter with local fakes only", async (t
     "sms",
     jobs.map((j, i) => ({
       ...j,
-      to: "+47900000" + String(i).padStart(2, "0"),
+      to: "+4790000" + String(i).padStart(3, "0"),
     })),
     "test",
     async () => true,
   );
-  assert.equal(sms.filter((r) => r.state === "accepted").length, 48);
+  assert.equal(sms.filter((r) => r.state === "accepted").length, 298);
   assert.equal(sms[0].state, "unknown");
   assert.equal(sms[1].state, "failed");
-  assert.equal(calls, 51);
+  assert.equal(calls, 306);
+});
+test("Excel headers, blank cells and 300 contacts", () => {
+  assert.deepEqual(
+    alignContacts(
+      clipboardRows("Email\tFull name\tPhone number\r\na@b.no\tA B\t\r\n"),
+    ),
+    [["A B", "", "a@b.no"]],
+  );
+  assert.deepEqual(
+    alignContacts(
+      clipboardRows("Fullt navn\tE-post\nOla Nordmann\tola@example.no"),
+    ),
+    [["Ola Nordmann", "", "ola@example.no"]],
+  );
+  assert.throws(() => alignContacts([["Navn", "Mobil", "Telefon"]]));
+  const contacts = Array.from({ length: 300 }, (_, i): Contact => [
+    "Guest " + i,
+    String(90000000 + i),
+    "",
+  ]);
+  assert.equal(validateContacts(contacts, []).rows.length, 300);
 });

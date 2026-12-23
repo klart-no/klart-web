@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  batchLimit,
   canInvite,
   invitationText,
   recipient,
@@ -8,7 +9,7 @@ import {
 } from "@/lib/invitations";
 import type { Guest } from "@/lib/wedding";
 import { channels, deliver, type Job } from "./provider";
-export const maxDuration = 60;
+export const maxDuration = 300;
 function reply(data: unknown, status = 200) {
   return Response.json(data, {
     status,
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
       typeof reminder !== "boolean" ||
       !Array.isArray(targets) ||
       targets.length < 1 ||
-      targets.length > 50 ||
+      targets.length > batchLimit ||
       targets.some(
         (t) => !t || !uuid.test(t.id) || !Number.isInteger(t.revision),
       ) ||
@@ -69,27 +70,37 @@ export async function POST(req: Request) {
     } = await db.auth.getUser();
     if (!user?.email_confirmed_at || !channels(user.id)[channel])
       return reply(null, 403);
-    const [w, guests] = await Promise.all([
+    const [w, chunks] = await Promise.all([
       db
         .from("no_weddings")
         .select("owner_id,couple,event_date,deadline,revision")
         .eq("owner_id", owner)
         .eq("revision", revision)
         .single(),
-      db
-        .from("no_guests")
-        .select(
-          "id,guest_name,phone,email,token,attending,sent_at,reminded_at,revision",
-        )
-        .eq("owner_id", owner)
-        .in(
-          "id",
-          targets.map((t) => t.id),
+      // Bound PostgREST URL length while reserving the full batch atomically.
+      Promise.all(
+        Array.from({ length: Math.ceil(targets.length / 50) }, (_, i) =>
+          db
+            .from("no_guests")
+            .select(
+              "id,guest_name,phone,email,token,attending,sent_at,reminded_at,revision",
+            )
+            .eq("owner_id", owner)
+            .in(
+              "id",
+              targets.slice(i * 50, (i + 1) * 50).map((t) => t.id),
+            ),
         ),
+      ),
     ]);
-    if (w.error || guests.error || guests.data.length !== targets.length)
+    const rows = chunks.flatMap((c) => c.data || []) as Guest[];
+    if (
+      w.error ||
+      chunks.some((c) => c.error) ||
+      rows.length !== targets.length
+    )
       return reply(null, 409);
-    const rows = guests.data as Guest[];
+
     if (
       rows.some(
         (g) =>
@@ -110,6 +121,7 @@ export async function POST(req: Request) {
       medium: channel,
       followup: reminder,
     });
+    if (error?.message === "limit") return reply(null, 429);
     if (error || !data || data.length !== targets.length)
       return reply(null, 409);
     const jobs: Job[] = data.map(
