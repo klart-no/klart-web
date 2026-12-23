@@ -9,6 +9,7 @@ import {
   type GuestAction,
   type Plan,
 } from "@/lib/wedding";
+import { Team, type TeamRow } from "./Team";
 import Board from "./Board";
 import Settings from "./Settings";
 
@@ -26,7 +27,13 @@ export default function Planner({ configured }: { configured: boolean }) {
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const last = useRef<number | undefined>(undefined);
   const revision = useRef(0);
+  const [team, updateTeam] = useState<TeamRow[]>([]),
+    [selected, selectPlan] = useState(""),
+    [generation, reload] = useState(0);
+  const target = selected || owner;
+  const [stale, stalePlan] = useState(false);
   const demo = owner === "demo";
   useEffect(() => {
     if (!db) {
@@ -45,8 +52,11 @@ export default function Planner({ configured }: { configured: boolean }) {
     if (!owner) {
       setPlan(null);
       setLoaded(false);
+      selectPlan("");
+      updateTeam([]);
       return;
     }
+    stalePlan(false);
     setLoaded(false);
     setPlan(null);
     const refresh = async (initial = false) => {
@@ -61,23 +71,39 @@ export default function Planner({ configured }: { configured: boolean }) {
           return;
         }
         if (!db) return;
-        const [a, b] = await Promise.all([
+        const [a, b, t] = await Promise.all([
           db
             .from("no_weddings")
             .select("*")
-            .eq("owner_id", owner)
+            .eq("owner_id", target)
             .maybeSingle(),
           db
             .from("no_guests")
             .select("*")
-            .eq("owner_id", owner)
+            .eq("owner_id", target)
             .order("created_at"),
+          db.from("no_partners").select("*"),
         ]);
         if (stopped || version !== revision.current) return;
-        if (a.error || b.error) throw Error();
+        if (a.error || b.error || t.error) throw Error();
+        updateTeam(t.data);
+        if (selected && !a.data) {
+          selectPlan("");
+          setPlan(null);
+          return;
+        }
+        if (!initial && a.data && last.current !== a.data.revision)
+          stalePlan(true);
+        if (initial) last.current = a.data?.revision;
         if (initial)
           setPlan(a.data ? { wedding: a.data, guests: b.data } : null);
-        else setPlan((old) => (old ? { ...old, guests: b.data } : old));
+        else if (!a.data) setPlan(null);
+        else
+          setPlan((old) =>
+            old
+              ? { ...old, guests: b.data }
+              : { wedding: a.data, guests: b.data },
+          );
         setLoaded(true);
       } catch {
         if (!stopped)
@@ -101,7 +127,7 @@ export default function Planner({ configured }: { configured: boolean }) {
       window.removeEventListener("storage", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [owner, db, demo]);
+  }, [owner, db, demo, selected, generation, target]);
   async function run(fn: () => Promise<void>) {
     if (busy) return false;
     setBusy(true);
@@ -111,8 +137,12 @@ export default function Planner({ configured }: { configured: boolean }) {
     try {
       await fn();
       return true;
-    } catch {
-      setError("Kunne ikke lagre endringen. Prøv igjen.");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message === "conflict"
+          ? "Endringen ble ikke lagret. Planen er oppdatert et annet sted. Åpne skjemaet på nytt."
+          : "Kunne ikke lagre endringen. Prøv igjen.",
+      );
       return false;
     } finally {
       setBusy(false);
@@ -125,21 +155,28 @@ export default function Planner({ configured }: { configured: boolean }) {
         const updates = Object.fromEntries(
           Object.entries(wedding).filter(
             ([k, v]) =>
+              k !== "revision" &&
               k !== "owner_id" &&
               (!plan || v !== plan.wedding[k as keyof Wedding]),
           ),
         );
-        const { error } = plan
+        const { data, error } = plan
           ? await db
               .from("no_weddings")
               .update(updates)
-              .eq("owner_id", owner)
-              .select("owner_id")
+              .eq("owner_id", target)
+              .eq("revision", wedding.revision ?? 0)
+              .select("*")
               .single()
           : await db
               .from("no_weddings")
-              .insert({ ...wedding, owner_id: owner });
-        if (error) throw error;
+              .insert({ ...wedding, owner_id: target })
+              .select("*")
+              .single();
+        if (error)
+          throw Error(error.code === "PGRST116" ? "conflict" : "failed");
+        last.current = data.revision;
+        wedding = data;
       }
       if (demo)
         localStorage.setItem(
@@ -156,7 +193,7 @@ export default function Planner({ configured }: { configured: boolean }) {
       if (!demo && db) {
         const { error } = await db
           .from("no_guests")
-          .insert(rows.map((g) => ({ ...g, owner_id: owner })));
+          .insert(rows.map((g) => ({ ...g, owner_id: target })));
         if (error) throw error;
       }
       const next = { ...plan, guests: [...plan.guests, ...rows] };
@@ -169,28 +206,44 @@ export default function Planner({ configured }: { configured: boolean }) {
       if (!plan) throw Error();
       if (!demo && db) {
         const table = db.from("no_guests");
+        const patch =
+          action === "renew"
+            ? { token: guest.token, sent_at: null, reminded_at: null }
+            : action === "delivery"
+              ? {
+                  sent_at: guest.sent_at ?? null,
+                  reminded_at: guest.reminded_at ?? null,
+                }
+              : {
+                  guest_name: guest.guest_name,
+                  seats: guest.seats,
+                  attending: guest.attending,
+                  note: guest.note,
+                  circle: guest.circle,
+                  phone: guest.phone,
+                  email: guest.email,
+                  members: guest.members,
+                  ...(guest.attending !==
+                  plan.guests.find((x) => x.id === guest.id)?.attending
+                    ? { replied_at: repliedAt(guest) }
+                    : {}),
+                };
         const op =
           action === "add"
             ? table.insert({
                 ...guest,
-                owner_id: owner,
+                owner_id: target,
                 replied_at: repliedAt(guest),
               })
-            : action === "renew"
-              ? table.update({ token: guest.token }).eq("id", guest.id)
-              : action === "edit"
-                ? table
-                    .update({
-                      guest_name: guest.guest_name,
-                      seats: guest.seats,
-                      attending: guest.attending,
-                      note: guest.note,
-                      replied_at: repliedAt(guest),
-                    })
-                    .eq("id", guest.id)
-                : table.delete().eq("id", guest.id);
-        const { error } = await op.select("id").single();
-        if (error) throw error;
+            : (action === "remove" ? table.delete() : table.update(patch))
+                .eq("id", guest.id)
+                .eq("revision", guest.revision ?? 0);
+        const { error, data } = await op.select("*").single();
+        if (error)
+          throw Error(error.code === "PGRST116" ? "conflict" : "failed");
+        guest = data;
+      } else {
+        guest = { ...guest, revision: (guest.revision || 0) + 1 };
       }
       // "renew" and "edit" both replace the guest in the list.
       const guests =
@@ -358,10 +411,55 @@ export default function Planner({ configured }: { configured: boolean }) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {!demo && team.some((t) => t.partner_id === owner) && (
+        <label>
+          Velg bryllup
+          <select
+            value={selected}
+            onChange={(e) => {
+              if (confirm("Bytt plan? Ulagrede endringer går tapt."))
+                selectPlan(e.target.value);
+            }}
+          >
+            <option value="">Mitt eget bryllup</option>
+            {team
+              .filter((t) => t.partner_id === owner)
+              .map((t, i) => (
+                <option key={t.owner_id} value={t.owner_id}>
+                  Delt bryllup {i + 1}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
+      {stale && (
+        <div role="alert" className="panel">
+          Planen er endret på en annen enhet. Last inn siste versjon før du
+          fortsetter.{" "}
+          <button
+            className="minor"
+            onClick={() => {
+              if (confirm("Hent siste plan? Ulagrede endringer går tapt."))
+                reload(generation + 1);
+            }}
+          >
+            Hent siste plan
+          </button>
+        </div>
+      )}
       {!loaded ? (
         !error && <p>Henter planen …</p>
       ) : plan ? (
         <Board
+          key={target}
+          team={
+            !demo && !selected ? (
+              <Team
+                member={team.find((t) => t.owner_id === owner)}
+                refresh={() => reload(generation + 1)}
+              />
+            ) : null
+          }
           plan={plan}
           busy={busy}
           save={save}

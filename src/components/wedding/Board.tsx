@@ -1,3 +1,7 @@
+import { people } from "@/lib/floor";
+import Kitchen from "./Kitchen";
+import Day from "./Day";
+import Savings from "./Savings";
 import { Designer } from "./Stationery";
 import GuestExcel from "./GuestExcel";
 import Album from "./Album";
@@ -18,6 +22,7 @@ import Settings from "./Settings";
 import InviteCard from "./InviteCard";
 
 type Props = {
+  team: React.ReactNode;
   importGuests: (rows: Guest[]) => Promise<boolean>;
   plan: Plan;
   busy: boolean;
@@ -34,9 +39,12 @@ const pages = [
   "Invitasjoner",
   "Bordplan",
   "Fotoalbum",
+  "Catering",
+  "Program",
 ];
 export default function Board({
   plan: { wedding: w, guests },
+  team,
   importGuests,
   busy,
   save,
@@ -68,15 +76,48 @@ export default function Board({
     ["Kommer ikke", no],
     ["Venter på svar", pending],
   ] as const;
+  const roster = people(guests);
+  const seated = new Set(w.seating?.items.flatMap((t) => t.places));
+  const unseated = roster.filter((p) => !seated.has(p.id)).length;
+  const unsent = guests.filter(
+    (g) => g.attending === null && !g.sent_at,
+  ).length;
+  const waiting = guests.filter(
+    (g) => g.attending === null && g.sent_at,
+  ).length;
+  const nextSteps: [string, number, string][] = [
+    ...(!guests.length
+      ? [
+          ["Legg til gjester eller importer Excel", 1, ""] as [
+            string,
+            number,
+            string,
+          ],
+        ]
+      : []),
+    ...(!w.invitation
+      ? [["Utform invitasjonen", 5, ""] as [string, number, string]]
+      : []),
+    [unsent ? "Send til " + unsent + " husstander" : "", 1, "unsent"],
+    [waiting ? "Følg opp " + waiting + " husstander" : "", 1, "remind"],
+    [unseated ? "Finn plass til " + unseated + " gjester" : "", 6, ""],
+    [!w.program?.length ? "Lag dagens program" : "", 9, ""],
+    ["Se etter besparelser", 2, ""],
+    ["Sjekk matbehov", 8, ""],
+  ];
   const visible = guests.filter(
     (g) =>
       g.guest_name.toLowerCase().includes(search.trim().toLowerCase()) &&
       (!filter ||
-        (filter === "waiting"
-          ? g.attending === null
-          : filter === "yes"
-            ? (g.attending ?? 0) > 0
-            : g.attending !== null && g.attending < g.seats)),
+        (filter === "unsent"
+          ? g.attending === null && !g.sent_at
+          : filter === "remind"
+            ? g.attending === null && !!g.sent_at
+            : filter === "waiting"
+              ? g.attending === null
+              : filter === "yes"
+                ? (g.attending ?? 0) > 0
+                : g.attending !== null && g.attending < g.seats)),
   );
   function openGuest(id: string) {
     select(id);
@@ -106,6 +147,8 @@ export default function Board({
             onChange={(e) => filterBy(e.target.value)}
           >
             <option value="">Alle svar</option>
+            <option value="unsent">Ikke sendt</option>
+            <option value="remind">Sendt · venter på svar</option>
             <option value="waiting">Venter</option>
             <option value="yes">Kommer</option>
             <option value="no">Kommer ikke</option>
@@ -128,6 +171,13 @@ export default function Board({
                 {g.guest_name}
                 <small className="block font-normal text-stone-500">
                   {g.seats} invitert
+                  {g.attending === null
+                    ? g.reminded_at
+                      ? " · Påminnet " + formatDate(g.reminded_at.slice(0, 10))
+                      : g.sent_at
+                        ? " · Sendt " + formatDate(g.sent_at.slice(0, 10))
+                        : " · Ikke sendt"
+                    : ""}
                 </small>
               </span>
               <span
@@ -226,6 +276,9 @@ export default function Board({
               >
                 Fjern
               </button>
+              <div className="w-full">
+                <Savings cost={c} w={w} guests={yes} demo={demo} />
+              </div>
             </div>
           ))}
         </>
@@ -315,7 +368,7 @@ export default function Board({
         </p>
       </header>
       <nav aria-label="Bryllupsplan" className="flex flex-wrap gap-2">
-        {[0, 5, 1, 6, 7, 2, 3, 4]
+        {[0, 1, 5, 6, 8, 2, 9, 7, 3, 4]
           .map((i) => pages[i])
           .map((p) => (
             <button
@@ -356,6 +409,47 @@ export default function Board({
           ))}
         </div>
       )}
+      {tab === pages[0] && (
+        <section className="panel space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-3xl">Neste steg</h2>
+            <p className="text-sm">
+              {guests.length - unsent} av {guests.length} husstander invitert ·{" "}
+              {yes - unseated} av {yes} plassert
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {nextSteps
+              .filter(([label]) => label)
+              .map(([label, index, key]) => (
+                <button
+                  className="flex items-center justify-between gap-2 rounded-xl bg-gold-100 p-4 text-left text-sm font-medium hover:bg-gold-200"
+                  key={label}
+                  onClick={() => {
+                    filterBy(key);
+                    searchFor("");
+                    select("");
+                    setTab(pages[index]);
+                  }}
+                >
+                  {label}
+                  <span>→</span>
+                </button>
+              ))}
+          </div>
+          {w.estimate && (
+            <p className="text-sm">
+              Ved {w.estimate} gjester er anslaget {formatNok(cost(w.estimate))}{" "}
+              av {formatNok(w.budget)}.
+            </p>
+          )}
+        </section>
+      )}
+      {tab === pages[8] && (
+        <Kitchen w={w} guests={guests} demo={demo} save={save} busy={busy} />
+      )}
+      {tab === pages[9] && <Day w={w} save={save} busy={busy} />}
+      {tab === pages[4] && team}
       {tab === pages[5] && (
         <Designer w={w} guests={guests} save={save} busy={busy} demo={demo} />
       )}
@@ -436,6 +530,9 @@ export default function Board({
                     ...w.costs,
                     {
                       name,
+                      kind: String(data.get("kind") || ""),
+                      supplier: String(data.get("supplier") || "").trim(),
+                      booked: data.has("booked"),
                       fixed: Number(data.get("fixed")),
                       per: Number(data.get("per")),
                     },
@@ -454,6 +551,24 @@ export default function Board({
                 required
                 placeholder="Middag"
               />
+            </label>
+            <label>
+              Sammenlign priser
+              <select name="kind">
+                <option value="">Velg automatisk</option>
+                <option value="dj">DJ</option>
+                <option value="photographer">Fotograf</option>
+                <option value="venue">Lokale</option>
+                <option value="other">Ingen sammenligning</option>
+              </select>
+            </label>
+            <label>
+              Leverandør (valgfritt)
+              <input name="supplier" maxLength={100} />
+            </label>
+            <label className="choice">
+              <input type="checkbox" name="booked" />
+              Allerede bestilt
             </label>
             <label>
               Fast pris (kr)

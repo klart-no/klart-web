@@ -45,8 +45,9 @@ export default function GuestChips({
         Plasser alle automatisk
       </button>
       <p className="text-sm">
-        Automatisk plassering holder husstander samlet og lar hovedbordet være.
-        Dra en gjest til en stol, eller trykk på gjesten og så på stolen.
+        Automatisk plassering prioriterer husstander og bordgrupper. Hovedbordet
+        fyller dere selv. Dra en gjest til en stol, eller trykk på gjesten og så
+        på stolen.
       </p>
       <div className="flex max-h-72 flex-wrap gap-2 overflow-auto">
         {unseated.map((p) => (

@@ -1,7 +1,7 @@
 import { type Wedding, type Design, type Guest } from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 const themes = ["Fjord", "Oliven", "Silke", "Midnatt"];
 const palette = ["#f4e4bf", "#415c46", "#873f50", "#ffe4a3"];
@@ -42,6 +42,14 @@ export function Stationery({
           <p className="eyebrow">{d.heading || "Vi gifter oss"}</p>
           <h1 className="my-5 text-4xl sm:text-5xl">{w.couple}</h1>
         </div>
+        {d.photo?.startsWith("data:image/jpeg;base64,") && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={d.photo}
+            alt="Brudeparet"
+            className="mx-auto mb-4 max-h-48 max-w-full rounded-xl object-cover"
+          />
+        )}
         <p className="text-lg font-medium">
           {formatDate(w.event_date)}
           {d.time && " · kl. " + d.time}
@@ -83,8 +91,32 @@ export function Designer({
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
 }) {
-  const [d, set] = useState<Design>(w.invitation || {});
-  const [text, write] = useState(w.greeting);
+  const draftKey = "no-design-" + (demo ? "demo" : w.owner_id);
+  const [local] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(draftKey) || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [d, set] = useState<Design>(local?.invitation || w.invitation || {});
+  const [issue, notice] = useState("");
+  const [text, write] = useState<string>(local?.greeting ?? w.greeting);
+  const changed =
+    JSON.stringify(d) !== JSON.stringify(w.invitation || {}) ||
+    text !== w.greeting;
+  useEffect(() => {
+    try {
+      if (changed)
+        sessionStorage.setItem(
+          draftKey,
+          JSON.stringify({ invitation: d, greeting: text }),
+        );
+      else sessionStorage.removeItem(draftKey);
+    } catch {
+      notice("Kan ikke mellomlagre. Lagre før du bytter side.");
+    }
+  }, [d, text, draftKey, changed]);
   const [id, pick] = useState("");
   const [saved, mark] = useState(false);
   const current = guests.find((g) => g.id === id);
@@ -103,6 +135,61 @@ export function Designer({
         }}
       >
         <h2 className="text-3xl">Utform invitasjonen</h2>
+        {changed && (
+          <p className="text-sm">
+            Utkast i denne fanen. Lagre for å oppdatere gjestenes side.{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                set(w.invitation || {});
+                write(w.greeting);
+              }}
+            >
+              Forkast utkast
+            </button>
+          </p>
+        )}
+        <label>
+          Bilde av dere (valgfritt)
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                if (f.size > 15000000) throw Error();
+                const img = await createImageBitmap(f);
+                const canvas = document.createElement("canvas"),
+                  ratio = Math.min(1, 800 / Math.max(img.width, img.height));
+                canvas.width = img.width * ratio;
+                canvas.height = img.height * ratio;
+                canvas
+                  .getContext("2d")!
+                  .drawImage(img, 0, 0, canvas.width, canvas.height);
+                img.close();
+                const photo = canvas.toDataURL("image/jpeg", 0.76);
+                if (photo.length > 350000) throw Error();
+                set((old) => ({ ...old, photo }));
+                mark(false);
+                notice("");
+              } catch {
+                notice("Velg et mindre JPG-, PNG- eller WebP-bilde.");
+              }
+            }}
+          />
+        </label>
+        {issue && <p role="alert">{issue}</p>}
+        {d.photo && (
+          <button
+            className="minor"
+            type="button"
+            onClick={() => update({ photo: undefined })}
+          >
+            Fjern bilde
+          </button>
+        )}
         <p className="text-sm">
           Endringene gjelder alle personlige invitasjoner, også lenker du har
           delt.

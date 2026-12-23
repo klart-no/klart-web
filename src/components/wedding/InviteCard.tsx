@@ -1,3 +1,4 @@
+import Share from "./Share";
 import { QRCodeCanvas } from "qrcode.react";
 import { useState, useRef } from "react";
 import { formatDate } from "@/lib/format";
@@ -94,7 +95,11 @@ export default function InviteCard({
         </button>
       </div>
       <p role="status">{copied}</p>
-      {g.note && <p className="mb-4 whitespace-pre-wrap text-sm">«{g.note}»</p>}
+      <Share g={g} w={w} busy={busy} demo={demo} change={change} url={url} />
+      {g.message && <p>Hilsen · {g.message}</p>}
+      {g.note && (
+        <p className="mb-4 whitespace-pre-wrap text-sm">Internt · {g.note}</p>
+      )}
       <div className="flex flex-wrap justify-center gap-4 text-xs">
         <button
           disabled={busy}
@@ -104,7 +109,15 @@ export default function InviteCard({
                 "Den gamle lenken og QR-koden slutter å virke. Fortsette?",
               )
             )
-              void change({ ...g, token: crypto.randomUUID() }, "renew");
+              void change(
+                {
+                  ...g,
+                  sent_at: null,
+                  reminded_at: null,
+                  token: crypto.randomUUID(),
+                },
+                "renew",
+              );
           }}
         >
           Bytt QR-kode

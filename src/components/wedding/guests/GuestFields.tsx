@@ -1,3 +1,5 @@
+import People from "../People";
+import { readMembers } from "@/lib/wedding";
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";
 
@@ -14,7 +16,16 @@ export function readGuestFields(form: HTMLFormElement) {
   if (!name || !Number.isInteger(seats) || seats < 1 || seats > maxSeats)
     return null;
   if (attending !== null && (attending < 0 || attending > seats)) return null;
-  return { guest_name: name, seats, attending, note };
+  return {
+    guest_name: name,
+    seats,
+    attending,
+    note,
+    circle: String(data.get("circle") || "").trim(),
+    phone: String(data.get("phone") || "").trim(),
+    email: String(data.get("email") || "").trim(),
+    members: readMembers(data, attending ?? seats),
+  };
 }
 
 // Name, number invited and reply. Shared by "add guest" and "edit guest".
@@ -58,6 +69,31 @@ export default function GuestFields({
           onChange={(e) => setSeats(Number(e.target.value) || 1)}
         />
       </label>
+      <details>
+        <summary className="cursor-pointer font-medium">
+          Telefon og e-post (valgfritt)
+        </summary>
+        <label>
+          Mobilnummer
+          <input
+            type="tel"
+            name="phone"
+            maxLength={30}
+            pattern="[+]?[0-9 ]{8,25}"
+            placeholder="+47 000 00 000"
+            defaultValue={guest?.phone}
+          />
+        </label>
+        <label>
+          E-post
+          <input
+            name="email"
+            type="email"
+            maxLength={254}
+            defaultValue={guest?.email}
+          />
+        </label>
+      </details>
       {showReply && (
         <label>
           Svar
@@ -67,7 +103,7 @@ export default function GuestFields({
             onChange={(e) => setReply(e.target.value)}
           >
             <option value="">Venter på svar</option>
-            {Array.from({ length: seats }, (_, i) => (
+            {Array.from({ length: Math.min(12, seats) }, (_, i) => (
               <option key={i} value={seats - i}>
                 {seats === 1 ? "Kommer" : `${seats - i} kommer`}
               </option>
@@ -76,9 +112,30 @@ export default function GuestFields({
           </select>
         </label>
       )}
+      <details>
+        <summary className="cursor-pointer font-medium">
+          Personer, bordgruppe og matbehov
+        </summary>
+        <label>
+          Bordgruppe (valgfritt)
+          <input
+            name="circle"
+            defaultValue={guest?.circle}
+            maxLength={60}
+            placeholder="F.eks. studievenner"
+          />
+        </label>
+        <p className="text-sm">
+          Bruk samme gruppe på flere husstander for å prioritere samme bord.
+        </p>
+        <People
+          members={guest?.members}
+          count={showReply && safeReply !== "" ? Number(safeReply) : seats}
+        />
+      </details>
       {showNote && (
         <label>
-          Notat eller hilsen
+          Internt notat · kun for dere
           <textarea
             name="note"
             rows={2}

@@ -1,3 +1,4 @@
+import { regions } from "@/data/regions";
 import { today, type Wedding } from "@/lib/wedding";
 export default function Settings({
   wedding: w,
@@ -24,6 +25,9 @@ export default function Settings({
           );
         void save({
           ...w,
+          region: get("region"),
+          estimate: Number(get("estimate")) || null,
+          show_seats: f.has("show_seats"),
           couple: get("couple"),
           event_date: get("event_date"),
           venue: get("venue"),
@@ -58,6 +62,33 @@ export default function Settings({
       <label>
         Sted
         <input name="venue" maxLength={180} defaultValue={w?.venue} />
+      </label>
+      <label>
+        Region for prissammenligning
+        <select name="region" defaultValue={w?.region || ""}>
+          <option value="">Velg region</option>
+          {regions.map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Forventet antall gjester
+        <input
+          name="estimate"
+          type="number"
+          min={1}
+          max={5000}
+          defaultValue={w?.estimate || ""}
+        />
+      </label>
+      <label className="choice sm:col-span-2">
+        <input
+          type="checkbox"
+          name="show_seats"
+          defaultChecked={w?.show_seats}
+        />
+        Vis egen bordplass på husstandens invitasjon når bordplanen er klar
       </label>
       <label>
         Bryllupsdato

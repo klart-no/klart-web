@@ -37,7 +37,16 @@ export async function POST(req: Request) {
       const {
         data: { user },
       } = await client.auth.getUser();
-      if (!user || user.id !== w.owner_id) return failure(403);
+      if (!user) return failure(403);
+      if (user.id !== w.owner_id) {
+        const { data } = await client
+          .from("no_partners")
+          .select("owner_id")
+          .eq("owner_id", w.owner_id)
+          .eq("partner_id", user.id)
+          .maybeSingle();
+        if (!data) return failure(403);
+      }
     }
     const store = admin.storage.from(bucket);
     const dir = (pending: boolean) =>

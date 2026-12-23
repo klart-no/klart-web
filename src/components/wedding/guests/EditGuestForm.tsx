@@ -15,12 +15,15 @@ export default function EditGuestForm({
   onSave: (guest: Guest) => Promise<boolean>;
   onCancel: () => void;
 }) {
+  const [original] = useState(guest);
+  const conflict = original.revision !== guest.revision;
   const [error, setError] = useState("");
   return (
     <form
       className="mx-auto grid max-w-md gap-4 text-left"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (conflict) return;
         const fields = readGuestFields(e.currentTarget);
         if (!fields) {
           setError("Sjekk navn, antall og svar.");
@@ -30,10 +33,16 @@ export default function EditGuestForm({
       }}
     >
       <h4 className="font-serif text-xl">Rediger gjest og svar</h4>
-      <GuestFields guest={guest} showNote />
+      {conflict && (
+        <p role="alert">
+          Svaret er endret mens du redigerte. Avbryt og åpne på nytt for å se
+          siste svar.
+        </p>
+      )}
+      <GuestFields guest={original} showNote />
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-wrap gap-3">
-        <button className="primary" disabled={busy}>
+        <button className="primary" disabled={busy || conflict}>
           Lagre
         </button>
         <button type="button" className="minor" onClick={onCancel}>

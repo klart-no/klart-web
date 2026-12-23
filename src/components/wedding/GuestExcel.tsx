@@ -31,7 +31,12 @@ export default function GuestExcel({
         "Status",
         "Hilsen",
         "Bord og plass",
-      ].map((header, i) => ({ header, width: [34, 15, 14, 20, 45, 46][i] }));
+        "Telefon",
+        "E-post",
+      ].map((header, i) => ({
+        header,
+        width: [34, 15, 14, 20, 45, 46, 22, 34][i],
+      }));
       const owners = people(guests, room?.includePending);
       if (!template)
         for (const g of guests)
@@ -44,7 +49,7 @@ export default function GuestExcel({
               : g.attending
                 ? "Kommer"
                 : "Kommer ikke",
-            g.note,
+            g.message || "",
             room?.items
               .flatMap((t) =>
                 t.places.map((id, i) =>
@@ -55,6 +60,8 @@ export default function GuestExcel({
               )
               .filter(Boolean)
               .join(", ") || "",
+            g.phone || "",
+            g.email || "",
           ]);
       ws.getRow(1).eachCell((cell) => {
         cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -64,7 +71,7 @@ export default function GuestExcel({
           fgColor: { argb: "FF13213A" },
         };
       });
-      ws.autoFilter = "A1:F1";
+      ws.autoFilter = "A1:H1";
       const file = new Blob([await wb.xlsx.writeBuffer()], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });
@@ -105,6 +112,8 @@ export default function GuestExcel({
       const name = col("navn", "name", "gjest"),
         seats = col("inviterte", "antall", "seats"),
         attending = col("kommer", "attending"),
+        phone = col("telefon", "mobil", "phone"),
+        email = col("e-post", "email"),
         note = col("hilsen", "note");
       if (!name) {
         tell("Mangler kolonnen Navn på første rad.");
@@ -134,6 +143,10 @@ export default function GuestExcel({
         const reply = a === "" ? null : Number(a);
         if (
           !n ||
+          (val(phone) && !/^\+?[0-9 ]{8,25}$/.test(val(phone)!)) ||
+          (val(email) &&
+            (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val(email)!) ||
+              val(email)!.length > 254)) ||
           n.length > 100 ||
           message === null ||
           message.length > 500 ||
@@ -147,7 +160,7 @@ export default function GuestExcel({
           warnings.push(
             "Rad " +
               index +
-              " · Sjekk navn og antall. Bruk vanlig tekst og heltall.",
+              " · Sjekk navn, antall og kontaktinfo. Bruk vanlig tekst og heltall.",
           );
           return;
         }
@@ -161,6 +174,8 @@ export default function GuestExcel({
           seats: count,
           attending: reply,
           note: message,
+          phone: val(phone) || "",
+          email: val(email) || "",
           id: crypto.randomUUID(),
           token: crypto.randomUUID(),
         });
@@ -204,9 +219,10 @@ export default function GuestExcel({
           </button>
         </div>
         <p className="text-sm">
-          Én rad per husstand. Skriv navn, antall inviterte (1–12) og eventuelt
-          antall som kommer. Tomt svar betyr «Venter». Eksisterende navn hoppes
-          over. Bruk ulike navn for navnebrødre.
+          Én rad per husstand. Telefon og e-post er valgfrie. Importerte
+          hilsener blir interne notater. Skriv navn, antall inviterte (1–12) og
+          eventuelt antall som kommer. Tomt svar betyr «Venter». Eksisterende
+          navn hoppes over. Bruk ulike navn for navnebrødre.
         </p>
         <label>
           Velg Excel-fil
