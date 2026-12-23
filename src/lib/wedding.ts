@@ -1,4 +1,6 @@
 export type Cost = {
+  target?: number;
+  quotes?: import("./budget").Quote[];
   kind?: string;
   supplier?: string;
   booked?: boolean;

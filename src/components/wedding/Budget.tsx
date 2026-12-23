@@ -1,0 +1,915 @@
+import { useState } from "react";
+import { type Wedding, type Cost } from "@/lib/wedding";
+import {
+  amount,
+  category,
+  categories,
+  quotes,
+  effective,
+  totalsFor,
+  price,
+  savings,
+  stages,
+  updateQuote,
+  type Quote,
+} from "@/lib/budget";
+import { formatNok as nok, formatDate } from "@/lib/format";
+import Savings from "./Savings";
+import { useSaved } from "@/components/venues/Saved";
+import { getAllVenues } from "@/lib/venues";
+import { getAllDjs } from "@/lib/djs";
+import { getAllPhotographers } from "@/lib/photographers";
+import { createClient } from "@/lib/supabase/client";
+
+type Props = {
+  w: Wedding;
+  yes: number;
+  pending: number;
+  demo: boolean;
+  busy: boolean;
+  save: (w: Wedding) => Promise<boolean>;
+  suppliers: boolean;
+  go: () => void;
+};
+type Entry = {
+  name: string;
+  kind: string;
+  email?: string;
+  source?: string;
+  notes?: string;
+};
+const blank: Cost = { name: "", fixed: 0, per: 0, kind: "other" };
+function money(label: string, name: string, value?: number) {
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        name={name}
+        min={0}
+        max={100000000}
+        defaultValue={value}
+        required={name !== "target"}
+        placeholder={name === "target" ? "Valgfritt" : "0"}
+      />
+    </label>
+  );
+}
+function kinds(value: string) {
+  return (
+    <label>
+      Kategori
+      <select name="kind" defaultValue={value}>
+        {Object.entries(categories).map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+async function download(w: Wedding, n: number) {
+  const { Workbook } = await import("exceljs");
+  const file = new Workbook();
+  const sheet = file.addWorksheet("Budsjett"),
+    vendors = file.addWorksheet("Leverandører");
+  sheet.addRow([
+    "Post",
+    "Kategori",
+    "Ramme",
+    "Fast inkl. tillegg",
+    "Per gjest",
+    "Gjester",
+    "Sum",
+    "Status",
+    "Leverandør",
+  ]);
+  vendors.addRow([
+    "Post",
+    "Leverandør",
+    "Status",
+    "E-post",
+    "Telefon",
+    "Fast",
+    "Per gjest",
+    "Tillegg",
+    "Sum ved " + n + " gjester",
+    "Notater",
+  ]);
+  for (const c of w.costs) {
+    const v = effective(c);
+    sheet.addRow([
+      c.name,
+      categories[category(c)],
+      c.target ?? null,
+      v.fixed,
+      v.per,
+      n,
+      amount(c, n),
+      v.booked ? "Bestilt" : "Anslag",
+      v.supplier || "",
+    ]);
+    for (const q of quotes(c))
+      vendors.addRow([
+        c.name,
+        q.name,
+        stages[q.status],
+        q.email,
+        q.phone,
+        q.fixed,
+        q.per,
+        q.extra,
+        price(q, n),
+        q.notes,
+      ]);
+  }
+  const { total, possible } = totalsFor(w.costs, n);
+  for (const [title, sum] of [
+    ["Totalramme", w.budget],
+    ["Beregnet", total],
+    ["Gjenstår", w.budget - total],
+    ["Mulig besparelse", possible],
+  ])
+    sheet.addRow([title, sum]);
+  for (const s of [sheet, vendors]) {
+    s.views = [{ state: "frozen", ySplit: 1 }];
+    s.columns.forEach((col) => (col.width = 24));
+    s.getRow(1).eachCell((c) => {
+      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF13213A" },
+      };
+    });
+  }
+  const url = URL.createObjectURL(new Blob([await file.xlsx.writeBuffer()]));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "Bryllupsbudsjett.xlsx";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+export default function Budget({
+  w,
+  yes,
+  pending,
+  demo,
+  busy,
+  save,
+  suppliers,
+  go,
+}: Props) {
+  const forecast = Math.max(yes, w.estimate || yes + pending);
+  const [count, change] = useState<number | null>(null);
+  const n = count ?? forecast;
+  const costs = w.costs;
+  const { total, booked, possible } = totalsFor(costs, n);
+  const [edit, open] = useState<{
+    mode: "cost" | "quote";
+    index: number;
+    q?: Quote;
+    seed?: Entry;
+  } | null>(null);
+  const [notice, tell] = useState("");
+  const [matches, list] = useState<Entry[]>([]);
+  const [filter, choose] = useState("");
+  const { ids } = useSaved();
+  const current = costs[edit?.index ?? -1] || blank;
+  const all = costs.flatMap((c) => quotes(c));
+  const groups = Object.entries(categories)
+    .map(([id, title]) => {
+      const rows = costs.filter((c) => category(c) === id);
+      return {
+        id,
+        title,
+        rows,
+        sum: totalsFor(rows, n).total,
+        target: rows.reduce((s, c) => s + (c.target ?? 0), 0),
+        complete: rows.every((c) => c.target !== undefined),
+      };
+    })
+    .filter((g) => g.rows.length);
+  const allocated = groups.reduce((s, g) => s + g.target, 0);
+  function start(next: typeof edit) {
+    open(next);
+    tell("");
+    requestAnimationFrame(() =>
+      document
+        .getElementById("budget-editor")
+        ?.scrollIntoView({ block: "center" }),
+    );
+  }
+  function add(seed: Entry) {
+    start({
+      mode: "quote",
+      seed,
+      index: costs.findIndex((c) => category(c) === seed.kind),
+    });
+  }
+  async function store(next: Cost[]) {
+    if (await save({ ...w, costs: next })) {
+      open(null);
+      tell("Lagret i bryllupsplanen.");
+    } else tell("Endringen ble ikke lagret. Kontroller planen.");
+  }
+  async function find(kind: string) {
+    list([]);
+    tell("Henter leverandører …");
+    if (demo) {
+      const items =
+        kind === "venue"
+          ? getAllVenues()
+          : kind === "dj"
+            ? getAllDjs()
+            : getAllPhotographers();
+      list(
+        items
+          .filter((x) => !x.bookedDates.includes(w.event_date))
+          .slice(0, 12)
+          .map((x) => ({
+            name: x.name,
+            source: "Eksempelprofil",
+            kind,
+            notes: "Eksempelpris " + nok(x.priceMin) + " – " + nok(x.priceMax),
+          })),
+      );
+      tell("Demo · fiktive profiler og priser");
+      return;
+    }
+    try {
+      const { data, error } = await createClient().rpc("search_listings", {
+        p_kind: kind,
+        p_region: w.region || null,
+        p_date: w.event_date,
+        p_guests: kind === "venue" ? n || null : null,
+      });
+      if (error) throw error;
+      const found: Entry[] = data
+        .filter((x: { owner_user_id?: string }) => x.owner_user_id)
+        .map((x: { name: string; contact_email?: string }) => ({
+          kind,
+          name: x.name,
+          email: x.contact_email || "",
+          source: "NordicOccasions",
+        }));
+      list(found);
+      tell(
+        found.length
+          ? "Bekreft pris og ledighet med leverandøren."
+          : "Ingen registrerte treff. Legg til en leverandør selv.",
+      );
+    } catch {
+      tell("Kunne ikke hente leverandører. Prøv igjen senere.");
+    }
+  }
+  return (
+    <>
+      <section className="rounded-3xl bg-navy-900 p-6 text-white sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="eyebrow text-gold-200">
+              {suppliers ? "Leverandøroversikt" : "Beregnet kostnad"} · {n}{" "}
+              gjester
+            </p>
+            <h2 className="my-2 text-4xl">
+              {suppliers
+                ? all.filter((q) => q.status === "booked").length +
+                  " av " +
+                  all.length +
+                  " bestilt"
+                : nok(total)}
+            </h2>
+            <p className="text-sm text-stone-200">
+              {nok(Math.abs(w.budget - total))}{" "}
+              {total > w.budget ? "over" : "igjen av"} budsjettet på{" "}
+              {nok(w.budget)}
+            </p>
+          </div>
+          <button
+            className="rounded-full bg-gold-200 px-5 py-3 font-medium text-navy-950"
+            onClick={() =>
+              start({ mode: suppliers ? "quote" : "cost", index: -1 })
+            }
+          >
+            {suppliers ? "+ Ny leverandør" : "+ Ny kostnad"}
+          </button>
+        </div>
+        <div className="my-5 h-2 overflow-hidden rounded-full bg-white/20">
+          <div
+            className={
+              "h-full " + (total > w.budget ? "bg-orange-300" : "bg-gold-300")
+            }
+            style={{
+              width: Math.min(100, (total * 100) / (w.budget || 1)) + "%",
+            }}
+          />
+        </div>
+        <div className="grid gap-3 text-sm sm:grid-cols-3">
+          {[
+            ["Bestilt", nok(booked)],
+            ["Ikke bestilt", nok(total - booked)],
+            ["Per gjest", n ? nok(Math.round(total / n)) : "—"],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <p className="text-stone-300">{label}</p>
+              <b className="text-lg">{value}</b>
+            </div>
+          ))}
+        </div>
+      </section>
+      <div className="flex flex-wrap items-center gap-4">
+        <button className="secondary" onClick={go}>
+          {suppliers ? "Åpne budsjett →" : "Mine leverandører →"}
+        </button>
+        <button
+          className="minor"
+          onClick={() =>
+            download(w, n).catch(() => tell("Kunne ikke eksportere filen."))
+          }
+        >
+          Eksporter til Excel
+        </button>
+        {!suppliers && (
+          <button
+            className="minor"
+            onClick={() => start({ mode: "cost", index: -1 })}
+          >
+            Legg til kostnad
+          </button>
+        )}
+      </div>
+      {notice && (
+        <p role="status" className="rounded-xl bg-gold-100 p-4">
+          {notice}
+        </p>
+      )}
+      {edit && (
+        <form
+          id="budget-editor"
+          key={JSON.stringify(
+            edit.mode === "quote" ? [edit.seed, edit.q] : edit,
+          )}
+          className="panel grid gap-4 sm:grid-cols-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget),
+              val = (k: string) => String(f.get(k) || "").trim();
+            const name = val("name");
+            if (!name) return tell("Fyll inn navn.");
+            const i = edit.mode === "cost" ? edit.index : Number(val("post"));
+            let c = costs[i] || blank;
+            if (edit.mode === "cost") {
+              c = {
+                ...c,
+                name,
+                kind: val("kind"),
+                fixed: Number(val("fixed")),
+                per: Number(val("per")),
+                target: val("target") ? Number(val("target")) : undefined,
+              };
+            } else {
+              const q: Quote = {
+                id: edit.q?.id || crypto.randomUUID(),
+                name,
+                status: val("status") as Quote["status"],
+                email: val("email"),
+                phone: val("phone"),
+                notes: val("notes"),
+                fixed: Number(val("fixed")),
+                per: Number(val("per")),
+                extra: Number(val("extra")),
+                source: edit.q?.source || edit.seed?.source,
+              };
+              if (i < 0)
+                c = {
+                  ...blank,
+                  name: val("postName") || categories[val("kind")],
+                  kind: val("kind"),
+                };
+              if (
+                quotes(c).some(
+                  (x) =>
+                    x.id !== q.id &&
+                    x.name.toLowerCase() === name.toLowerCase(),
+                )
+              )
+                return tell("Leverandøren finnes allerede på posten.");
+              if (
+                q.status === "booked" &&
+                quotes(c).some((x) => x.status === "booked" && x.id !== q.id) &&
+                !confirm(
+                  "Erstatte bestilt leverandør i budsjettet? Forrige avtale beholdes som tilbud. Ingen avtale avbestilles.",
+                )
+              )
+                return;
+              c = updateQuote(c, q);
+            }
+            await store(
+              i < 0
+                ? [...costs, c]
+                : costs.map((old, j) => (j === i ? c : old)),
+            );
+          }}
+        >
+          <h2 className="text-2xl sm:col-span-2">
+            {edit.mode === "cost" ? "Budsjettpost" : "Leverandør og tilbud"}
+          </h2>
+          <label>
+            {edit.mode === "cost" ? "Navn på post" : "Leverandørnavn"}
+            <input
+              name="name"
+              required
+              maxLength={100}
+              defaultValue={
+                edit.mode === "cost"
+                  ? current.name
+                  : edit.q?.name || edit.seed?.name
+              }
+            />
+          </label>
+          {edit.mode === "cost" ? (
+            <>
+              {kinds(category(current))}
+              {money("Ramme for posten (kr)", "target", current.target)}
+              <p className="self-end text-sm">
+                Anslaget brukes frem til en leverandør er registrert som
+                bestilt.
+              </p>
+              {money("Fast anslag (kr)", "fixed", current.fixed)}
+              {money("Anslag per gjest (kr)", "per", current.per)}
+            </>
+          ) : (
+            <>
+              <label>
+                Status
+                <select name="status" defaultValue={edit.q?.status || "saved"}>
+                  {Object.entries(stages).map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="sm:col-span-2">
+                Knytt til budsjettpost
+                <select
+                  name="post"
+                  value={edit.index}
+                  onChange={(e) =>
+                    open({ ...edit, index: Number(e.target.value) })
+                  }
+                >
+                  {!edit.q && <option value="-1">Opprett ny post</option>}
+                  {costs.map(
+                    (c, i) =>
+                      (!edit.q || i === edit.index) && (
+                        <option key={i} value={i}>
+                          {c.name}
+                        </option>
+                      ),
+                  )}
+                </select>
+              </label>
+              {edit.index < 0 && (
+                <>
+                  {kinds(edit.seed?.kind || "other")}
+                  <label>
+                    Navn på ny post
+                    <input
+                      name="postName"
+                      maxLength={100}
+                      placeholder="Bruk kategorinavnet"
+                    />
+                  </label>
+                </>
+              )}
+              <label>
+                E-post
+                <input
+                  type="email"
+                  name="email"
+                  maxLength={254}
+                  defaultValue={edit.q?.email || edit.seed?.email}
+                />
+              </label>
+              <label>
+                Telefon
+                <input
+                  name="phone"
+                  type="tel"
+                  maxLength={30}
+                  defaultValue={edit.q?.phone}
+                />
+              </label>
+              {money("Fast pris (kr)", "fixed", edit.q?.fixed || 0)}
+              {money("Pris per gjest (kr)", "per", edit.q?.per || 0)}
+              {money(
+                "Reise, tillegg og byttegebyr (kr)",
+                "extra",
+                edit.q?.extra || 0,
+              )}
+              <label>
+                Hva inngår?
+                <textarea
+                  name="notes"
+                  maxLength={800}
+                  defaultValue={edit.q?.notes || edit.seed?.notes}
+                  placeholder="Timer, utstyr og vilkår"
+                />
+              </label>
+              <p className="text-sm sm:col-span-2">
+                Kun «Bestilt» erstatter anslaget. Dette registrerer avtalen hos
+                dere. Ingen melding sendes.
+              </p>
+            </>
+          )}
+          <div className="flex flex-wrap gap-4 sm:col-span-2">
+            <button className="primary" disabled={busy}>
+              Lagre {edit.mode === "cost" ? "post" : "leverandør"}
+            </button>
+            <button className="minor" type="button" onClick={() => start(null)}>
+              Avbryt
+            </button>
+            {(edit.q || (edit.mode === "cost" && edit.index >= 0)) && (
+              <button
+                className="minor"
+                disabled={busy}
+                type="button"
+                onClick={() => {
+                  if (
+                    confirm(
+                      edit.q
+                        ? "Fjerne leverandøren fra planen? Eventuell avtale påvirkes ikke."
+                        : "Slette posten og alle tilknyttede tilbud?",
+                    )
+                  )
+                    void store(
+                      edit.q
+                        ? costs.map((c, i) =>
+                            i === edit.index
+                              ? {
+                                  ...c,
+                                  booked: false,
+                                  supplier: "",
+                                  quotes: quotes(c).filter(
+                                    (q) => q.id !== edit.q!.id,
+                                  ),
+                                }
+                              : c,
+                          )
+                        : costs.filter((_, i) => i !== edit.index),
+                    );
+                }}
+              >
+                Fjern
+              </button>
+            )}
+          </div>
+        </form>
+      )}
+      {!suppliers ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <section className="panel space-y-4">
+            <h2 className="text-2xl">Hva om dere blir færre?</h2>
+            <label>
+              Prøv med {n} gjester
+              <input
+                type="range"
+                className="accent-navy-900"
+                min={0}
+                max={Math.max(200, forecast + 50, yes + pending)}
+                value={n}
+                onChange={(e) => change(Number(e.target.value))}
+              />
+            </label>
+            <div className="flex flex-wrap gap-3">
+              {[
+                [yes, "Bekreftet"],
+                [forecast, "Forventet"],
+                [yes + pending, "Alle som kan komme"],
+              ].map(([v, t]) => (
+                <button
+                  key={t}
+                  className="minor"
+                  onClick={() => change(v === forecast ? null : Number(v))}
+                >
+                  {t} · {v}
+                </button>
+              ))}
+            </div>
+            <p className="rounded-xl bg-gold-50 p-4 text-sm">
+              {n === forecast
+                ? "Endre antallet for å se hva som skjer med kostnadene."
+                : nok(Math.abs(total - totalsFor(costs, forecast).total)) +
+                  (n < forecast ? " mindre" : " mer") +
+                  " enn ved " +
+                  forecast +
+                  " gjester."}{" "}
+              Simuleringen endrer ikke gjestelisten eller avtaler.
+            </p>
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                if (
+                  await save({
+                    ...w,
+                    budget: Number(f.get("budget")),
+                    estimate: Number(f.get("estimate")) || null,
+                  })
+                ) {
+                  change(null);
+                  tell("Budsjettet er oppdatert.");
+                }
+              }}
+            >
+              <label className="min-w-28 flex-1">
+                Totalramme (kr)
+                <input
+                  name="budget"
+                  type="number"
+                  required
+                  min={0}
+                  max={2147483647}
+                  defaultValue={w.budget}
+                />
+              </label>
+              <label className="min-w-28 flex-1">
+                Forventet antall
+                <input
+                  name="estimate"
+                  type="number"
+                  min={1}
+                  max={5000}
+                  placeholder={String(yes + pending)}
+                  defaultValue={w.estimate ?? ""}
+                />
+              </label>
+              <button className="secondary" disabled={busy}>
+                Oppdater
+              </button>
+            </form>
+            <p className="text-xs text-stone-600">
+              Uten eget anslag bruker vi bekreftede og ubesvarte plasser.
+              Prognosen inkluderer alltid alle bekreftede.
+            </p>
+          </section>
+          <section className="panel space-y-4">
+            <h2 className="text-2xl">Fordeling</h2>
+            {groups.map((g) => (
+              <div key={g.id} className="space-y-1">
+                <div className="flex flex-wrap justify-between gap-2 text-sm">
+                  <span>{g.title}</span>
+                  <b>{nok(g.sum)}</b>
+                </div>
+                <div className="h-2 rounded-full bg-stone-100">
+                  <div
+                    className="h-full rounded-full bg-navy-700"
+                    style={{ width: (total ? (100 * g.sum) / total : 0) + "%" }}
+                  />
+                </div>
+                {g.complete && (
+                  <p
+                    className={
+                      "text-xs " +
+                      (g.sum > g.target ? "text-red-800" : "text-stone-600")
+                    }
+                  >
+                    Ramme {nok(g.target)} · {nok(Math.abs(g.sum - g.target))}{" "}
+                    {g.sum > g.target ? "over" : "igjen"}
+                  </p>
+                )}
+              </div>
+            ))}
+            <p className="text-sm">
+              Fordelt på poster · {nok(allocated)} av {nok(w.budget)}
+            </p>
+            {allocated > w.budget && (
+              <p role="alert">Summen av rammene overstiger totalbudsjettet.</p>
+            )}
+          </section>
+        </div>
+      ) : (
+        <section className="panel space-y-4">
+          <h2 className="text-2xl">Finn leverandør</h2>
+          <p className="text-sm">
+            {w.region || "Alle regioner"} · {formatDate(w.event_date)} ·{" "}
+            {forecast} gjester
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {["venue", "dj", "photographer"].map((k) => (
+              <button key={k} className="secondary" onClick={() => find(k)}>
+                {categories[k]}
+              </button>
+            ))}
+          </div>
+          {getAllVenues()
+            .filter((v) => ids?.includes(v.slug))
+            .map((v) => (
+              <button
+                key={v.slug}
+                className="minor block"
+                onClick={() =>
+                  add({
+                    name: v.name,
+                    kind: "venue",
+                    source: "Lagret eksempelprofil",
+                  })
+                }
+              >
+                + {v.name} · lagret eksempelprofil
+              </button>
+            ))}
+          {matches.map((m, i) => (
+            <button className="minor block" key={i} onClick={() => add(m)}>
+              + {m.name} · {m.notes || m.source}
+            </button>
+          ))}
+        </section>
+      )}
+      <section className="rounded-2xl bg-gold-100 p-6">
+        <h2 className="text-2xl">Mulig besparelse · {nok(possible)}</h2>
+        <p className="mt-2 text-sm">
+          Vi sammenligner med det rimeligste mottatte tilbudet over 0 kr per
+          post, inkludert registrerte tillegg ved {n} gjester. Sjekk at pakkene
+          er sammenlignbare. Besparelsen trekkes ikke fra budsjettet.
+        </p>
+      </section>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-3xl">
+          {suppliers ? "Avtaler og tilbud" : "Budsjettposter"}
+        </h2>
+        <label>
+          Vis kategori
+          <select value={filter} onChange={(e) => choose(e.target.value)}>
+            <option value="">Alle kategorier</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!costs.length && <p>Begynn med en kostnad eller leverandør.</p>}
+      {costs.map((c, i) => {
+        if (filter && filter !== category(c)) return null;
+        const active = effective(c),
+          base = amount(c, n);
+        return (
+          <section className="panel space-y-4" key={i + ":" + c.name}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="eyebrow text-gold-700">
+                  {categories[category(c)]} ·{" "}
+                  {active.booked ? "Bestilt" : "Anslag"}
+                </p>
+                <h3 className="mt-1 text-2xl">{c.name}</h3>
+                <p className="text-sm text-stone-600">
+                  {nok(active.fixed)} fast + {nok(active.per)} per gjest
+                </p>
+              </div>
+              <div>
+                <b className="text-xl">{nok(base)}</b>
+                {c.target !== undefined && (
+                  <p className="text-sm">Ramme · {nok(c.target)}</p>
+                )}
+              </div>
+            </div>
+            {savings(c, n) > 0 && (
+              <p className="text-sm font-medium text-emerald-800">
+                Mulig å spare {nok(savings(c, n))} på denne posten
+              </p>
+            )}
+            <div className="flex flex-wrap gap-4">
+              <button
+                className="minor"
+                onClick={() => start({ mode: "cost", index: i })}
+              >
+                Rediger post
+              </button>
+              <button
+                className="minor"
+                onClick={() => start({ mode: "quote", index: i })}
+              >
+                + Legg til tilbud
+              </button>
+            </div>
+            {quotes(c)
+              .slice()
+              .sort((a, b) => price(a, n) - price(b, n))
+              .map((q) => (
+                <div
+                  key={q.id}
+                  className="grid gap-3 border-t border-stone-200 pt-4 sm:grid-cols-[1fr_auto]"
+                >
+                  <div>
+                    <span className="rounded-full bg-gold-100 px-3 py-1 text-xs">
+                      {stages[q.status]}
+                    </span>
+                    <h4 className="mt-2 font-semibold">{q.name}</h4>
+                    <p className="text-sm">
+                      {q.email} {q.phone}
+                    </p>
+                    <p className="text-sm text-stone-600">{q.notes}</p>
+                    <div className="mt-2 flex flex-wrap gap-4">
+                      <button
+                        className="minor"
+                        onClick={() => start({ mode: "quote", index: i, q })}
+                      >
+                        Rediger leverandør
+                      </button>
+                      {!demo &&
+                        q.email &&
+                        /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(q.email) && (
+                          <a
+                            className="minor"
+                            href={
+                              "mailto:" +
+                              encodeURIComponent(q.email) +
+                              "?subject=" +
+                              encodeURIComponent(
+                                "Tilbud til bryllup " + w.event_date,
+                              ) +
+                              "&body=" +
+                              encodeURIComponent(
+                                "Hei! Kan dere sende oss et spesifisert tilbud på " +
+                                  c.name +
+                                  " for " +
+                                  forecast +
+                                  " gjester den " +
+                                  formatDate(w.event_date) +
+                                  "? Ta gjerne med reise, tillegg og avbestillingsvilkår.",
+                              )
+                            }
+                          >
+                            Be om tilbud i e-postappen →
+                          </a>
+                        )}
+                    </div>
+                  </div>
+                  <div className="text-sm sm:text-right">
+                    <b>
+                      {price(q, n) || q.status === "booked"
+                        ? nok(price(q, n))
+                        : "Pris mangler"}
+                    </b>
+                    <p>Inkl. {nok(q.extra)} i tillegg</p>
+                    {q.status === "quoted" && price(q, n) > 0 && (
+                      <>
+                        <p>
+                          {nok(Math.abs(base - price(q, n)))}{" "}
+                          {price(q, n) > base ? "dyrere" : "lavere"} enn{" "}
+                          {active.booked ? "avtalen" : "anslaget"}
+                        </p>
+                        <button
+                          className="minor mt-2"
+                          disabled={busy}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Registrere " +
+                                  q.name +
+                                  " som bestilt og bruke prisen i budsjettet? Dette erstatter eventuelt tidligere valg. Ingen leverandør kontaktes.",
+                              )
+                            )
+                              void store(
+                                costs.map((v, j) =>
+                                  j === i
+                                    ? updateQuote(v, { ...q, status: "booked" })
+                                    : v,
+                                ),
+                              );
+                          }}
+                        >
+                          Marker som bestilt
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            {["venue", "dj", "photographer"].includes(category(c)) &&
+              base > 0 && (
+                <details>
+                  <summary className="cursor-pointer font-medium text-gold-800">
+                    Sammenlign markedspriser og forhandle
+                  </summary>
+                  <Savings
+                    key={active.supplier + ":" + base}
+                    cost={{ ...active, kind: category(c) }}
+                    w={w}
+                    guests={n}
+                    demo={demo}
+                  />
+                </details>
+              )}
+          </section>
+        );
+      })}
+    </>
+  );
+}
