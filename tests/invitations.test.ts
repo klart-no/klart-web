@@ -148,3 +148,54 @@ test("custom text uses the intended guest and always includes a personal link", 
     "Anne A private",
   );
 });
+
+import {
+  amount,
+  updateQuote,
+  quotes,
+  totalsFor,
+  type Quote,
+} from "../src/lib/budget.ts";
+test("supplier comparisons include fees, use only the best quote and replace an estimate once", () => {
+  const dj = {
+    name: "DJ",
+    fixed: 35000,
+    per: 0,
+    booked: true,
+    supplier: "Original",
+  };
+  const offer: Quote = {
+    id: "alternative",
+    name: "Alternative",
+    fixed: 24000,
+    extra: 1000,
+    per: 0,
+    status: "quoted",
+    email: "",
+    phone: "",
+    notes: "",
+  };
+  const c = updateQuote(updateQuote(dj, offer), {
+    ...offer,
+    id: "second",
+    fixed: 27000,
+  });
+  assert.deepEqual(totalsFor([c], 150), {
+    total: 35000,
+    booked: 35000,
+    possible: 10000,
+  });
+  const next = updateQuote(c, { ...offer, status: "booked" });
+  assert.deepEqual(totalsFor([next], 150), {
+    total: 25000,
+    booked: 25000,
+    possible: 0,
+  });
+  assert.equal(quotes(next).filter((q) => q.status === "booked").length, 1);
+  assert.equal(quotes(next).length, 3);
+  assert.equal(
+    amount({ name: "Dinner", per: 1200, fixed: 0 }, 150) -
+      amount({ name: "Dinner", per: 1200, fixed: 0 }, 130),
+    24000,
+  );
+});

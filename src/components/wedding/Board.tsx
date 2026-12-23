@@ -2,7 +2,8 @@ import Timeline from "./Timeline";
 import { people } from "@/lib/floor";
 import Kitchen from "./Kitchen";
 import Day from "./Day";
-import Savings from "./Savings";
+import Budget from "./Budget";
+import { totalsFor } from "@/lib/budget";
 import { Designer } from "./Stationery";
 import Batch from "./Batch";
 import GuestExcel from "./GuestExcel";
@@ -46,6 +47,7 @@ const pages = [
   "Fotoalbum",
   "Catering",
   "Program",
+  "Mine leverandører",
 ];
 export default function Board({
   actor,
@@ -92,8 +94,8 @@ export default function Board({
   const [search, searchFor] = useState("");
   const guest = guests.find((g) => g.id === selected);
   const { invited, yes, no, pending } = totals(guests);
-  const cost = (n: number) =>
-    w.costs.reduce((sum, x) => sum + x.fixed + n * x.per, 0);
+  const cost = (n: number) => totalsFor(w.costs, n).total;
+  const forecast = Math.max(yes, w.estimate || yes + pending);
   const days = Math.round(
     (Date.parse(w.event_date) - Date.parse(today())) / 86400000,
   );
@@ -377,7 +379,7 @@ export default function Board({
     <div className="panel">
       <h2 className="text-2xl">Budsjett</h2>
       <p className="my-3 text-2xl font-semibold">
-        {formatNok(cost(yes))}{" "}
+        {formatNok(cost(forecast))}{" "}
         <span className="text-sm font-normal text-stone-600">
           av {formatNok(w.budget)}
         </span>
@@ -385,57 +387,24 @@ export default function Board({
       <progress
         className="w-full accent-navy-800"
         max={w.budget || 1}
-        value={cost(yes)}
+        value={cost(forecast)}
       />
       <p className="my-2">
-        {formatNok(Math.abs(w.budget - cost(yes)))}{" "}
-        {cost(yes) > w.budget ? "over budsjett" : "igjen"}
+        {formatNok(Math.abs(w.budget - cost(forecast)))}{" "}
+        {cost(forecast) > w.budget ? "over budsjett" : "igjen"}
       </p>
       <p className="text-sm text-stone-600">
-        Basert på {yes} bekreftede gjester. Hvis alle som ikke har svart kommer,
-        blir summen {formatNok(cost(yes + pending))}.
+        Basert på {forecast} forventede gjester ({yes} bekreftet). Hvis alle som
+        ikke har svart kommer, blir summen {formatNok(cost(yes + pending))}.
       </p>
-      {tab === pages[0] ? (
-        <button className="minor mt-5" onClick={() => setTab(pages[2])}>
+      <div className="mt-4 flex flex-wrap gap-4">
+        <button className="minor" onClick={() => setTab(pages[2])}>
           Åpne budsjett →
         </button>
-      ) : (
-        <>
-          <button className="minor mt-4" onClick={() => setTab(pages[4])}>
-            Endre totalbudsjett
-          </button>
-          {w.costs.map((c, i) => (
-            <div
-              key={i}
-              className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4"
-            >
-              <p>
-                {c.name}
-                <small className="block">
-                  {formatNok(c.fixed)} fast + {formatNok(c.per)} per gjest
-                </small>
-              </p>
-              <b>{formatNok(c.fixed + c.per * yes)}</b>
-              <button
-                disabled={busy}
-                className="minor"
-                onClick={() => {
-                  if (confirm("Fjerne " + c.name + "?"))
-                    void save({
-                      ...w,
-                      costs: w.costs.filter((_, j) => i !== j),
-                    });
-                }}
-              >
-                Fjern
-              </button>
-              <div className="w-full">
-                <Savings cost={c} w={w} guests={yes} demo={demo} />
-              </div>
-            </div>
-          ))}
-        </>
-      )}
+        <button className="minor" onClick={() => setTab(pages[10])}>
+          Mine leverandører →
+        </button>
+      </div>
     </div>
   );
   const tasks = (
@@ -455,7 +424,7 @@ export default function Board({
   const sections: [string, number[]][] = [
     ["Planlegging", [0, 3, 9]],
     ["Gjester", [1, 5, 6, 8]],
-    ["Bryllupet", [2, 7, 4]],
+    ["Bryllupet", [2, 10, 7, 4]],
   ];
   return (
     <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[192px_minmax(0,1fr)]">
@@ -643,8 +612,8 @@ export default function Board({
             </div>
             {w.estimate && (
               <p className="text-sm">
-                Ved {w.estimate} gjester er anslaget{" "}
-                {formatNok(cost(w.estimate))} av {formatNok(w.budget)}.
+                Ved {forecast} gjester er anslaget {formatNok(cost(forecast))}{" "}
+                av {formatNok(w.budget)}.
               </p>
             )}
           </section>
@@ -729,91 +698,18 @@ export default function Board({
             {list}
           </div>
         )}
-        {tab === pages[2] && (
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            {budget}
-            <form
-              className="panel grid gap-4"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = e.currentTarget;
-                const data = new FormData(f);
-                const name = String(data.get("name")).trim();
-                if (
-                  name &&
-                  (await save({
-                    ...w,
-                    costs: [
-                      ...w.costs,
-                      {
-                        name,
-                        kind: String(data.get("kind") || ""),
-                        supplier: String(data.get("supplier") || "").trim(),
-                        booked: data.has("booked"),
-                        fixed: Number(data.get("fixed")),
-                        per: Number(data.get("per")),
-                      },
-                    ],
-                  }))
-                )
-                  f.reset();
-              }}
-            >
-              <h2 className="text-2xl">Ny kostnad</h2>
-              <label>
-                Hva gjelder det?
-                <input
-                  name="name"
-                  maxLength={100}
-                  required
-                  placeholder="Middag"
-                />
-              </label>
-              <label>
-                Sammenlign priser
-                <select name="kind">
-                  <option value="">Velg automatisk</option>
-                  <option value="dj">DJ</option>
-                  <option value="photographer">Fotograf</option>
-                  <option value="venue">Lokale</option>
-                  <option value="other">Ingen sammenligning</option>
-                </select>
-              </label>
-              <label>
-                Leverandør (valgfritt)
-                <input name="supplier" maxLength={100} />
-              </label>
-              <label className="choice">
-                <input type="checkbox" name="booked" />
-                Allerede bestilt
-              </label>
-              <label>
-                Fast pris (kr)
-                <input
-                  type="number"
-                  name="fixed"
-                  max={100000000}
-                  min={0}
-                  defaultValue={0}
-                  required
-                />
-              </label>
-              <label>
-                Pris per gjest (kr)
-                <input
-                  type="number"
-                  name="per"
-                  max={10000000}
-                  min={0}
-                  defaultValue={0}
-                  required
-                />
-              </label>
-              <button disabled={busy} className="primary">
-                Legg til kostnad
-              </button>
-            </form>
-          </div>
+        {(tab === pages[2] || tab === pages[10]) && (
+          <Budget
+            key={tab}
+            w={w}
+            demo={demo}
+            busy={busy}
+            yes={yes}
+            pending={pending}
+            save={save}
+            suppliers={tab === pages[10]}
+            go={() => setTab(tab === pages[2] ? pages[10] : pages[2])}
+          />
         )}
         {tab === pages[3] && tasks}
         {tab === pages[4] && (
