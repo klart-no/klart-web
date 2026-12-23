@@ -1,5 +1,5 @@
 import { regions } from "@/data/regions";
-import { today, type Wedding } from "@/lib/wedding";
+import { scheduleTasks, today, type Wedding } from "@/lib/wedding";
 export default function Settings({
   wedding: w,
   save,
@@ -35,14 +35,25 @@ export default function Settings({
           greeting: get("greeting"),
           budget: Number(get("budget")),
           costs: w?.costs ?? [],
-          tasks:
-            w?.tasks ??
-            [
-              "Velg lokale",
-              "Finn fotograf",
-              "Send invitasjoner",
-              "Bekreft antall middagsgjester",
-            ].map((name) => ({ name, done: false })),
+          tasks: w
+            ? w.tasks.map((t) => {
+                if (
+                  !t.relative ||
+                  (w.event_date === get("event_date") &&
+                    w.deadline === (get("deadline") || null)) ||
+                  t.done
+                )
+                  return t;
+                const match = scheduleTasks(
+                  get("event_date"),
+                  get("deadline") || null,
+                ).find(
+                  (item) =>
+                    item.name === t.name || (item.rule && item.rule === t.rule),
+                );
+                return match ? { ...t, due: match.due } : t;
+              })
+            : scheduleTasks(get("event_date"), get("deadline") || null),
         });
       }}
     >

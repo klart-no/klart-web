@@ -67,7 +67,7 @@ export function people(guests: Guest[], includePending = false): Person[] {
     const pending = g.attending === null;
     const count = pending ? (includePending ? g.seats : 0) : g.attending!;
     return Array.from({ length: count }, (_, i) => ({
-      id: g.id + "-" + i,
+      id: g.id + "-" + (g.members?.[i]?.slot ?? i),
       house: g.id,
       circle: g.circle?.trim().toLowerCase(),
       name:

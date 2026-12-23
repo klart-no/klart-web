@@ -23,8 +23,26 @@ export function invitationText(
   g: Guest,
   reminder: boolean,
   link: string,
+  template = "",
 ) {
   const date = (iso: string) => iso.split("-").reverse().join(".");
+  if (template.trim()) {
+    const vars: Record<string, string> = {
+      navn: g.guest_name,
+      fornavn: g.guest_name.split(/\s+/)[0],
+      dato: date(w.event_date),
+      svarfrist: date(w.deadline || w.event_date),
+      brudepar: w.couple,
+      lenke: link,
+    };
+    const text = template
+      .trim()
+      .replace(
+        /\{(navn|fornavn|dato|svarfrist|brudepar|lenke)\}/g,
+        (_, key: string) => vars[key],
+      );
+    return text + (template.includes("{lenke}") ? "" : "\n" + link);
+  }
   return (
     "Hei " +
     g.guest_name +

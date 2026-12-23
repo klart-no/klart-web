@@ -2,6 +2,7 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
+  preservePeople,
   demoKey,
   demoPlan,
   type Wedding,
@@ -14,6 +15,13 @@ import Board from "./Board";
 import Settings from "./Settings";
 
 // A reply registered by hand gets a timestamp, just like one sent through the QR code.
+function clearDrafts() {
+  try {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("no-contacts-") || key.startsWith("no-design-"))
+        sessionStorage.removeItem(key);
+  } catch {}
+}
 const repliedAt = (g: Guest) =>
   g.attending === null ? null : new Date().toISOString();
 
@@ -21,6 +29,8 @@ export default function Planner({ configured }: { configured: boolean }) {
   const db = useMemo(() => (configured ? createClient() : null), [configured]);
   const [owner, setOwner] = useState("");
   const [loading, setLoading] = useState(true);
+  const [forgot, reset] = useState(false),
+    [recover, recovery] = useState(false);
   const [signup, setSignup] = useState(false);
   const [info, setInfo] = useState("");
   const [error, setError] = useState("");
@@ -41,6 +51,13 @@ export default function Planner({ configured }: { configured: boolean }) {
       return;
     }
     const { data } = db.auth.onAuthStateChange((_event, session) => {
+      if (_event === "PASSWORD_RECOVERY" && session) {
+        recovery(true);
+        setInfo("");
+        setError("");
+        setOwner(session.user.id);
+      }
+      if (_event === "SIGNED_OUT") clearDrafts();
       const next = session?.user.id ?? "";
       setOwner((old) => (old === "demo" ? old : next));
       setLoading(false);
@@ -243,6 +260,12 @@ export default function Planner({ configured }: { configured: boolean }) {
           throw Error(error.code === "PGRST116" ? "conflict" : "failed");
         guest = data;
       } else {
+        const previous = plan.guests.find((g) => g.id === guest.id);
+        if (previous && action === "edit" && guest.members)
+          guest = {
+            ...guest,
+            members: preservePeople(previous, guest.members),
+          };
         guest = { ...guest, revision: (guest.revision || 0) + 1 };
       }
       // "renew" and "edit" both replace the guest in the list.
@@ -258,6 +281,65 @@ export default function Planner({ configured }: { configured: boolean }) {
     });
   }
   if (loading) return <p role="status">Åpner planleggeren …</p>;
+  if (recover && db && owner)
+    return (
+      <form
+        className="planner mx-auto max-w-md space-y-5 rounded-3xl bg-white p-8"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const data = new FormData(e.currentTarget);
+          const password = String(data.get("new"));
+          if (password !== data.get("repeat")) {
+            setError("Passordene er ikke like.");
+            return;
+          }
+          setBusy(true);
+          try {
+            const { error } = await db.auth.updateUser({ password });
+            if (error) throw error;
+            setError("");
+            recovery(false);
+            reset(false);
+            setInfo("Passordet er oppdatert.");
+          } catch {
+            setError(
+              "Kunne ikke oppdatere passordet. Prøv et annet passord eller be om ny lenke.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <h1 className="text-3xl">Velg nytt passord</h1>
+        <label>
+          Nytt passord · minst 8 tegn
+          <input
+            required
+            minLength={8}
+            autoComplete="new-password"
+            name="new"
+            type="password"
+          />
+        </label>
+        <label>
+          Gjenta passord
+          <input
+            name="repeat"
+            autoComplete="new-password"
+            type="password"
+            required
+            minLength={8}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button disabled={busy} className="primary">
+          Lagre passord
+        </button>
+        <button type="button" className="minor" onClick={() => recovery(false)}>
+          Avbryt
+        </button>
+      </form>
+    );
   if (!owner)
     return (
       <section className="planner mx-auto grid max-w-6xl overflow-hidden rounded-3xl bg-white shadow-sm lg:grid-cols-[1.2fr_1fr]">
@@ -280,7 +362,7 @@ export default function Planner({ configured }: { configured: boolean }) {
         </div>
         <div className="p-6 sm:p-12">
           <h2 className="mb-6 text-3xl">
-            {signup ? "Opprett konto" : "Logg inn"}
+            {forgot ? "Glemt passord" : signup ? "Opprett konto" : "Logg inn"}
           </h2>
           {db ? (
             <form
@@ -296,6 +378,17 @@ export default function Planner({ configured }: { configured: boolean }) {
                 setBusy(true);
                 setInfo("");
                 try {
+                  if (forgot) {
+                    const { error } = await db.auth.resetPasswordForEmail(
+                      credentials.email,
+                      { redirectTo: location.origin + "/mitt-bryllup" },
+                    );
+                    if (error) throw error;
+                    setInfo(
+                      "Hvis kontoen finnes, får du en lenke på e-post. Åpne den i samme nettleser.",
+                    );
+                    return;
+                  }
                   const result = signup
                     ? await db.auth.signUp({
                         ...credentials,
@@ -330,30 +423,50 @@ export default function Planner({ configured }: { configured: boolean }) {
                   name="email"
                 />
               </label>
-              <label>
-                Passord{signup ? " (minst 8 tegn)" : ""}
-                <input
-                  name="password"
-                  type="password"
-                  required
-                  minLength={signup ? 8 : 1}
-                  autoComplete={signup ? "new-password" : "current-password"}
-                />
-              </label>
+              {!forgot && (
+                <label>
+                  Passord{signup ? " (minst 8 tegn)" : ""}
+                  <input
+                    name="password"
+                    type="password"
+                    required
+                    minLength={signup ? 8 : 1}
+                    autoComplete={signup ? "new-password" : "current-password"}
+                  />
+                </label>
+              )}
               <button disabled={busy} className="primary w-full">
-                {signup ? "Opprett konto" : "Logg inn"}
+                {forgot ? "Send lenke" : signup ? "Opprett konto" : "Logg inn"}
               </button>
               <button
                 type="button"
                 className="underline"
                 onClick={() => {
-                  setSignup(!signup);
+                  if (forgot) reset(false);
+                  else setSignup(!signup);
                   setError("");
                   setInfo("");
                 }}
               >
-                {signup ? "Har du konto? Logg inn" : "Ny her? Opprett konto"}
+                {forgot
+                  ? "Tilbake til innlogging"
+                  : signup
+                    ? "Har du konto? Logg inn"
+                    : "Ny her? Opprett konto"}
               </button>
+              {!forgot && !signup && (
+                <button
+                  type="button"
+                  className="block underline"
+                  onClick={() => {
+                    reset(true);
+                    setInfo("");
+                    setError("");
+                  }}
+                >
+                  Glemt passord?
+                </button>
+              )}
             </form>
           ) : (
             <p>
@@ -368,6 +481,7 @@ export default function Planner({ configured }: { configured: boolean }) {
     );
   return (
     <section className="planner space-y-6">
+      {info && <p role="status">{info}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <strong className="eyebrow">
           {demo ? "Mitt bryllup · Demo" : "Mitt bryllup"}
@@ -384,6 +498,7 @@ export default function Planner({ configured }: { configured: boolean }) {
               }
             }
             setError("");
+            clearDrafts();
             setOwner("");
             setPlan(null);
           }}
@@ -401,6 +516,7 @@ export default function Planner({ configured }: { configured: boolean }) {
               if (confirm("Tilbakestille demoen?")) {
                 localStorage.removeItem(demoKey);
                 localStorage.removeItem("nordic-album-demo");
+                clearDrafts();
                 setOwner("");
                 setPlan(null);
               }
@@ -451,6 +567,7 @@ export default function Planner({ configured }: { configured: boolean }) {
         !error && <p>Henter planen …</p>
       ) : plan ? (
         <Board
+          actor={owner}
           key={target}
           team={
             !demo && !selected ? (

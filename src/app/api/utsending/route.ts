@@ -41,6 +41,7 @@ export async function POST(req: Request) {
       targets,
       reminder,
       confirm,
+      template = "",
     }: {
       channel: Channel;
       owner: string;
@@ -48,9 +49,12 @@ export async function POST(req: Request) {
       targets: Target[];
       reminder: boolean;
       confirm: boolean;
+      template?: string;
     } = await req.json();
     if (
       confirm !== true ||
+      typeof template !== "string" ||
+      template.length > 600 ||
       !["sms", "email"].includes(channel) ||
       !uuid.test(owner) ||
       !Number.isInteger(revision) ||
@@ -136,6 +140,7 @@ export async function POST(req: Request) {
             g,
             reminder,
             "https://www.nordicoccasions.no/invitasjon#" + g.token,
+            template,
           ),
         };
       },

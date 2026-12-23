@@ -1,3 +1,4 @@
+import { createClient } from "@/lib/supabase/client";
 import ContactGrid, { blank } from "./ContactGrid";
 import { useState, useEffect } from "react";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/lib/invitations";
 import { today, type Guest, type Wedding } from "@/lib/wedding";
 type Props = {
+  actor: string;
   w: Wedding;
   guests: Guest[];
   demo: boolean;
@@ -23,9 +25,20 @@ const outcomes = {
   unknown: "Uavklart · sjekk hos leverandøren",
   failed: "Avvist",
 };
-export default function Batch({ w, guests, demo, busy, add }: Props) {
-  const [input, paste] = useState<Contact[]>(() =>
-      Array.from({ length: 3 }, blank),
+export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
+  const key = "no-contacts-" + actor + "-" + (w.owner_id || "demo");
+  const [restored] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(key) || "null");
+    } catch {
+      return null;
+    }
+  });
+  const [groupName, rename] = useState<string>(restored?.groupName || "");
+  const [group, filter] = useState("");
+  const [custom, write] = useState<string>(restored?.custom || "");
+  const [input, paste] = useState<Contact[]>(
+      () => restored?.input || Array.from({ length: 3 }, blank),
     ),
     [reading, setReading] = useState(false),
     [channel, choose] = useState<Channel>("sms"),
@@ -36,6 +49,58 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
     [notice, tell] = useState("");
   const [working, wait] = useState(false),
     [results, record] = useState<Result[]>([]);
+  const dirty = input.some((row) => row.some(Boolean));
+  const [storageError, warn] = useState(false);
+  useEffect(() => {
+    try {
+      if (dirty || custom || groupName)
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({ input, custom, groupName }),
+        );
+      else sessionStorage.removeItem(key);
+      warn(false);
+    } catch {
+      warn(true);
+    }
+  }, [input, custom, groupName, dirty, key]);
+  const groups = [
+    ...new Set(guests.map((g) => g.circle).filter(Boolean)),
+  ].sort();
+  type Log = {
+    id: string;
+    channel: Channel;
+    state: Result["state"] | "reserved";
+    at: string;
+    reminder: boolean;
+    current: boolean;
+  };
+  const [summary, report] = useState<{ used: number; history: Log[] } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (demo || !w.owner_id) return;
+    let active = true;
+    const db = createClient();
+    const sync = async () => {
+      try {
+        const { data, error } = await db.rpc("no_delivery_summary", {
+          wid: w.owner_id,
+        });
+        if (active) report(error ? null : data);
+      } catch {
+        if (active) report(null);
+      }
+    };
+    void sync();
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void sync();
+    }, 60000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [demo, w.owner_id, working]);
   const [panel, open] = useState<"add" | "select" | "preview" | null>(null);
   useEffect(() => {
     if (!demo)
@@ -48,7 +113,21 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
   }, [demo]);
   const live = !demo && enabled[channel];
   const { rows, errors } = validateContacts(input, guests);
-  const eligible = guests.filter((g) => canInvite(g, reminder));
+  const blocked = new Set(
+    summary?.history
+      .filter(
+        (h) => h.current && h.reminder === reminder && h.state !== "failed",
+      )
+      .map((h) => h.id),
+  );
+  const eligible = guests.filter(
+    (g) =>
+      canInvite(g, reminder) &&
+      !blocked.has(g.id) &&
+      (!group || g.circle === group),
+  );
+  const remaining = Math.max(0, batchLimit - (summary?.used || 0));
+  const capacity = live ? remaining : batchLimit;
   const counts = new Map<string, number>();
   for (const g of eligible) {
     const dest = recipient(g, channel);
@@ -60,6 +139,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
   const chosen = ready.filter((g) => selected.includes(g.id));
   const version = JSON.stringify([
     w.revision,
+    custom,
     channel,
     reminder,
     live,
@@ -116,6 +196,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           confirm: true,
+          template: custom,
           channel,
           reminder,
           owner: w.owner_id,
@@ -185,8 +266,69 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
         svar. Velg opptil {batchLimit} mottakere om gangen. Maks {batchLimit}{" "}
         utsendingsforsøk per bryllup i løpet av 24 timer, inkludert påminnelser.
       </p>
+      {storageError ? (
+        <p role="alert">
+          Mellomlagring er utilgjengelig. Fullfør før du bytter side.
+        </p>
+      ) : (
+        (dirty || custom || groupName) && (
+          <p role="status" className="text-sm text-gold-800">
+            Utkast lagret i denne fanen. Det fjernes ved utlogging.
+            {dirty && panel !== "add" && (
+              <button className="minor ml-3" onClick={() => open("add")}>
+                Fortsett med {input.filter((r) => r.some(Boolean)).length} rader
+                →
+              </button>
+            )}
+          </p>
+        )
+      )}
+      {!demo && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">
+            Utsendingshistorikk ·{" "}
+            {summary
+              ? remaining + " av 300 forsøk igjen siste 24 timer"
+              : "Kvoten er ikke tilgjengelig"}
+          </summary>
+          <p className="my-2">
+            Gjelder automatiske utsendinger. Testmeldinger bruker ingen forsøk.
+            Godtatt betyr at tjenesten har mottatt meldingen. Levering er ikke
+            bekreftet.
+          </p>
+          <ul className="max-h-60 divide-y divide-stone-100 overflow-auto">
+            {summary?.history.map((h, i) => (
+              <li key={i} className="py-2">
+                {new Date(h.at).toLocaleString("nb-NO")} ·{" "}
+                {guests.find((g) => g.id === h.id)?.guest_name} ·{" "}
+                {h.channel === "sms" ? "SMS" : "E-post"} ·{" "}
+                {h.reminder ? "Påminnelse" : "Invitasjon"} ·{" "}
+                {h.state === "reserved"
+                  ? "Avventer bekreftelse"
+                  : outcomes[h.state]}
+                {!h.current && " · Tidligere QR-kode"}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {panel === "add" && (
         <div className="grid min-w-0 gap-3">
+          <label className="max-w-sm">
+            Gruppe for nye gjester (valgfritt)
+            <input
+              list="grupper"
+              placeholder="F.eks. Familie"
+              value={groupName}
+              maxLength={60}
+              onChange={(e) => rename(e.target.value)}
+            />
+            <datalist id="grupper">
+              {groups.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </label>
           <ContactGrid
             cells={input}
             update={paste}
@@ -210,6 +352,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
             onClick={async () => {
               const next = rows.map((r) => ({
                 ...r,
+                circle: groupName.trim(),
                 id: crypto.randomUUID(),
                 token: crypto.randomUUID(),
                 attending: null,
@@ -222,6 +365,8 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
                   next.filter((g) => g.email).length
                     ? "sms"
                     : "email";
+                filter(groupName.trim());
+                rename("");
                 choose(use);
                 mode(false);
                 select(
@@ -272,15 +417,60 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
               </select>
             </label>
           </div>
+          {!!groups.length && (
+            <label>
+              Velg gruppe
+              <select
+                value={group}
+                onChange={(e) => {
+                  filter(e.target.value);
+                  select([]);
+                }}
+              >
+                <option value="">Alle grupper</option>
+                {groups.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Personlig melding (valgfritt)
+            <textarea
+              rows={3}
+              maxLength={600}
+              value={custom}
+              onChange={(e) => write(e.target.value)}
+              placeholder="Bruk standardmeldingen eller skriv din egen tekst"
+            />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {["navn", "fornavn", "dato", "svarfrist", "brudepar", "lenke"].map(
+              (tag) => (
+                <button
+                  className="rounded-full bg-gold-100 px-3 py-1 text-sm"
+                  key={tag}
+                  onClick={() =>
+                    write((custom + " {" + tag + "}").trim().slice(0, 600))
+                  }
+                >
+                  {"{" + tag + "}"}
+                </button>
+              ),
+            )}
+          </div>
+          <p className="text-sm text-stone-600">
+            Hver gjest får en personlig svarlenke. Vi legger den til hvis den
+            mangler. {ready.length} klare · {eligible.length - ready.length}{" "}
+            mangler gyldig eller unik kontaktinfo for valgt kanal.
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>
               {chosen.length} av {batchLimit} valgt
             </strong>
             <button
               className="minor"
-              onClick={() =>
-                select(ready.slice(0, batchLimit).map((g) => g.id))
-              }
+              onClick={() => select(ready.slice(0, capacity).map((g) => g.id))}
             >
               Velg opptil {batchLimit}
             </button>
@@ -304,7 +494,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
                     type="checkbox"
                     disabled={
                       !ok ||
-                      (!selected.includes(g.id) && chosen.length >= batchLimit)
+                      (!selected.includes(g.id) && chosen.length >= capacity)
                     }
                     checked={ok && selected.includes(g.id)}
                     onChange={(e) =>
@@ -382,7 +572,9 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
             {chosen.map((g) => (
               <article className="space-y-2 py-3 text-sm" key={g.id}>
                 <b>{recipient(g, channel)}</b>
-                <p>{invitationText(w, g, reminder, link(g))}</p>
+                <p className="whitespace-pre-line">
+                  {invitationText(w, g, reminder, link(g), custom)}
+                </p>
                 <a
                   className="minor"
                   href={link(g)}
@@ -394,6 +586,9 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
               </article>
             ))}
           </div>
+          {live && (!summary || chosen.length > capacity) && (
+            <p role="alert">Kontroller dagens kvote og velg færre mottakere.</p>
+          )}
           {expired && (
             <p role="alert">
               Svarfristen er utløpt. Endre dato under Innstillinger.
@@ -421,6 +616,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
                 busy ||
                 working ||
                 !chosen.length ||
+                (live && (!summary || chosen.length > capacity)) ||
                 version !== preview ||
                 expired
               }

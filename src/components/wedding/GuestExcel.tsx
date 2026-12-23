@@ -1,4 +1,4 @@
-import { contactHeader } from "@/lib/invitations";
+import { contactHeader, recipient } from "@/lib/invitations";
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";
 import { people, type Room } from "@/lib/floor";
@@ -34,9 +34,10 @@ export default function GuestExcel({
         "Bord og plass",
         "Telefon",
         "E-post",
+        "Gruppe",
       ].map((header, i) => ({
         header,
-        width: [34, 15, 14, 20, 45, 46, 22, 34][i],
+        width: [34, 15, 14, 20, 45, 46, 22, 34, 22][i],
       }));
       const owners = people(guests, room?.includePending);
       if (!template)
@@ -63,6 +64,7 @@ export default function GuestExcel({
               .join(", ") || "",
             g.phone || "",
             g.email || "",
+            g.circle || "",
           ]);
       ws.getRow(1).eachCell((cell) => {
         cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -115,7 +117,8 @@ export default function GuestExcel({
         attending = col("kommer", "attending"),
         phone = headings.findIndex((x) => contactHeader(x) === 1) + 1,
         email = headings.findIndex((x) => contactHeader(x) === 2) + 1,
-        note = col("hilsen", "note");
+        note = col("hilsen", "note"),
+        group = col("gruppe", "bordgruppe", "group");
       if (!name) {
         tell("Mangler kolonnen Navn på første rad.");
         return;
@@ -123,13 +126,20 @@ export default function GuestExcel({
       const key = (x: string) =>
         x.trim().replace(/\s+/g, " ").toLocaleLowerCase("nb-NO");
       const seen = new Set(guests.map((g) => key(g.guest_name)));
+      const used = new Set(
+        guests
+          .flatMap((g) => [recipient(g, "sms"), recipient(g, "email")])
+          .filter(Boolean),
+      );
       const result: Guest[] = [],
         warnings: string[] = [];
       ws.eachRow((row, index) => {
         if (index === 1) return;
         function val(i: number) {
           if (!i) return "";
-          const v = row.getCell(i).value;
+          const cell = row.getCell(i);
+          if (cell.hyperlink) return cell.text.trim();
+          const v = cell.value;
           return v === null
             ? ""
             : typeof v === "number" || typeof v === "string"
@@ -140,14 +150,21 @@ export default function GuestExcel({
           s = val(seats),
           a = val(attending),
           message = val(note);
-        const count = s === "" ? 1 : Number(s);
-        const reply = a === "" ? null : Number(a);
+        const rawPhone = val(phone),
+          rawEmail = val(email),
+          circle = val(group);
+        const mobile = recipient({ phone: rawPhone || "" }, "sms"),
+          mail = recipient({ email: rawEmail || "" }, "email");
+        const count = s === "" ? 1 : Number(s),
+          reply = a === "" ? null : Number(a);
         if (
           !n ||
-          (val(phone) && !/^\+?[0-9 ]{8,25}$/.test(val(phone)!)) ||
-          (val(email) &&
-            (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(val(email)!) ||
-              val(email)!.length > 254)) ||
+          circle === null ||
+          circle.length > 60 ||
+          rawPhone === null ||
+          rawEmail === null ||
+          (rawPhone && !mobile) ||
+          (rawEmail && !mail) ||
           n.length > 100 ||
           message === null ||
           message.length > 500 ||
@@ -165,18 +182,25 @@ export default function GuestExcel({
           );
           return;
         }
-        if (seen.has(key(n))) {
+        if (
+          used.has(mobile) ||
+          used.has(mail) ||
+          (!mobile && !mail && seen.has(key(n)))
+        ) {
           warnings.push("Rad " + index + " · " + n + " finnes allerede.");
           return;
         }
         seen.add(key(n));
+        if (mobile) used.add(mobile);
+        if (mail) used.add(mail);
         result.push({
           guest_name: n,
           seats: count,
           attending: reply,
           note: message,
-          phone: val(phone) || "",
-          email: val(email) || "",
+          phone: mobile,
+          circle,
+          email: mail,
           id: crypto.randomUUID(),
           token: crypto.randomUUID(),
         });
@@ -222,8 +246,9 @@ export default function GuestExcel({
         <p className="text-sm">
           Én rad per husstand. Telefon og e-post er valgfrie. Importerte
           hilsener blir interne notater. Skriv navn, antall inviterte (1–12) og
-          eventuelt antall som kommer. Tomt svar betyr «Venter». Eksisterende
-          navn hoppes over. Bruk ulike navn for navnebrødre.
+          eventuelt antall som kommer. Tomt svar betyr «Venter». Bruk kolonnen
+          Gruppe for å samle husstander. Like navn godtas med ulik kontaktinfo.
+          Duplikater hoppes over.
         </p>
         <label>
           Velg Excel-fil
@@ -251,7 +276,8 @@ export default function GuestExcel({
             <ul className="max-h-44 overflow-auto">
               {rows.map((g) => (
                 <li key={g.id}>
-                  {g.guest_name} · {g.seats} invitert ·{" "}
+                  {g.guest_name} · {g.phone || "—"} · {g.email || "—"} ·{" "}
+                  {g.circle || "Uten gruppe"} · {g.seats} invitert ·{" "}
                   {g.attending ?? "Venter"}
                 </li>
               ))}

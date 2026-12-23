@@ -117,6 +117,15 @@ export function Designer({
       notice("Kan ikke mellomlagre. Lagre før du bytter side.");
     }
   }, [d, text, draftKey, changed]);
+  const [bulk, printAll] = useState(false);
+  useEffect(() => {
+    if (!bulk) return;
+    const timer = setTimeout(() => {
+      window.print();
+      printAll(false);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [bulk]);
   const [id, pick] = useState("");
   const [saved, mark] = useState(false);
   const current = guests.find((g) => g.id === id);
@@ -287,7 +296,7 @@ export function Designer({
             ))}
           </select>
         </label>
-        <div className="print-sheet">
+        <div className={bulk ? "" : "print-sheet"}>
           <Stationery
             w={draft}
             guest={current?.guest_name || "gjester"}
@@ -301,6 +310,43 @@ export function Designer({
             }
           />
         </div>
+        {bulk && (
+          <div className="print-sheet hidden print:block">
+            {guests.map((g) => (
+              <div
+                key={g.id}
+                className="break-inside-avoid break-after-page last:break-after-auto"
+              >
+                <Stationery
+                  w={draft}
+                  guest={g.guest_name}
+                  link={
+                    location.origin +
+                    "/invitasjon#" +
+                    (demo ? "demo-" : "") +
+                    g.token
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        {!!guests.length && (
+          <div>
+            <button
+              disabled={busy || bulk || changed}
+              className="secondary"
+              onClick={() => printAll(true)}
+            >
+              {bulk
+                ? "Forbereder …"
+                : "Skriv ut alle med QR (" + guests.length + ")"}
+            </button>
+            {changed && (
+              <p className="text-sm">Lagre endringene før samlet utskrift.</p>
+            )}
+          </div>
+        )}
         <button className="minor" onClick={() => window.print()}>
           Skriv ut / lagre som PDF
         </button>
