@@ -243,3 +243,20 @@ test("date based timeline and automatic completion respond to new guests", () =>
   assert.equal(taskDone(sent, wedding, [guests[0]], 0), true);
   assert.equal(taskDone(sent, wedding, [], 0), false);
 });
+test("identical names keep distinct slots including a reduced reply", () => {
+  const m = { name: "Kari", allergy: "", diet: "", consent: false };
+  const g = {
+    ...guests[0],
+    members: [
+      { ...m, slot: "2" },
+      { ...m, slot: "3" },
+    ],
+  };
+  assert.deepEqual(
+    preservePeople(g, [m, m]).map((p) => p.slot),
+    ["2", "3"],
+  );
+  assert.equal(preservePeople(g, [g.members[1]])[0].slot, "3");
+  assert.throws(() => preservePeople(g, [g.members[1], g.members[1]]));
+  assert.notEqual(preservePeople(g, [{ ...m, slot: "9" }])[0].slot, "9");
+});

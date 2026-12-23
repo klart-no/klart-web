@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import {
   canInvite,
   invitationText,
+  destinationOwners,
   batchLimit,
   validateContacts,
   type Contact,
@@ -128,13 +129,8 @@ export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
   );
   const remaining = Math.max(0, batchLimit - (summary?.used || 0));
   const capacity = live ? remaining : batchLimit;
-  const counts = new Map<string, number>();
-  for (const g of eligible) {
-    const dest = recipient(g, channel);
-    counts.set(dest, (counts.get(dest) || 0) + 1);
-  }
-  const allowed = (g: Guest) =>
-    !!recipient(g, channel) && counts.get(recipient(g, channel)) === 1;
+  const owners = destinationOwners(guests, channel);
+  const allowed = (g: Guest) => owners.get(recipient(g, channel))?.length === 1;
   const ready = eligible.filter(allowed);
   const chosen = ready.filter((g) => selected.includes(g.id));
   const version = JSON.stringify([
@@ -206,11 +202,13 @@ export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
       });
       if (!res.ok) {
         tell(
-          res.status === 429
-            ? "Utvalget overstiger grensen på 300 forsøk siste 24 timer. Velg færre eller prøv senere."
-            : res.status === 409
-              ? "Utsending stoppet. Sjekk tidligere utsendinger, svarfrist og dagsgrense, og oppdater listen."
-              : "Kunne ikke bekrefte utsendingen. Kontroller status før du prøver igjen.",
+          res.status === 422
+            ? "Delt kontakt i gjestelisten. Oppdater listen og kontroller alle grupper."
+            : res.status === 429
+              ? "Utvalget overstiger grensen på 300 forsøk siste 24 timer. Velg færre eller prøv senere."
+              : res.status === 409
+                ? "Utsending stoppet. Sjekk tidligere utsendinger, svarfrist og dagsgrense, og oppdater listen."
+                : "Kunne ikke bekrefte utsendingen. Kontroller status før du prøver igjen.",
         );
         return;
       }
@@ -514,7 +512,16 @@ export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
                         {!dest
                           ? "Mangler gyldig " +
                             (channel === "sms" ? "mobilnummer" : "e-post")
-                          : "Samme kontakt på flere rader · sjekk gjestelisten"}
+                          : "Delt kontakt med " +
+                            guests
+                              .filter(
+                                (other) =>
+                                  other.id !== g.id &&
+                                  recipient(other, channel) === dest,
+                              )
+                              .map((other) => other.guest_name)
+                              .join(", ") +
+                            ". Rett kontaktinfo eller bruk en annen kanal."}
                       </small>
                     )}
                   </span>

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  destinationOwners,
   batchLimit,
   canInvite,
   invitationText,
@@ -116,6 +117,27 @@ export async function POST(req: Request) {
       return reply(null, 409);
     if (new Set(rows.map((g) => recipient(g, channel))).size !== rows.length)
       return reply(null, 409);
+    // Include other groups and prior recipients in the server-side duplicate check.
+    const contacts: Pick<Guest, "id" | "phone" | "email">[] = [];
+    for (let offset = 0; ; offset += 250) {
+      const page = await db
+        .from("no_guests")
+        .select("id,phone,email")
+        .eq("owner_id", owner)
+        .order("id")
+        .range(offset, offset + 249);
+      if (page.error) return reply(null, 503);
+      contacts.push(...page.data);
+      if (page.data.length < 250) break;
+    }
+    const owners = destinationOwners(contacts, channel);
+    if (
+      rows.some((g) => {
+        const ids = owners.get(recipient(g, channel));
+        return ids?.length !== 1 || ids[0] !== g.id;
+      })
+    )
+      return reply(null, 422);
     const admin = createAdminClient();
     const { data, error } = await admin.rpc("no_dispatch_claim", {
       wid: owner,

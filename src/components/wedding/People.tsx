@@ -218,11 +218,28 @@ export default function People({
                       .some((j, index) => index !== i && j === n.i)}
                   >
                     {n.name}
+                    {named.filter(
+                      (x) =>
+                        x.name.trim().toLowerCase() ===
+                        n.name.trim().toLowerCase(),
+                    ).length > 1
+                      ? " · gjest " + (n.i + 1)
+                      : ""}
                   </option>
                 ))}
                 <option value={-1}>En annen person</option>
               </select>
             </label>
+          )}
+          {members?.[selecting ? picks[i] : i] && (
+            <input
+              type="hidden"
+              name={"slot" + i}
+              value={
+                members[selecting ? picks[i] : i].slot ??
+                String(selecting ? picks[i] : i)
+              }
+            />
           )}
           {(!selecting || picks[i] !== undefined) && (
             <Person
