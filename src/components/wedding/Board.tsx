@@ -108,7 +108,10 @@ export default function Board({
   ];
   const visible = guests.filter(
     (g) =>
-      g.guest_name.toLowerCase().includes(search.trim().toLowerCase()) &&
+      [g.guest_name, g.phone, g.email]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()) &&
       (!filter ||
         (filter === "unsent"
           ? g.attending === null && !g.sent_at
@@ -137,8 +140,8 @@ export default function Board({
       {tab === pages[1] && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
           <input
-            placeholder="Søk etter navn"
-            aria-label="Søk etter navn"
+            placeholder="Søk etter navn, telefon eller e-post"
+            aria-label="Søk etter navn, telefon eller e-post"
             value={search}
             onChange={(e) => searchFor(e.target.value)}
           />
@@ -156,6 +159,13 @@ export default function Board({
           </select>
         </div>
       )}
+      {tab === pages[1] && (
+        <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_1.6fr] gap-2 text-xs font-semibold text-stone-600 px-3 py-2 bg-stone-50 rounded-lg">
+          <span>Fullt navn</span>
+          <span>Telefonnummer</span>
+          <span>E-post</span>
+        </div>
+      )}
       <ul className="divide-y divide-stone-100">
         {(tab === pages[0] ? guests.slice(-5).reverse() : visible).map((g) => (
           <li key={g.id}>
@@ -165,21 +175,38 @@ export default function Board({
               aria-expanded={selected === g.id && tab === pages[1]}
               onClick={() => openGuest(g.id)}
             >
-              <span className="grid size-10 place-items-center rounded-full bg-gold-100 font-serif text-lg">
-                {g.guest_name[0]}
-              </span>
-              <span className="min-w-24 flex-1 wrap-anywhere font-medium">
-                {g.guest_name}
-                <small className="block font-normal text-stone-500">
-                  {g.seats} invitert
-                  {g.attending === null
-                    ? g.reminded_at
-                      ? " · Påminnet " + formatDate(g.reminded_at.slice(0, 10))
-                      : g.sent_at
-                        ? " · Sendt " + formatDate(g.sent_at.slice(0, 10))
-                        : " · Ikke sendt"
-                    : ""}
-                </small>
+              {tab === pages[0] && (
+                <span className="grid size-10 place-items-center rounded-full bg-gold-100 font-serif text-lg">
+                  {g.guest_name[0]}
+                </span>
+              )}
+              <span
+                className={
+                  tab === pages[1]
+                    ? "grid w-full gap-2 text-sm sm:grid-cols-[1.2fr_1fr_1.6fr]"
+                    : "contents"
+                }
+              >
+                <span className="min-w-0 flex-1 wrap-anywhere font-medium">
+                  {g.guest_name}
+                  <small className="block font-normal text-stone-500">
+                    {g.seats} invitert
+                    {g.attending === null
+                      ? g.reminded_at
+                        ? " · Påminnet " +
+                          formatDate(g.reminded_at.slice(0, 10))
+                        : g.sent_at
+                          ? " · Sendt " + formatDate(g.sent_at.slice(0, 10))
+                          : " · Ikke sendt"
+                      : ""}
+                  </small>
+                </span>
+                {tab === pages[1] && (
+                  <>
+                    <span>{g.phone || "—"}</span>
+                    <span className="break-all">{g.email || "—"}</span>
+                  </>
+                )}
               </span>
               <span
                 className={

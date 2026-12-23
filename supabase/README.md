@@ -37,7 +37,7 @@ Smoke test both forms with a confirmed account, including a photographer with 20
 
 ## Group invitations
 
-Apply 202612230002_wedding_dispatch.sql after wedding_team. Test mode is the default. A test displays the actual per-household link and changes no send flags. Responses submitted through those links are real for signed-in plans, so use the demo for sample replies.
+Apply 202612230002_wedding_dispatch.sql after wedding_team, then 202612230003_wedding_batch_limit.sql. Test mode is the default. A test displays the actual per-household link and changes no send flags. Responses submitted through those links are real for signed-in plans, so use the demo for sample replies.
 
 For live groups, configure production-only server variables in Vercel and redeploy. Keep the production gate in mind. A guest still needs the site's password. Do not include that password or real invitation links in source control.
 
@@ -46,4 +46,4 @@ For live groups, configure production-only server variables in Vercel and redepl
 - Set INVITATION_SENDERS to a comma-separated list of approved Supabase Auth user UUIDs. Each sender must be confirmed and have access to the wedding.
 - Only when ready for real, potentially billable delivery, set INVITATION_DELIVERY to live. Leave unset for tests. Each channel also requires all its own variables and production mode.
 
-Test on a controlled recipient before broader use. Select up to 50 at once. Each wedding can reserve up to 200 attempts in a rolling day. An accepted send records provider acceptance only. One accepted invitation and one reminder are allowed per guest row across both channels. Manual status changes do not reset that protection. The server-only no_dispatch table holds provider references. A definitive failure can be retried. Reserved or unknown attempts stay blocked pending reconciliation with the provider. Never retry an uncertain send without checking its status.
+Test on a controlled recipient before broader use. Select up to 300 at once. Each wedding can reserve up to 300 attempts in a rolling 24 hours across both channels, including reminders and failed attempts. An accepted send records provider acceptance only. One accepted invitation and one reminder are allowed per guest row across both channels. Manual status changes do not reset that protection. The server-only no_dispatch table holds provider references. A definitive failure can be retried. Reserved or unknown attempts stay blocked pending reconciliation with the provider. Never retry an uncertain send without checking its status.

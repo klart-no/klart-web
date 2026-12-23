@@ -1,8 +1,11 @@
+import ContactGrid, { blank } from "./ContactGrid";
 import { useState, useEffect } from "react";
 import {
   canInvite,
   invitationText,
-  parseGroup,
+  batchLimit,
+  validateContacts,
+  type Contact,
   recipient,
   type Channel,
 } from "@/lib/invitations";
@@ -21,7 +24,10 @@ const outcomes = {
   failed: "Avvist",
 };
 export default function Batch({ w, guests, demo, busy, add }: Props) {
-  const [input, paste] = useState(""),
+  const [input, paste] = useState<Contact[]>(() =>
+      Array.from({ length: 3 }, blank),
+    ),
+    [reading, setReading] = useState(false),
     [channel, choose] = useState<Channel>("sms"),
     [reminder, mode] = useState(false);
   const [enabled, enable] = useState({ sms: false, email: false }),
@@ -41,7 +47,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
         .catch(() => {});
   }, [demo]);
   const live = !demo && enabled[channel];
-  const { rows, errors } = parseGroup(input, guests);
+  const { rows, errors } = validateContacts(input, guests);
   const eligible = guests.filter((g) => canInvite(g, reminder));
   const counts = new Map<string, number>();
   for (const g of eligible) {
@@ -75,7 +81,12 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
     );
   }
   async function send() {
-    if (!chosen.length || chosen.length > 50 || version !== preview || working)
+    if (
+      !chosen.length ||
+      chosen.length > batchLimit ||
+      version !== preview ||
+      working
+    )
       return;
     if (!live) {
       tell(
@@ -114,9 +125,11 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
       });
       if (!res.ok) {
         tell(
-          res.status === 409
-            ? "Utsending stoppet. Sjekk tidligere utsendinger, svarfrist og dagsgrense, og oppdater listen."
-            : "Kunne ikke bekrefte utsendingen. Kontroller status før du prøver igjen.",
+          res.status === 429
+            ? "Utvalget overstiger grensen på 300 forsøk siste 24 timer. Velg færre eller prøv senere."
+            : res.status === 409
+              ? "Utsending stoppet. Sjekk tidligere utsendinger, svarfrist og dagsgrense, og oppdater listen."
+              : "Kunne ikke bekrefte utsendingen. Kontroller status før du prøver igjen.",
         );
         return;
       }
@@ -147,7 +160,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
         <div className="flex flex-wrap gap-2">
           <button
             className="secondary"
-            disabled={working}
+            disabled={working || reading}
             onClick={() => {
               reset();
               open(panel === "add" ? null : "add");
@@ -157,7 +170,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
           </button>
           <button
             className="primary"
-            disabled={working}
+            disabled={working || reading}
             onClick={() => {
               reset();
               open(panel === "select" ? null : "select");
@@ -169,45 +182,19 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
       </div>
       <p className="text-sm">
         Én personlig lenke per rad. Bruk én rad per person for individuelle
-        svar. Velg opptil 50 mottakere om gangen.
+        svar. Velg opptil {batchLimit} mottakere om gangen. Maks {batchLimit}{" "}
+        utsendingsforsøk per bryllup i løpet av 24 timer, inkludert påminnelser.
       </p>
       {panel === "add" && (
-        <div className="grid gap-3">
-          <label>
-            Lim inn navn, mobilnummer og/eller e-post
-            <textarea
-              value={input}
-              rows={5}
-              maxLength={350000}
-              onChange={(e) => {
-                paste(e.target.value);
-                tell("");
-              }}
-              placeholder={
-                "Kari Nordmann; 90000001; kari@example.no\nOla Nordmann; ola@example.no"
-              }
-            />
-          </label>
-          <p className="text-sm">
-            Kopier kolonner fra Excel eller bruk semikolon. Én person per linje.
-            For husstander kan du bruke Excel-malen nedenfor.
-          </p>
-          {errors.length > 0 && (
-            <div role="alert" className="max-h-32 overflow-auto">
-              {errors.map((e) => (
-                <p key={e}>{e}</p>
-              ))}
-            </div>
-          )}
-          {rows.length > 0 && (
-            <ul className="max-h-48 divide-y divide-stone-200 overflow-auto">
-              {rows.map((r, i) => (
-                <li key={i} className="py-2 text-sm">
-                  {r.guest_name} · {r.phone} {r.email}
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="grid min-w-0 gap-3">
+          <ContactGrid
+            cells={input}
+            update={paste}
+            errors={errors}
+            busy={busy}
+            loading={reading}
+            wait={setReading}
+          />
           {rows.length + guests.length > 1000 && (
             <p>Maks 1 000 invitasjoner per bryllup.</p>
           )}
@@ -215,6 +202,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
             className="primary justify-self-start"
             disabled={
               busy ||
+              reading ||
               !rows.length ||
               errors.length > 0 ||
               rows.length + guests.length > 1000
@@ -239,10 +227,10 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
                 select(
                   next
                     .filter((g) => recipient(g, use))
-                    .slice(0, 50)
+                    .slice(0, batchLimit)
                     .map((g) => g.id),
                 );
-                paste("");
+                paste(Array.from({ length: 3 }, blank));
                 open("select");
                 tell(
                   next.length + " lagt til. Sjekk utvalget før du fortsetter.",
@@ -285,18 +273,27 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong>{chosen.length} av 50 valgt</strong>
+            <strong>
+              {chosen.length} av {batchLimit} valgt
+            </strong>
             <button
               className="minor"
-              onClick={() => select(ready.slice(0, 50).map((g) => g.id))}
+              onClick={() =>
+                select(ready.slice(0, batchLimit).map((g) => g.id))
+              }
             >
-              Velg opptil 50
+              Velg opptil {batchLimit}
             </button>
             <button className="minor" onClick={() => select([])}>
               Fjern valg
             </button>
           </div>
           <div className="max-h-64 divide-y divide-stone-200 overflow-auto">
+            <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_1.6fr] gap-2 text-xs font-semibold text-stone-600 pl-7 py-2 sticky top-0 bg-white">
+              <span>Fullt navn</span>
+              <span>Telefonnummer</span>
+              <span>E-post</span>
+            </div>
             {!eligible.length && <p>Ingen mottakere i denne gruppen.</p>}
             {eligible.map((g) => {
               const dest = recipient(g, channel),
@@ -306,7 +303,8 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
                   <input
                     type="checkbox"
                     disabled={
-                      !ok || (!selected.includes(g.id) && chosen.length >= 50)
+                      !ok ||
+                      (!selected.includes(g.id) && chosen.length >= batchLimit)
                     }
                     checked={ok && selected.includes(g.id)}
                     onChange={(e) =>
@@ -317,16 +315,18 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
                       )
                     }
                   />
-                  <span>
-                    {g.guest_name}
-                    <small className="block text-stone-600">
-                      {!dest
-                        ? "Mangler gyldig " +
-                          (channel === "sms" ? "mobilnummer" : "e-post")
-                        : ok
-                          ? dest
+                  <span className="grid flex-1 min-w-0 gap-2 sm:grid-cols-[1.2fr_1fr_1.6fr]">
+                    <span className="wrap-anywhere">{g.guest_name}</span>
+                    <span>{g.phone || "—"}</span>
+                    <span className="break-all">{g.email || "—"}</span>
+                    {!ok && (
+                      <small className="sm:col-span-3 text-amber-800">
+                        {!dest
+                          ? "Mangler gyldig " +
+                            (channel === "sms" ? "mobilnummer" : "e-post")
                           : "Samme kontakt på flere rader · sjekk gjestelisten"}
-                    </small>
+                      </small>
+                    )}
                   </span>
                 </label>
               );
@@ -407,7 +407,7 @@ export default function Batch({ w, guests, demo, busy, add }: Props) {
           <div className="flex flex-wrap gap-3">
             <button
               className="secondary"
-              disabled={working}
+              disabled={working || reading}
               onClick={() => {
                 open("select");
                 tell("");

@@ -1,3 +1,4 @@
+import { contactHeader } from "@/lib/invitations";
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";
 import { people, type Room } from "@/lib/floor";
@@ -109,11 +110,11 @@ export default function GuestExcel({
       );
       const col = (...options: string[]) =>
         headings.findIndex((x) => options.includes(x)) + 1;
-      const name = col("navn", "name", "gjest"),
+      const name = headings.findIndex((x) => contactHeader(x) === 0) + 1,
         seats = col("inviterte", "antall", "seats"),
         attending = col("kommer", "attending"),
-        phone = col("telefon", "mobil", "phone"),
-        email = col("e-post", "email"),
+        phone = headings.findIndex((x) => contactHeader(x) === 1) + 1,
+        email = headings.findIndex((x) => contactHeader(x) === 2) + 1,
         note = col("hilsen", "note");
       if (!name) {
         tell("Mangler kolonnen Navn på første rad.");
