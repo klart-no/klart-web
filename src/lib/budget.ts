@@ -11,10 +11,25 @@ export type Quote = {
   extra: number;
   source?: string;
   confirmedFree?: boolean;
+  excluded?: string;
+  outside?: string;
+  capacity?: number;
+  supplements?: { name: string; fixed: number; per: number }[];
+  verified?: boolean;
 };
 export const categories: Record<string, string> = {
   venue: "Lokale",
-  catering: "Mat og drikke",
+  catering: "Mat og drikke · pakker",
+  food: "Mat",
+  drinks: "Drikke",
+  hair: "Hårstylist",
+  makeup: "Sminkør",
+  music: "Musikere",
+  video: "Videograf",
+  toast: "Toastmaster",
+  sound: "Lyd og lys",
+  cake: "Bryllupskake",
+  ceremony: "Vielse",
   dj: "DJ",
   photographer: "Fotograf",
   rental: "Utstyr",
@@ -34,13 +49,15 @@ export function category(c: Cost) {
     c.kind ||
     (/lokale/i.test(c.name)
       ? "venue"
-      : /middag|catering|mat og drikke/i.test(c.name)
-        ? "catering"
-        : /fotograf/i.test(c.name)
-          ? "photographer"
-          : /\bdj\b/i.test(c.name)
-            ? "dj"
-            : "other")
+      : /middag|dessert|forrett/i.test(c.name)
+        ? "food"
+        : /catering|mat og drikke/i.test(c.name)
+          ? "catering"
+          : /fotograf/i.test(c.name)
+            ? "photographer"
+            : /\bdj\b/i.test(c.name)
+              ? "dj"
+              : "other")
   );
 }
 export function quotes(c: Cost): Quote[] {
@@ -62,6 +79,19 @@ export function quotes(c: Cost): Quote[] {
     : [];
 }
 // Missing amounts must never silently replace an estimate with zero.
+export function fullRate(q: Quote) {
+  return (q.supplements || []).reduce(
+    (v, s) => ({ fixed: v.fixed + s.fixed, per: v.per + s.per }),
+    { fixed: q.fixed + q.extra, per: q.per },
+  );
+}
+export function crossover(a: Quote, b: Quote) {
+  const x = fullRate(a),
+    y = fullRate(b);
+  if (x.per === y.per) return null;
+  const guests = (y.fixed - x.fixed) / (x.per - y.per);
+  return guests > 0 ? guests : null;
+}
 export function priced(q: Quote) {
   return q.fixed > 0 || q.per > 0 || q.extra > 0 || q.confirmedFree === true;
 }
@@ -74,8 +104,7 @@ export function effective(c: Cost) {
         ...c,
         booked: true,
         supplier: chosen.name,
-        fixed: chosen.fixed + chosen.extra,
-        per: chosen.per,
+        ...fullRate(chosen),
       }
     : c;
 }
@@ -92,7 +121,8 @@ export function updateQuote(c: Cost, q: Quote): Cost {
   return { ...c, supplier: "", booked: false, quotes: [...list, q] };
 }
 export function price(q: Quote, n: number) {
-  return q.fixed + q.extra + n * q.per;
+  const rate = fullRate(q);
+  return rate.fixed + n * rate.per;
 }
 export function amount(c: Cost, n: number) {
   const v = effective(c);
@@ -102,7 +132,11 @@ export function savings(c: Cost, n: number) {
   const base = amount(c, n);
   return quotes(c).reduce(
     (best, q) =>
-      q.status === "quoted" && price(q, n) > 0
+      q.status === "quoted" &&
+      (!["venue", "food", "drinks", "catering"].includes(category(c)) ||
+        q.verified) &&
+      (!q.capacity || n <= q.capacity) &&
+      price(q, n) > 0
         ? Math.max(best, base - price(q, n))
         : best,
     0,

@@ -1,3 +1,4 @@
+import Offers, { CostCategory, PackageFields, readPackage } from "./Offers";
 import { useState } from "react";
 import { type Wedding, type Cost } from "@/lib/wedding";
 import {
@@ -96,13 +97,17 @@ async function download(w: Wedding, n: number) {
     "Per gjest",
     "Tillegg",
     "Sum ved " + n + " gjester",
-    "Notater",
+    "Inkludert",
+    "Ikke inkludert",
+    "Medbrakt",
+    "Kapasitet",
+    "Eksterne tillegg",
   ]);
   for (const c of w.costs) {
     const v = effective(c);
     sheet.addRow([
       c.name,
-      categories[category(c)],
+      [categories[category(c)], c.subcategory].filter(Boolean).join(" · "),
       c.target ?? null,
       v.fixed,
       v.per,
@@ -123,6 +128,12 @@ async function download(w: Wedding, n: number) {
         q.extra,
         price(q, n),
         q.notes,
+        q.excluded,
+        q.outside,
+        q.capacity,
+        q.supplements
+          ?.map((s) => s.name + " " + s.fixed + " + " + s.per + " per gjest")
+          .join(", "),
       ]);
   }
   const { total, possible } = totalsFor(w.costs, n);
@@ -366,6 +377,7 @@ export default function Budget({
                 ...c,
                 name,
                 kind: val("kind"),
+                subcategory: val("subcategory"),
                 fixed: Number(val("fixed")),
                 per: Number(val("per")),
                 target: val("target") ? Number(val("target")) : undefined,
@@ -378,6 +390,7 @@ export default function Budget({
                 email: val("email"),
                 phone: val("phone"),
                 notes: val("notes"),
+                ...readPackage(f),
                 fixed: Number(val("fixed")),
                 per: Number(val("per")),
                 extra: Number(val("extra")),
@@ -441,7 +454,10 @@ export default function Budget({
           </label>
           {edit.mode === "cost" ? (
             <>
-              {kinds(category(current))}
+              <CostCategory
+                kind={category(current)}
+                sub={current.subcategory}
+              />
               {money("Ramme for posten (kr)", "target", current.target)}
               <p className="self-end text-sm">
                 Anslaget brukes frem til en leverandør er registrert som
@@ -529,6 +545,7 @@ export default function Budget({
                   placeholder="Timer, utstyr og vilkår"
                 />
               </label>
+              <PackageFields q={edit.q} />
               <p className="text-sm sm:col-span-2">
                 Kun «Bestilt» erstatter anslaget. Dette registrerer avtalen hos
                 dere. Ingen melding sendes.
@@ -589,9 +606,26 @@ export default function Budget({
                 type="range"
                 className="accent-navy-900"
                 min={0}
-                max={Math.max(200, forecast + 50, yes + pending)}
+                max={Math.max(300, forecast + 50, yes + pending, n)}
                 value={n}
                 onChange={(e) => change(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              Antall i sammenligning
+              <input
+                type="number"
+                min={0}
+                max={5000}
+                value={n}
+                onChange={(e) =>
+                  change(
+                    Math.max(
+                      0,
+                      Math.min(5000, Math.floor(Number(e.target.value))),
+                    ),
+                  )
+                }
               />
             </label>
             <div className="flex flex-wrap gap-3">
@@ -675,7 +709,10 @@ export default function Budget({
             {groups.map((g) => (
               <div key={g.id} className="space-y-1">
                 <div className="flex flex-wrap justify-between gap-2 text-sm">
-                  <span>{g.title}</span>
+                  <span>
+                    {g.title}{" "}
+                    {n > 0 && "· " + nok(Math.round(g.sum / n)) + " per gjest"}
+                  </span>
                   <b>{nok(g.sum)}</b>
                 </div>
                 <div className="h-2 rounded-full bg-stone-100">
@@ -767,6 +804,7 @@ export default function Budget({
           </select>
         </label>
       </div>
+      <Offers costs={costs} n={n} />
       {!costs.length && <p>Begynn med en kostnad eller leverandør.</p>}
       {costs.map((c, i) => {
         if (filter && filter !== category(c)) return null;
@@ -777,7 +815,8 @@ export default function Budget({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="eyebrow text-gold-700">
-                  {categories[category(c)]} ·{" "}
+                  {categories[category(c)]}{" "}
+                  {c.subcategory && "· " + c.subcategory} ·{" "}
                   {active.booked ? "Bestilt" : "Anslag"}
                 </p>
                 <h3 className="mt-1 text-2xl">{c.name}</h3>
@@ -869,37 +908,46 @@ export default function Budget({
                   <div className="text-sm sm:text-right">
                     <b>{priced(q) ? nok(price(q, n)) : "Pris mangler"}</b>
                     <p>Inkl. {nok(q.extra)} i tillegg</p>
-                    {q.status === "quoted" && price(q, n) > 0 && (
-                      <>
-                        <p>
-                          {nok(Math.abs(base - price(q, n)))}{" "}
-                          {price(q, n) > base ? "dyrere" : "lavere"} enn{" "}
-                          {active.booked ? "avtalen" : "anslaget"}
-                        </p>
-                        <button
-                          className="minor mt-2"
-                          disabled={busy}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                "Registrere " +
-                                  q.name +
-                                  " som bestilt og bruke prisen i budsjettet? Dette erstatter eventuelt tidligere valg. Ingen leverandør kontaktes.",
+                    {q.status === "quoted" &&
+                      (!["food", "venue", "drinks", "catering"].includes(
+                        category(c),
+                      ) ||
+                        q.verified) &&
+                      (!q.capacity || n <= q.capacity) &&
+                      price(q, n) > 0 && (
+                        <>
+                          <p>
+                            {nok(Math.abs(base - price(q, n)))}{" "}
+                            {price(q, n) > base ? "dyrere" : "lavere"} enn{" "}
+                            {active.booked ? "avtalen" : "anslaget"}
+                          </p>
+                          <button
+                            className="minor mt-2"
+                            disabled={busy}
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  "Registrere " +
+                                    q.name +
+                                    " som bestilt og bruke prisen i budsjettet? Dette erstatter eventuelt tidligere valg. Ingen leverandør kontaktes.",
+                                )
                               )
-                            )
-                              void store(
-                                costs.map((v, j) =>
-                                  j === i
-                                    ? updateQuote(v, { ...q, status: "booked" })
-                                    : v,
-                                ),
-                              );
-                          }}
-                        >
-                          Marker som bestilt
-                        </button>
-                      </>
-                    )}
+                                void store(
+                                  costs.map((v, j) =>
+                                    j === i
+                                      ? updateQuote(v, {
+                                          ...q,
+                                          status: "booked",
+                                        })
+                                      : v,
+                                  ),
+                                );
+                            }}
+                          >
+                            Marker som bestilt
+                          </button>
+                        </>
+                      )}
                   </div>
                 </div>
               ))}

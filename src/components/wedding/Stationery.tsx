@@ -3,8 +3,26 @@ import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
 import { useState, useEffect } from "react";
 
-const themes = ["Fjord", "Oliven", "Silke", "Midnatt"];
-const palette = ["#f4e4bf", "#415c46", "#873f50", "#ffe4a3"];
+const themes = [
+  "Fjord",
+  "Oliven",
+  "Silke",
+  "Midnatt",
+  "Peon",
+  "Art déco",
+  "Eukalyptus",
+  "Stjernehimmel",
+];
+const palette = [
+  "#f4e4bf",
+  "#415c46",
+  "#873f50",
+  "#ffe4a3",
+  "#943952",
+  "#ffe09c",
+  "#346757",
+  "#e6d4ff",
+];
 type Details = Pick<
   Wedding,
   "couple" | "venue" | "event_date" | "greeting" | "deadline" | "invitation"
@@ -32,13 +50,83 @@ export function Stationery({
               : palette[theme],
           }}
         >
-          <div
-            aria-hidden="true"
-            className="mx-auto mb-6 flex h-9 w-16 justify-center"
-          >
-            <span className="size-9 shrink-0 rounded-full border-2" />
-            <span className="-ml-3 size-9 shrink-0 rounded-full border-2" />
-          </div>
+          {theme >= 4 ? (
+            <svg
+              aria-hidden="true"
+              viewBox="-100 -35 200 70"
+              className="mx-auto mb-5 w-44"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.4"
+            >
+              {theme === 4 &&
+                [0, 30, 60, 90, 120, 150].map((a) => (
+                  <ellipse
+                    key={a}
+                    rx="12"
+                    ry="30"
+                    transform={"rotate(" + a + ")"}
+                  />
+                ))}
+              {theme === 5 &&
+                [0, 1, 2].map((i) => (
+                  <path
+                    key={i}
+                    transform={"scale(" + (1 - i * 0.24) + ")"}
+                    d="M-92 0 H-40 L0 -32 L40 0 H92 M-40 0 L0 32 L40 0"
+                  />
+                ))}
+              {theme === 6 &&
+                [-1, 1].map((x) => (
+                  <g key={x} transform={"scale(" + x + " 1)"}>
+                    <path d="M0 20Q50 12 80 -24" />
+                    {[1, 2, 3, 4].map((i) => (
+                      <g
+                        key={i}
+                        transform={
+                          "translate(" + i * 15 + " " + (19 - 1.8 * i * i) + ")"
+                        }
+                      >
+                        <ellipse
+                          rx="5"
+                          ry="12"
+                          cy="-12"
+                          transform="rotate(-22)"
+                        />
+                        <ellipse
+                          rx="5"
+                          ry="11"
+                          cy="11"
+                          transform="rotate(-60)"
+                        />
+                      </g>
+                    ))}
+                  </g>
+                ))}
+              {theme === 7 &&
+                [-2, -1, 0, 1, 2].map((i) => (
+                  <path
+                    key={i}
+                    transform={
+                      "translate(" +
+                      i * 38 +
+                      " 0) scale(" +
+                      (1 - Math.abs(i) * 0.3) +
+                      ")"
+                    }
+                    d="M0 -30 Q2 0 22 0 Q2 0 0 30 Q-2 0 -22 0 Q-2 0 0 -30Z"
+                  />
+                ))}
+            </svg>
+          ) : (
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-6 flex h-9 w-16 justify-center"
+            >
+              <span className="size-9 shrink-0 rounded-full border-2" />
+              <span className="-ml-3 size-9 shrink-0 rounded-full border-2" />
+            </div>
+          )}
           <p className="eyebrow">{d.heading || "Vi gifter oss"}</p>
           <h1 className="my-5 text-4xl sm:text-5xl">{w.couple}</h1>
         </div>

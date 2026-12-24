@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { scheduleTasks, today, type Wedding, type Task } from "@/lib/wedding";
+import {
+  groupFor,
+  taskGroups,
+  scheduleTasks,
+  today,
+  type Wedding,
+  type Task,
+} from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
 type Entry = { task: Task; index: number; finished: boolean };
 export default function Timeline({
@@ -19,6 +26,7 @@ export default function Timeline({
 }) {
   const [filter, show] = useState("all"),
     [edit, open] = useState<number | null>(null);
+  const [group, setGroup] = useState("");
   const done = entries.filter((e) => e.finished).length;
   const pending = entries.filter((e) => !e.finished);
   const missed = pending.filter((e) => e.task.due && e.task.due < today());
@@ -91,7 +99,7 @@ export default function Timeline({
                     void commit([...w.tasks, ...upcoming]);
                 }}
               >
-                Bruk tidslinje · {upcoming.length} forslag
+                Legg til standardoppgaver · {upcoming.length} forslag
               </button>
             )}
           </div>
@@ -106,6 +114,7 @@ export default function Timeline({
                 const t = {
                   ...current,
                   name: field("task"),
+                  category: field("category"),
                   responsible: field("person"),
                   due: field("due"),
                   note: field("note"),
@@ -131,7 +140,20 @@ export default function Timeline({
                 />
               </label>
               <label>
-                Frist
+                Kategori
+                <select
+                  name="category"
+                  defaultValue={
+                    current ? groupFor(current) : group || taskGroups[0]
+                  }
+                >
+                  {taskGroups.map((g) => (
+                    <option key={g}>{g}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Dato (frist)
                 <input type="date" name="due" defaultValue={current?.due} />
               </label>
               <label>
@@ -174,99 +196,152 @@ export default function Timeline({
           )}
         </>
       )}
-      <ul className="divide-y divide-stone-100">
-        {list.map(({ task: t, index, finished }) => {
-          const automatic = finished && !t.done;
-          return (
-            <li key={index} className="flex flex-wrap items-center gap-3 py-4">
-              <input
-                className="size-5 accent-navy-800"
-                aria-label={t.name}
-                type="checkbox"
-                checked={finished}
-                disabled={busy || automatic}
-                onChange={() =>
-                  commit(
-                    w.tasks.map((v, i) =>
-                      i === index ? { ...v, done: !t.done } : v,
-                    ),
-                  )
-                }
-              />
-              <div className="min-w-36 flex-1">
-                <p
-                  className={
-                    finished ? "text-stone-500 line-through" : "font-medium"
-                  }
-                >
-                  {t.name}
-                </p>
-                <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-stone-600">
-                  {t.due && (
-                    <span
-                      className={
-                        !finished && t.due < today() ? "text-red-800" : ""
-                      }
-                    >
-                      {!finished && t.due < today() ? "Forfalt · " : ""}
-                      {formatDate(t.due)}
-                    </span>
-                  )}
-                  {t.responsible && <span>{t.responsible}</span>}
-                  {t.priority && <b>Høy prioritet</b>}
-                  {automatic && <span>Automatisk</span>}
-                </div>
-                {!compact && t.note && (
-                  <p className="mt-1 whitespace-pre-line text-sm">{t.note}</p>
-                )}
-              </div>
-              {!compact && (
-                <div className="flex gap-3">
-                  {t.rule && (
-                    <button
-                      className="minor"
-                      onClick={() =>
-                        go(
-                          {
-                            design: 5,
-                            sent: 1,
-                            responses: 1,
-                            program: 9,
-                            chairs: 6,
-                            kitchen: 8,
-                          }[t.rule!],
-                        )
-                      }
-                    >
-                      Åpne →
-                    </button>
-                  )}
-                  <button
-                    className="minor"
-                    onClick={() => {
-                      open(index);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                  >
-                    Rediger
-                  </button>
-                  <button
-                    className="minor"
-                    disabled={busy}
-                    onClick={() => {
-                      if (confirm("Fjerne oppgaven?"))
-                        void commit(w.tasks.filter((_, i) => i !== index));
-                    }}
-                  >
-                    Fjern
-                  </button>
-                </div>
-              )}
+      {!compact && (
+        <label>
+          Kategori
+          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="">Alle kategorier</option>
+            {taskGroups.map((g) => (
+              <option key={g}>{g}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {compact ? (
+        <ul>
+          {list.map(({ task: t, index }) => (
+            <li className="border-b border-stone-100 py-3" key={index}>
+              <button className="text-left" onClick={() => go(3)}>
+                {t.name} · {t.due && formatDate(t.due)} {t.responsible}
+              </button>
             </li>
-          );
-        })}
-      </ul>
-      {!list.length && (
+          ))}
+        </ul>
+      ) : (
+        <div className="overflow-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                {["Kategori", "Oppgave", "Status", "Dato", "Ansvarlig"].map(
+                  (h) => (
+                    <th key={h} className="bg-stone-100 p-3">
+                      {h}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            {taskGroups
+              .filter((g) => !group || group === g)
+              .map((g) => {
+                const rows = list.filter((e) => groupFor(e.task) === g);
+                return (
+                  <tbody key={g}>
+                    {rows.map(({ task: t, index, finished }, i) => (
+                      <tr key={index} className="border-b border-stone-200">
+                        {i === 0 && (
+                          <th
+                            rowSpan={rows.length}
+                            scope="rowgroup"
+                            className="bg-gold-50 p-3 align-top"
+                          >
+                            {g}
+                          </th>
+                        )}
+                        <td className="min-w-48 p-3">
+                          <p
+                            className={
+                              finished
+                                ? "text-stone-500 line-through"
+                                : "font-medium"
+                            }
+                          >
+                            {t.name}
+                          </p>
+                          {t.priority && <b>Høy prioritet </b>}
+                          {t.note}
+                          <div className="flex gap-3">
+                            {t.rule && (
+                              <button
+                                className="minor"
+                                onClick={() =>
+                                  go(
+                                    {
+                                      design: 5,
+                                      sent: 12,
+                                      responses: 12,
+                                      program: 9,
+                                      chairs: 6,
+                                      kitchen: 8,
+                                    }[t.rule!],
+                                  )
+                                }
+                              >
+                                Åpne →
+                              </button>
+                            )}
+                            <button
+                              className="minor"
+                              onClick={() => {
+                                open(index);
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                              }}
+                            >
+                              Rediger
+                            </button>
+                            <button
+                              className="minor"
+                              disabled={busy}
+                              onClick={() => {
+                                if (confirm("Fjerne oppgaven?"))
+                                  void commit(
+                                    w.tasks.filter((_, i) => i !== index),
+                                  );
+                              }}
+                            >
+                              Fjern
+                            </button>
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <input
+                            type="checkbox"
+                            aria-label={t.name}
+                            className="size-5 accent-navy-900"
+                            disabled={busy || (finished && !t.done)}
+                            checked={finished}
+                            onChange={() =>
+                              commit(
+                                w.tasks.map((v, i) =>
+                                  i === index ? { ...v, done: !t.done } : v,
+                                ),
+                              )
+                            }
+                          />
+                          {finished && !t.done && (
+                            <small className="block">Automatisk</small>
+                          )}
+                        </td>
+                        <td
+                          className={
+                            "p-3 " +
+                            (!finished && t.due && t.due < today()
+                              ? "text-red-800"
+                              : "")
+                          }
+                        >
+                          {t.due ? formatDate(t.due) : "—"}
+                        </td>
+                        <td className="p-3">{t.responsible || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                );
+              })}
+          </table>
+        </div>
+      )}
+      {!list.some((e) => compact || !group || groupFor(e.task) === group) && (
         <p className="text-stone-600">Ingen oppgaver i denne visningen.</p>
       )}
       {compact && (

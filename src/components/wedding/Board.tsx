@@ -1,3 +1,4 @@
+import RunSheet from "./RunSheet";
 import Timeline from "./Timeline";
 import { people } from "@/lib/floor";
 import Kitchen from "./Kitchen";
@@ -48,6 +49,8 @@ const pages = [
   "Catering",
   "Program",
   "Mine leverandører",
+  "Kjøreplan",
+  "SMS og e-post",
 ];
 export default function Board({
   actor,
@@ -142,7 +145,13 @@ export default function Board({
         text:
           g.guest_name +
           " · " +
-          (g.attending ? g.attending + " kommer" : "Kommer ikke"),
+          (g.attending
+            ? g.attending +
+              " kommer" +
+              (g.attending < g.seats
+                ? " · " + (g.seats - g.attending) + " kommer ikke"
+                : "")
+            : "Kommer ikke"),
       },
       g.reminded_at && {
         time: g.reminded_at,
@@ -179,30 +188,36 @@ export default function Board({
     ["Se etter besparelser", 2, ""],
     ["Sjekk matbehov", 8, ""],
   ];
-  const visible = guests.filter(
-    (g) =>
-      (!group || group === g.circle) &&
-      [
-        g.guest_name,
-        g.phone,
-        g.email,
-        g.circle,
-        ...(g.members || []).map((m) => m.name),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()) &&
-      (!filter ||
-        (filter === "unsent"
-          ? g.attending === null && !g.sent_at
-          : filter === "remind"
-            ? g.attending === null && !!g.sent_at && !g.reminded_at
-            : filter === "waiting"
-              ? g.attending === null
-              : filter === "yes"
-                ? (g.attending ?? 0) > 0
-                : g.attending !== null && g.attending < g.seats)),
-  );
+  const rank = (g: Guest) => (g.attending === null ? 1 : g.attending ? 0 : 2);
+  const visible = guests
+    .filter(
+      (g) =>
+        (!group || group === g.circle) &&
+        [
+          g.guest_name,
+          g.phone,
+          g.email,
+          g.circle,
+          ...(g.members || []).map((m) => m.name),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(search.trim().toLowerCase()) &&
+        (!filter ||
+          (filter === "unsent"
+            ? g.attending === null && !g.sent_at
+            : filter === "remind"
+              ? g.attending === null && !!g.sent_at && !g.reminded_at
+              : filter === "waiting"
+                ? g.attending === null
+                : filter === "yes"
+                  ? (g.attending ?? 0) > 0
+                  : g.attending !== null && g.attending < g.seats)),
+    )
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) || a.guest_name.localeCompare(b.guest_name, "nb"),
+    );
   function openGuest(id: string) {
     select(id);
     setTab(pages[1]);
@@ -310,13 +325,17 @@ export default function Board({
                     ? "bg-amber-50 text-amber-900"
                     : g.attending
                       ? "bg-emerald-50 text-emerald-900"
-                      : "bg-stone-100")
+                      : "bg-rose-50 text-rose-900")
                 }
               >
                 {g.attending === null
                   ? "Venter"
                   : g.attending
-                    ? g.attending + " kommer"
+                    ? g.attending +
+                      " kommer" +
+                      (g.attending < g.seats
+                        ? " · " + (g.seats - g.attending) + " kommer ikke"
+                        : "")
                     : "Avslått"}
               </span>
               <span className="text-sm text-gold-700">Åpne →</span>
@@ -333,7 +352,11 @@ export default function Board({
                     );
                     return (
                       <span className="mr-4 inline-block" key={i}>
-                        {g.members?.[i]?.name || "Gjest " + (i + 1)} ·{" "}
+                        {g.members?.[i]?.name ||
+                          (g.attending === 1
+                            ? g.guest_name
+                            : "Gjest " + (i + 1))}{" "}
+                        ·{" "}
                         {chair
                           ? chair.table + " / " + chair.seat
                           : "Ingen plass"}
@@ -425,8 +448,8 @@ export default function Board({
     />
   );
   const sections: [string, number[]][] = [
-    ["Planlegging", [0, 3, 9]],
-    ["Gjester", [1, 5, 6, 8]],
+    ["Planlegging", [0, 3, 11, 9]],
+    ["Gjester", [1, 5, 12, 6, 8]],
     ["Bryllupet", [2, 10, 7, 4]],
   ];
   return (
@@ -525,7 +548,10 @@ export default function Board({
                   groupBy("");
                   openGuest("");
                 }}
-                className="rounded-2xl border border-stone-200 bg-white p-5 text-left hover:border-gold-400"
+                aria-pressed={
+                  tab === pages[1] && filter === ["", "yes", "no", "waiting"][i]
+                }
+                className="rounded-2xl border border-stone-200 bg-white p-5 text-left hover:border-gold-400 aria-pressed:ring-2 aria-pressed:ring-gold-500"
               >
                 <span className="text-sm text-stone-600">{label}</span>
                 <strong className="mt-1 block font-serif text-4xl font-normal">
@@ -645,7 +671,8 @@ export default function Board({
         {tab === pages[7] && (
           <Album w={w} demo={demo} save={save} busy={busy} />
         )}
-        {tab === pages[1] && (
+        {tab === pages[11] && <RunSheet w={w} save={save} busy={busy} />}
+        {tab === pages[12] && (
           <Batch
             actor={actor}
             w={w}
@@ -653,14 +680,6 @@ export default function Board({
             demo={demo}
             add={importGuests}
             busy={busy}
-          />
-        )}
-        {tab === pages[1] && (
-          <GuestExcel
-            guests={guests}
-            room={w.seating}
-            busy={busy}
-            add={importGuests}
           />
         )}
         {tab === pages[0] && (
@@ -681,27 +700,48 @@ export default function Board({
           </div>
         )}
         {tab === pages[1] && (
-          <div className="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
-            <NewGuestForm
-              deadline={w.deadline || w.event_date}
-              busy={busy}
-              onAdd={async (newGuest, openCard) => {
-                const ok = await change(newGuest, "add");
-                if (ok) {
-                  filterBy("");
-                  searchFor("");
-                  groupBy("");
-                  select(openCard ? newGuest.id : "");
-                  if (openCard)
-                    requestAnimationFrame(() =>
-                      document
-                        .getElementById("invite-card")
-                        ?.scrollIntoView({ block: "center" }),
-                    );
-                }
-                return ok;
-              }}
-            />
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-start gap-3">
+              <details className="flex-auto rounded-xl bg-white p-4">
+                <summary className="cursor-pointer font-medium">
+                  + Legg til gjest
+                </summary>
+                <NewGuestForm
+                  deadline={w.deadline || w.event_date}
+                  busy={busy}
+                  onAdd={async (newGuest, openCard) => {
+                    const ok = await change(newGuest, "add");
+                    if (ok) {
+                      filterBy("");
+                      searchFor("");
+                      groupBy("");
+                      select(openCard ? newGuest.id : "");
+                      if (openCard)
+                        requestAnimationFrame(() =>
+                          document
+                            .getElementById("invite-card")
+                            ?.scrollIntoView({ block: "center" }),
+                        );
+                    }
+                    return ok;
+                  }}
+                />
+              </details>
+              <details className="flex-auto rounded-xl bg-white p-4">
+                <summary className="cursor-pointer font-medium">
+                  Excel · importer eller eksporter
+                </summary>
+                <GuestExcel
+                  guests={guests}
+                  room={w.seating}
+                  busy={busy}
+                  add={importGuests}
+                />
+              </details>
+              <button className="secondary" onClick={() => setTab(pages[12])}>
+                Send SMS eller e-post →
+              </button>
+            </div>
             {list}
           </div>
         )}
