@@ -263,3 +263,26 @@ body {
     max-height: 65vh;
   }
 }
+.design4 {
+  background: radial-gradient(ellipse, #fffaf6, #f8d5d9);
+  color: #672b41;
+}
+.design5 {
+  background: repeating-linear-gradient(
+    45deg,
+    #173436,
+    #173436 12px,
+    #214243 13px
+  );
+  color: #ffebc4;
+}
+.design6 {
+  background: linear-gradient(145deg, #e0ede2, #fffff7 55%, #c3dfd0);
+  color: #17493f;
+}
+.design7 {
+  background:
+    radial-gradient(1px 1px at 12px 20px, #eee8ff, transparent) 0 0/52px 73px,
+    linear-gradient(#181631, #413153);
+  color: #fff6eb;
+}

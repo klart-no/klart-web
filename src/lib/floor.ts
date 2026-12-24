@@ -12,6 +12,7 @@ export const kinds = {
   door: "Inngang",
   bar: "Bar",
   wall: "Vegg",
+  rug: "Teppe",
   dj: "DJ",
 };
 export type Kind = keyof typeof kinds;
@@ -24,6 +25,7 @@ export type Piece = {
   width: number;
   height: number;
   angle: number;
+  pattern?: "plain" | "stripe" | "diamond";
   places: string[];
 };
 export type Room = {
@@ -54,6 +56,7 @@ export const sizes: Record<Kind, [number, number, number]> = {
   door: [1.5, 0.4, 0],
   bar: [3, 0.9, 0],
   wall: [3, 0.2, 0],
+  rug: [4, 2, 0],
   dj: [2, 1, 0],
 };
 
@@ -204,6 +207,7 @@ export function findSpace(piece: Piece, room: Room) {
 }
 
 export function collides(a: Piece, b: Piece, margin = 0) {
+  if (a.kind === "rug" || b.kind === "rug") return false;
   return (
     Math.abs(a.x - b.x) < bounds(a).x + bounds(b).x - margin &&
     Math.abs(a.y - b.y) < bounds(a).y + bounds(b).y - margin
@@ -267,5 +271,28 @@ export function seatPerson(
             : old,
       ),
     })),
+  };
+}
+
+// Clamp a shared displacement once so a wall never squeezes the selection together.
+export function translateGroup(
+  room: Room,
+  ids: string[],
+  dx: number,
+  dy: number,
+): Room {
+  const selected = new Set(ids);
+  for (const t of room.items) {
+    if (!selected.has(t.id)) continue;
+    if (!fitsInRoom(t, room)) return room;
+    const b = bounds(t);
+    dx = Math.max(b.x - t.x, Math.min(dx, room.width - t.x - b.x));
+    dy = Math.max(b.y - t.y, Math.min(dy, room.height - t.y - b.y));
+  }
+  return {
+    ...room,
+    items: room.items.map((t) =>
+      selected.has(t.id) ? { ...t, x: t.x + dx, y: t.y + dy } : t,
+    ),
   };
 }

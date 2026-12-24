@@ -34,6 +34,21 @@ export default function PieceEditor({
   }
   return (
     <div className="space-y-3 rounded-xl bg-ivory p-3">
+      {piece.kind === "rug" && (
+        <label>
+          Teppemønster
+          <select
+            value={piece.pattern || "plain"}
+            onChange={(e) =>
+              onEdit({ pattern: e.target.value as Piece["pattern"] })
+            }
+          >
+            <option value="plain">Ensfarget</option>
+            <option value="stripe">Striper</option>
+            <option value="diamond">Ruter</option>
+          </select>
+        </label>
+      )}
       <label>
         Navn
         <input

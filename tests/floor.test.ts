@@ -236,7 +236,17 @@ test("a retained attendee keeps their chair and food details across RSVP changes
 test("date based timeline and automatic completion respond to new guests", () => {
   const { wedding, guests } = demoPlan();
   const tasks = scheduleTasks("2028-08-10", "2028-07-01", "2028-01-01");
-  assert.equal(tasks.length, 20);
+  assert.deepEqual(
+    new Set(tasks.map((t) => t.category)),
+    new Set([
+      "Grunnleggende",
+      "Invitasjon",
+      "Program",
+      "Logistikk",
+      "Booking",
+      "Bestillinger",
+    ]),
+  );
   assert.equal(tasks.find((t) => t.rule === "responses")?.due, "2028-06-24");
   const sent = tasks.find((t) => t.rule === "sent")!;
   assert.equal(taskDone(sent, wedding, guests, 0), false);
@@ -259,4 +269,58 @@ test("identical names keep distinct slots including a reduced reply", () => {
   assert.equal(preservePeople(g, [g.members[1]])[0].slot, "3");
   assert.throws(() => preservePeople(g, [g.members[1], g.members[1]]));
   assert.notEqual(preservePeople(g, [{ ...m, slot: "9" }])[0].slot, "9");
+});
+
+import * as analysis from "../src/lib/budget.ts";
+test("food outside venue vs fixed package including food", () => {
+  const common = {
+    name: "Tilbud",
+    id: "1",
+    status: "quoted" as const,
+    phone: "",
+    email: "",
+    notes: "",
+    per: 0,
+    extra: 0,
+  };
+  const a = {
+    ...common,
+    fixed: 150000,
+    supplements: [{ name: "Mat", fixed: 0, per: 750 }],
+  };
+  const b = { ...common, fixed: 225000 };
+  assert.equal(analysis.crossover(a, b), 100);
+  assert.equal(analysis.price(a, 99), 224250);
+  assert.equal(analysis.price(a, 101), 225750);
+  assert.equal(analysis.crossover(b, b), null);
+  assert.equal(
+    analysis.amount(
+      {
+        name: "Lokale",
+        fixed: 0,
+        per: 0,
+        quotes: [{ ...a, status: "booked" }],
+      },
+      101,
+    ),
+    225750,
+  );
+});
+test("moving a group preserves spacing at a wall, rugs may sit below tables", () => {
+  const a = floor.addPiece({ width: 16, height: 12, items: [] }, "wall").room;
+  const b = floor.addPiece(a, "round").room;
+  const r = floor.addPiece(b, "rug").room;
+  const moved = floor.translateGroup(
+    r,
+    b.items.map((t) => t.id),
+    100,
+    20,
+  );
+  assert.equal(moved.items[2], r.items[2]);
+  assert.ok(
+    Math.abs(
+      moved.items[0].x - moved.items[1].x - (a.items[0].x - b.items[1].x),
+    ) < 1e-8,
+  );
+  assert.equal(floor.collides(r.items[2], r.items[1]), false);
 });

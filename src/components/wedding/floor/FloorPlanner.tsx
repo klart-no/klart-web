@@ -142,6 +142,9 @@ export default function FloorPlanner(props: Props) {
               chosenPerson={chosenPerson}
               onSelect={setSelectedId}
               onMove={(t, x, y, record) => edit(t, { x, y }, record)}
+              onTranslate={(before, ids, dx, dy, record) =>
+                apply(plan.translateGroup(before, ids, dx, dy), record)
+              }
               onDragDone={remember}
               onSeat={seat}
               onRemove={remove}

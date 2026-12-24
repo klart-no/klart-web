@@ -2,13 +2,47 @@ export type Cost = {
   target?: number;
   quotes?: import("./budget").Quote[];
   kind?: string;
+  subcategory?: string;
   supplier?: string;
   booked?: boolean;
   name: string;
   fixed: number;
   per: number;
 };
+export const taskGroups = [
+  "Grunnleggende",
+  "Invitasjon",
+  "Program",
+  "Logistikk",
+  "Booking",
+  "Bestillinger",
+];
+export function groupFor(t: Task) {
+  if (t.category) return t.category;
+  if (/fordel ansvar|avklar lyd|avklar lys/i.test(t.name)) return "Logistikk";
+  if (/detaljplan|kreative innslag/i.test(t.name)) return "Program";
+  if (/utsendelsesdato|antall gjester|RSVP/i.test(t.name)) return "Invitasjon";
+  if (/hæler|veske|tilbehør/i.test(t.name)) return "Bestillinger";
+  if (t.rule === "program" || /program|toastmaster|kjøreplan/i.test(t.name))
+    return "Program";
+  if (
+    t.rule === "chairs" ||
+    t.rule === "kitchen" ||
+    /transport|bordplan|QR-kod|leverandør/i.test(t.name)
+  )
+    return "Logistikk";
+  if (
+    t.rule ||
+    /invitas|svar|hold av|middagsgjester|matbehov|takkekort/i.test(t.name)
+  )
+    return "Invitasjon";
+  if (/lokale|fotograf|catering|DJ|stylist|sminkør/i.test(t.name))
+    return "Booking";
+  if (/antrekk|ringer|kjole|smoking/i.test(t.name)) return "Bestillinger";
+  return "Grunnleggende";
+}
 export type Task = {
+  category?: string;
   name: string;
   done: boolean;
   due?: string;
@@ -28,6 +62,7 @@ export type Design = {
   modern?: boolean;
 };
 export type Wedding = {
+  run_sheet?: Record<string, string[]>;
   owner_id?: string;
   revision?: number;
   program?: Slot[];
@@ -107,11 +142,10 @@ export function demoPlan(): Plan {
         { name: "Lokale", fixed: 35000, per: 0 },
         { name: "Middag", fixed: 0, per: 950 },
       ],
-      tasks: [
-        { name: "Velg lokale", done: true },
-        { name: "Send invitasjoner", done: false },
-        { name: "Bestill fotograf", done: false },
-      ],
+      tasks: scheduleTasks(year + "-08-14", year + "-06-01").map((t) => ({
+        ...t,
+        done: t.name === "Velg lokale",
+      })),
     },
     guests: ["Nora & Elias", "Maja", "Andreas", "Sofie & Emma"].map(
       (guest_name, i) => ({
@@ -297,21 +331,45 @@ export function scheduleTasks(
   start = today(),
 ): Task[] {
   const steps: [number, string, Task["rule"]?][] = [
-    [-420, "Avklar budsjett og gjestetall"],
+    [-450, "Sett bryllupsdato"],
+    [-425, "Velg tematikk"],
+    [-424, "Avklar seremonitype"],
+    [-420, "Sett totalbudsjett"],
+    [-410, "Kontakt kirken og bestill vielsesdato"],
+    [-400, "Finn prest eller vigsler"],
     [-365, "Velg lokale"],
     [-300, "Finn fotograf"],
     [-270, "Bestill DJ eller musikere"],
     [-240, "Avklar meny og catering"],
     [-210, "Send hold av datoen"],
-    [-180, "Planlegg antrekk og ringer"],
+    [-180, "Bestill brudekjole"],
+    [-160, "Bestill smoking"],
+    [-120, "Bestill ringer"],
+    [-70, "Kjøp hæler"],
+    [-60, "Kjøp veske"],
+    [-45, "Bestill annet tilbehør"],
     [-150, "Avklar transport og overnatting"],
+    [-155, "Sett svarfrist (RSVP)"],
+    [-145, "Velg utsendelsesdato"],
+    [-142, "Registrer antall gjester"],
     [-120, "Utform invitasjonen", "design"],
     [-90, "Send invitasjoner", "sent"],
     [-49, "Følg opp manglende svar", "responses"],
+    [-100, "Bekreft toastmaster"],
+    [-65, "Planlegg kreative innslag"],
+    [-42, "Lag detaljplan"],
+    [-30, "Fyll ut kjøreplan"],
     [-35, "Lag program for dagen", "program"],
     [-28, "Bekreft antall middagsgjester"],
     [-21, "Ferdigstill bordplanen", "chairs"],
-    [-14, "Bekreft matbehov med gjestene"],
+    [-14, "Registrer allergier og matbehov"],
+    [-55, "Fordel ansvar"],
+    [-40, "Lag transportplan"],
+    [-38, "Avklar lyd"],
+    [-37, "Avklar lys"],
+    [-210, "Bestill sminkør"],
+    [-209, "Bestill hårstylist"],
+    [-170, "Bestill catering eller buffet"],
     [-7, "Bekreft tider med leverandørene"],
     [-3, "Skriv ut QR-koder til fotoalbumet"],
     [-1, "Del oppdatert serveringsliste", "kitchen"],
@@ -336,6 +394,7 @@ export function scheduleTasks(
       .slice(0, 10);
     return {
       name,
+      category: groupFor({ name, rule, done: false }),
       done: false,
       rule,
       due: due < start ? start : due,

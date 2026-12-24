@@ -63,7 +63,17 @@ export default function PieceShape(props: Props) {
           width={t.width}
           height={t.height}
           rx={t.kind === "round" ? t.width / 2 : 0.09}
-          fill={dark ? "#13213a" : hasChairs ? "#f5e9cf" : "#dce7df"}
+          fill={
+            t.kind === "rug"
+              ? t.pattern === "stripe" || t.pattern === "diamond"
+                ? "url(#" + t.pattern + ")"
+                : "#e6c8bb"
+              : dark
+                ? "#13213a"
+                : hasChairs
+                  ? "#f5e9cf"
+                  : "#dce7df"
+          }
           stroke={props.selected ? "#b28230" : "#697482"}
           strokeWidth={props.selected ? 0.07 : 0.025}
         />
