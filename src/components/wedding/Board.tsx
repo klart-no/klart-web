@@ -86,7 +86,7 @@ export default function Board({
   }, []);
   const [dirty, markDirty] = useState(false);
   function setTab(page: string) {
-    if (page === tab) return;
+    if (busy || page === tab) return;
     if (dirty && !confirm("Forlate siden uten å lagre bordplanen?")) return;
     if (
       panel.current?.querySelector("form[data-draft]") &&
@@ -491,6 +491,7 @@ export default function Board({
       <div
         className="min-w-0 space-y-5"
         ref={panel}
+        data-room-dirty={dirty}
         onChangeCapture={(e) => {
           const form = (e.target as HTMLElement).closest("form");
           if (form)

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { regions } from "@/data/regions";
 import { scheduleTasks, today, type Wedding } from "@/lib/wedding";
 export default function Settings({
@@ -9,8 +10,24 @@ export default function Settings({
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (w) return;
+    function warn(e: BeforeUnloadEvent) {
+      if (form.current?.dataset.draft) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [w]);
   return (
     <form
+      ref={form}
+      onInput={(e) => {
+        if (!w) e.currentTarget.dataset.draft = "yes";
+      }}
       className="panel mx-auto grid max-w-3xl gap-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
@@ -60,6 +77,12 @@ export default function Settings({
       <h2 className="text-3xl sm:col-span-2">
         {w ? "Endre bryllup" : "Fortell om bryllupet"}
       </h2>
+      {!w && (
+        <p className="text-stone-600 sm:col-span-2">
+          Du er logget inn. Fyll ut skjemaet og velg «Opprett bryllup» for å
+          lagre planen. Du kan endre opplysningene senere.
+        </p>
+      )}
       <label>
         Navn på brudeparet
         <input

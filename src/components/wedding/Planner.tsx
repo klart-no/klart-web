@@ -29,8 +29,56 @@ export default function Planner({ configured }: { configured: boolean }) {
   const db = useMemo(() => (configured ? createClient() : null), [configured]);
   const [owner, setOwner] = useState("");
   const [loading, setLoading] = useState(true);
-  const [forgot, reset] = useState(false),
-    [recover, recovery] = useState(false);
+  const [recover, recovery] = useState(false);
+  const activeAccount = useRef("");
+  useEffect(() => {
+    if (!db) {
+      setLoading(false);
+      return;
+    }
+    const { data } = db.auth.onAuthStateChange((_event, session) => {
+      if (_event === "PASSWORD_RECOVERY" && session) {
+        recovery(true);
+        setOwner(session.user.id);
+      }
+      const next = session?.user.id ?? "";
+      if (activeAccount.current && activeAccount.current !== next) {
+        clearDrafts();
+        if (_event !== "PASSWORD_RECOVERY") recovery(false);
+      }
+      activeAccount.current = next;
+      setOwner((old) => (old === "demo" ? old : next));
+      setLoading(false);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [db]);
+  if (loading) return <p role="status">Åpner planleggeren …</p>;
+  // A new account gets a fresh component. Late responses cannot fill another user's plan.
+  return (
+    <Session
+      key={owner}
+      db={db}
+      owner={owner}
+      setOwner={setOwner}
+      recover={recover}
+      recovery={recovery}
+    />
+  );
+}
+function Session({
+  db,
+  owner,
+  setOwner,
+  recover,
+  recovery,
+}: {
+  db: ReturnType<typeof createClient> | null;
+  owner: string;
+  setOwner: (id: string) => void;
+  recover: boolean;
+  recovery: (next: boolean) => void;
+}) {
+  const [forgot, reset] = useState(false);
   const [signup, setSignup] = useState(false);
   const [info, setInfo] = useState("");
   const [error, setError] = useState("");
@@ -45,25 +93,25 @@ export default function Planner({ configured }: { configured: boolean }) {
   const target = selected || owner;
   const [stale, stalePlan] = useState(false);
   const demo = owner === "demo";
+
+  const saving = useRef(false);
+  const [syncError, syncFailed] = useState(false);
+  const [saved, setSaved] = useState("");
+  const [accountEmail, emailForLogin] = useState("");
   useEffect(() => {
-    if (!db) {
-      setLoading(false);
-      return;
+    if (!saved) return;
+    const id = window.setTimeout(() => setSaved(""), 4000);
+    return () => window.clearTimeout(id);
+  }, [saved]);
+  useEffect(() => {
+    if (!busy || !owner) return;
+    function warn(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = "";
     }
-    const { data } = db.auth.onAuthStateChange((_event, session) => {
-      if (_event === "PASSWORD_RECOVERY" && session) {
-        recovery(true);
-        setInfo("");
-        setError("");
-        setOwner(session.user.id);
-      }
-      if (_event === "SIGNED_OUT") clearDrafts();
-      const next = session?.user.id ?? "";
-      setOwner((old) => (old === "demo" ? old : next));
-      setLoading(false);
-    });
-    return () => data.subscription.unsubscribe();
-  }, [db]);
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy, owner]);
   useEffect(() => {
     let stopped = false;
     if (!owner) {
@@ -74,9 +122,17 @@ export default function Planner({ configured }: { configured: boolean }) {
       return;
     }
     stalePlan(false);
+    syncFailed(false);
+    setError("");
+    setSaved("");
+    let fetched = false,
+      reading = false;
     setLoaded(false);
     setPlan(null);
-    const refresh = async (initial = false) => {
+    const refresh = async () => {
+      if (reading || saving.current || stopped) return;
+      reading = true;
+      const initial = !fetched;
       const version = revision.current;
       try {
         if (demo) {
@@ -103,35 +159,33 @@ export default function Planner({ configured }: { configured: boolean }) {
         ]);
         if (stopped || version !== revision.current) return;
         if (a.error || b.error || t.error) throw Error();
+        fetched = true;
+        syncFailed(false);
         updateTeam(t.data);
         if (selected && !a.data) {
           selectPlan("");
           setPlan(null);
           return;
         }
-        if (!initial && a.data && last.current !== a.data.revision)
-          stalePlan(true);
-        if (initial) last.current = a.data?.revision;
-        if (initial)
+        // Never replace an in-progress form with another tab's newly created plan.
+        if (initial) {
+          last.current = a.data?.revision;
           setPlan(a.data ? { wedding: a.data, guests: b.data } : null);
-        else if (!a.data) setPlan(null);
-        else
-          setPlan((old) =>
-            old
-              ? { ...old, guests: b.data }
-              : { wedding: a.data, guests: b.data },
-          );
+        } else if (!a.data) {
+          last.current = undefined;
+          setPlan(null);
+        } else {
+          if (last.current !== a.data.revision) stalePlan(true);
+          setPlan((old) => (old ? { ...old, guests: b.data } : null));
+        }
         setLoaded(true);
       } catch {
-        if (!stopped)
-          setError(
-            demo
-              ? "Tillat lokal lagring for å prøve demoen."
-              : "Kunne ikke hente bryllupet. Sjekk databasetilkoblingen og last inn på nytt.",
-          );
+        if (!stopped && version === revision.current) syncFailed(true);
+      } finally {
+        reading = false;
       }
     };
-    void refresh(true);
+    void refresh();
     function sync() {
       if (document.visibilityState === "visible") void refresh();
     }
@@ -146,22 +200,32 @@ export default function Planner({ configured }: { configured: boolean }) {
     };
   }, [owner, db, demo, selected, generation, target]);
   async function run(fn: () => Promise<void>) {
-    if (busy) return false;
+    if (busy || saving.current) return false;
+    saving.current = true;
+    setSaved("");
     setBusy(true);
     setError("");
     setInfo("");
     revision.current++;
     try {
       await fn();
+      setSaved(
+        demo
+          ? "Lagret i demoen på denne enheten"
+          : "Endringen er lagret i bryllupsplanen",
+      );
       return true;
     } catch (err) {
+      const conflict = err instanceof Error && err.message === "conflict";
+      if (conflict) stalePlan(true);
       setError(
-        err instanceof Error && err.message === "conflict"
-          ? "Endringen ble ikke lagret. Planen er oppdatert et annet sted. Åpne skjemaet på nytt."
-          : "Kunne ikke lagre endringen. Prøv igjen.",
+        conflict
+          ? "Endringen ble ikke lagret. Kopier det du vil ta vare på før du henter siste plan."
+          : "Kunne ikke bekrefte lagring. Sjekk forbindelsen og kontroller planen før du prøver igjen.",
       );
       return false;
     } finally {
+      saving.current = false;
       setBusy(false);
       revision.current++;
     }
@@ -191,7 +255,11 @@ export default function Planner({ configured }: { configured: boolean }) {
               .select("*")
               .single();
         if (error)
-          throw Error(error.code === "PGRST116" ? "conflict" : "failed");
+          throw Error(
+            error.code === "PGRST116" || error.code === "23505"
+              ? "conflict"
+              : "failed",
+          );
         last.current = data.revision;
         wedding = data;
       }
@@ -208,10 +276,13 @@ export default function Planner({ configured }: { configured: boolean }) {
       if (!plan || !rows.length || plan.guests.length + rows.length > 1000)
         throw Error();
       if (!demo && db) {
-        const { error } = await db
+        const { data, error } = await db
           .from("no_guests")
-          .insert(rows.map((g) => ({ ...g, owner_id: target })));
-        if (error) throw error;
+          .insert(rows.map((g) => ({ ...g, owner_id: target })))
+          .select("*");
+        if (error || data.length !== rows.length) throw Error();
+        // Keep the server-assigned guest revisions and seat identifiers immediately.
+        rows = data;
       }
       const next = { ...plan, guests: [...plan.guests, ...rows] };
       if (demo) localStorage.setItem(demoKey, JSON.stringify(next));
@@ -253,6 +324,7 @@ export default function Planner({ configured }: { configured: boolean }) {
                 replied_at: repliedAt(guest),
               })
             : (action === "remove" ? table.delete() : table.update(patch))
+                .eq("owner_id", target)
                 .eq("id", guest.id)
                 .eq("revision", guest.revision ?? 0);
         const { error, data } = await op.select("*").single();
@@ -280,7 +352,7 @@ export default function Planner({ configured }: { configured: boolean }) {
       setPlan(next);
     });
   }
-  if (loading) return <p role="status">Åpner planleggeren …</p>;
+
   if (recover && db && owner)
     return (
       <form
@@ -351,6 +423,7 @@ export default function Planner({ configured }: { configured: boolean }) {
             gjestelisten og budsjettet automatisk.
           </p>
           <button
+            disabled={busy}
             onClick={() => {
               setError("");
               setOwner("demo");
@@ -364,6 +437,13 @@ export default function Planner({ configured }: { configured: boolean }) {
           <h2 className="mb-6 text-3xl">
             {forgot ? "Glemt passord" : signup ? "Opprett konto" : "Logg inn"}
           </h2>
+          {signup && !forgot && (
+            <p className="mb-5 text-sm text-stone-600">
+              Har du allerede en NordicOccasions-konto? Logg inn med samme
+              e-post. Etter bekreftelse kan du opprette bryllupet og lagre
+              planen på kontoen.
+            </p>
+          )}
           {db ? (
             <form
               className="space-y-5"
@@ -374,6 +454,7 @@ export default function Planner({ configured }: { configured: boolean }) {
                   email: String(f.get("email")).trim(),
                   password: String(f.get("password")),
                 };
+                emailForLogin(credentials.email);
                 setError("");
                 setBusy(true);
                 setInfo("");
@@ -399,14 +480,20 @@ export default function Planner({ configured }: { configured: boolean }) {
                     : await db.auth.signInWithPassword(credentials);
                   if (result.error)
                     setError(
-                      signup
-                        ? "Kunne ikke opprette konto. Kontroller e-post og passord."
-                        : "Sjekk e-post, passord og om kontoen er bekreftet.",
+                      result.error.status === 429
+                        ? "For mange forsøk. Vent litt før du prøver igjen."
+                        : result.error.code === "email_not_confirmed"
+                          ? "Bekreft e-postadressen før du logger inn. Sjekk også søppelpost."
+                          : signup
+                            ? "Kunne ikke opprette konto. Sjekk opplysningene eller prøv å logge inn hvis du allerede har konto."
+                            : "Sjekk e-post, passord og om kontoen er bekreftet.",
                     );
-                  else if (signup && !result.data.session)
+                  else if (signup && !result.data.session) {
+                    setSignup(false);
                     setInfo(
-                      "Sjekk e-posten din og bekreft kontoen før du logger inn.",
+                      "Sjekk innboksen og søppelpost. For en ny konto må du bekrefte e-posten og deretter logge inn her. Har du allerede konto, kan du logge inn nå.",
                     );
+                  }
                 } catch {
                   setError("Kunne ikke koble til. Prøv igjen.");
                 } finally {
@@ -418,6 +505,8 @@ export default function Planner({ configured }: { configured: boolean }) {
                 E-post
                 <input
                   type="email"
+                  value={accountEmail}
+                  onChange={(e) => emailForLogin(e.target.value)}
                   autoComplete="email"
                   required
                   name="email"
@@ -427,6 +516,7 @@ export default function Planner({ configured }: { configured: boolean }) {
                 <label>
                   Passord{signup ? " (minst 8 tegn)" : ""}
                   <input
+                    key={signup ? "signup" : "login"}
                     name="password"
                     type="password"
                     required
@@ -440,6 +530,7 @@ export default function Planner({ configured }: { configured: boolean }) {
               </button>
               <button
                 type="button"
+                disabled={busy}
                 className="underline"
                 onClick={() => {
                   if (forgot) reset(false);
@@ -457,6 +548,7 @@ export default function Planner({ configured }: { configured: boolean }) {
               {!forgot && !signup && (
                 <button
                   type="button"
+                  disabled={busy}
                   className="block underline"
                   onClick={() => {
                     reset(true);
@@ -481,6 +573,14 @@ export default function Planner({ configured }: { configured: boolean }) {
     );
   return (
     <section className="planner space-y-6">
+      {(busy || saved) && (
+        <p
+          className="fixed bottom-5 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-xl bg-navy-900 px-5 py-3 text-center text-sm text-white shadow-lg"
+          role="status"
+        >
+          {busy ? "Lagrer …" : saved}
+        </p>
+      )}
       {info && <p role="status">{info}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <strong className="eyebrow">
@@ -489,7 +589,16 @@ export default function Planner({ configured }: { configured: boolean }) {
         <button
           type="button"
           className="underline"
+          disabled={busy}
           onClick={async () => {
+            if (saving.current) return;
+            if (
+              document.querySelector(
+                ".planner form[data-draft], [data-room-dirty=true]",
+              ) &&
+              !confirm("Avslutte? Ulagrede endringer går tapt.")
+            )
+              return;
             if (!demo && db) {
               const { error } = await db.auth.signOut({ scope: "local" });
               if (error) {
@@ -527,11 +636,33 @@ export default function Planner({ configured }: { configured: boolean }) {
           </button>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="sticky top-2 z-40">
+          {error}
+        </p>
+      )}
+      {syncError && (
+        <div role="alert">
+          {demo
+            ? "Tillat lokal lagring for å prøve demoen."
+            : loaded
+              ? "Oppdateringen mislyktes. Viser sist hentede data. Vi prøver igjen automatisk."
+              : "Kunne ikke hente planen. Sjekk forbindelsen."}
+          {!loaded && (
+            <button
+              className="secondary"
+              onClick={() => reload(generation + 1)}
+            >
+              Prøv igjen
+            </button>
+          )}
+        </div>
+      )}
       {!demo && team.some((t) => t.partner_id === owner) && (
         <label>
           Velg bryllup
           <select
+            disabled={busy}
             value={selected}
             onChange={(e) => {
               if (confirm("Bytt plan? Ulagrede endringer går tapt."))
@@ -555,6 +686,7 @@ export default function Planner({ configured }: { configured: boolean }) {
           fortsetter.{" "}
           <button
             className="minor"
+            disabled={busy}
             onClick={() => {
               if (confirm("Hent siste plan? Ulagrede endringer går tapt."))
                 reload(generation + 1);
@@ -565,7 +697,7 @@ export default function Planner({ configured }: { configured: boolean }) {
         </div>
       )}
       {!loaded ? (
-        !error && <p>Henter planen …</p>
+        !syncError && <p>Henter planen …</p>
       ) : plan ? (
         <Board
           actor={owner}
