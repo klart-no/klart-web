@@ -107,3 +107,56 @@ test("selecting an upgrade changes coverage and transfers the price once", () =>
   assert.equal(amount(cost, 100), 35000);
   assert.equal(updateQuote(cost, q).quotes?.length, 1);
 });
+
+import {
+  assets,
+  matches,
+  link,
+  type Listing,
+} from "../src/components/hub/model.ts";
+const vendor = {
+  id: "entry",
+  owner_user_id: "owner",
+  region: "Agder",
+  price_min: 12000,
+  details: { service: "begge", styles: ["Editorial"] },
+  listing_busy_dates: [{ date: "2027-01-01", source: "manual" }],
+} as unknown as Listing;
+test("directory checks actual dates, price boundary, region, style and service", () => {
+  assert.ok(
+    matches(vendor, {
+      date: "2027-01-02",
+      maxPrice: 12000,
+      region: "Agder",
+      service: "video",
+      style: "Editorial",
+    }),
+  );
+  for (const filter of [
+    { region: "Rogaland" },
+    { style: "Fine art" },
+    { maxPrice: 11999 },
+    { date: "2027-01-01" },
+  ])
+    assert.equal(matches(vendor, filter), false);
+});
+test("only sign media under the exact owner and listing folder with matching file type", () => {
+  const file = crypto.randomUUID() + ".jpg";
+  const path = "owner/entry/" + file;
+  const media = [
+    path,
+    "other/entry/" + file,
+    "owner/other/" + file,
+    "owner/entry/../" + file,
+    path + ".html",
+    path + ".mp4",
+  ].map((path) => ({ path, group: "gallery" }));
+  assert.deepEqual(assets({ ...vendor, details: { media } }), [
+    { path, group: "gallery" },
+  ]);
+});
+test("public portfolio links use HTTPS and omit embedded credentials", () => {
+  assert.equal(link("javascript:void(0)"), null);
+  assert.equal(link("https://user@example.org"), null);
+  assert.equal(link("https://example.org/"), "https://example.org/");
+});

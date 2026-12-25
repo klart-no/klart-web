@@ -162,8 +162,8 @@ export default function SignupWizard({
           <p className="my-4">
             Vi har mottatt opplysningene dine. Profilen er ikke offentlig ennå.
           </p>
-          <a href="/leverandor" className="underline">
-            Tilbake til leverandørsiden
+          <a href="/leverandor/min-bedrift" className="underline">
+            Følg status i Min bedrift →
           </a>
         </section>
       ) : (

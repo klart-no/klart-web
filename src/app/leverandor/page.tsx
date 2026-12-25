@@ -3,6 +3,12 @@ export const metadata = { title: "Bli leverandør | NordicOccasions" };
 export default function Supplier() {
   return (
     <section className="mx-auto max-w-4xl py-8">
+      <a
+        className="mb-5 inline-block rounded-full border border-stone-300 bg-white px-5 py-3"
+        href="/leverandor/min-bedrift"
+      >
+        Min bedrift · Logg inn og administrer profil →
+      </a>
       <p className="text-sm tracking-widest text-gold-700 uppercase">
         For leverandører
       </p>
