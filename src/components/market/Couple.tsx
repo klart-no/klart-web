@@ -1,3 +1,6 @@
+import RequestWizard from "./RequestWizard";
+import { Comparison } from "./Breakdown";
+import { evaluateOffer, type Details, type Line } from "@/lib/market";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { category, quotes, updateQuote, type Quote } from "@/lib/budget";
@@ -32,6 +35,14 @@ function examples(r: Brief): RequestRow {
     bids: ["Eksempel A", "Eksempel B"].map((name, i) => ({
       name,
       id: crypto.randomUUID(),
+      lines: [
+        ...(r.details?.requirements || []).map((v, j): Line => ({
+          name: v.name,
+          state: i || j === 0 ? "included" : "extra",
+          price: i || j === 0 ? 0 : 1200,
+        })),
+        { name: "Ekstra time", state: "extra" as const, price: 1500 },
+      ],
       fixed: i ? 24500 : 21000,
       per: 0,
       email: "",
@@ -55,9 +66,13 @@ export default function Couple({
   const [rows, set] = useState<RequestRow[]>([]),
     [working, wait] = useState(true),
     [notice, tell] = useState(""),
-    [kind, choose] = useState(initial);
+    [selected, pick] = useState<Record<string, string[]>>({});
   const manage = useCallback(
-    async (action: string, payload: Record<string, string> = {}) => {
+    async (
+      action: string,
+      payload: Record<string, string> = {},
+      details?: Details,
+    ) => {
       wait(true);
       tell("");
       try {
@@ -68,6 +83,7 @@ export default function Couple({
           if (action === "publish") {
             const r: Brief = {
               id: crypto.randomUUID(),
+              details,
               area: payload.area,
               kind: payload.kind as Service,
               day: payload.day,
@@ -92,7 +108,7 @@ export default function Couple({
         } else {
           const { data, error } = await createClient().rpc("no_market_manage", {
             action,
-            payload,
+            payload: { ...payload, details },
           });
           if (error) {
             tell(
@@ -125,15 +141,45 @@ export default function Couple({
   useEffect(() => {
     void manage("list");
   }, [manage]);
-  // Visiting a request for another service must not carry over consent.
+  // Budget imports survive reloads. Uncommitted comparison choices are temporary.
+  const savedSelections: Record<string, string[]> = Object.fromEntries(
+    w.costs.flatMap((c) =>
+      quotes(c).map((q) => [q.id, q.supplements?.map((x) => x.name) ?? []]),
+    ),
+  );
+  const choices = { ...savedSelections, ...selected };
   const locked = busy || working;
-  const open = rows.some((r) => r.active && r.kind === kind);
+
   async function add(
     r: RequestRow,
     b: RequestRow["bids"][number],
     index: number,
   ) {
+    const choice = evaluateOffer(
+      r.details?.requirements || [],
+      b.lines || [],
+      choices[b.id] || [],
+    );
+    const previous = w.costs.findIndex((c) =>
+      quotes(c).some((q) => q.id === b.id),
+    );
+    if (previous >= 0) {
+      const old = quotes(w.costs[previous]).find((q) => q.id === b.id)!;
+      if (
+        old.status === "booked" ||
+        !confirm(
+          "Erstatte den importerte kopien, inkludert egne endringer, med dette utvalget?",
+        )
+      )
+        return;
+      index = previous;
+    }
     const quote: Quote = {
+      supplements: choice.extras.map((l) => ({
+        name: l.name,
+        fixed: l.price,
+        per: 0,
+      })),
       id: b.id,
       name: b.name,
       phone: "",
@@ -144,10 +190,9 @@ export default function Couple({
       per: b.per,
       notes:
         b.included +
-        " · Utenom: " +
-        b.excluded +
         " · Gyldig til " +
-        b.valid_until,
+        b.valid_until +
+        (choice.complete ? "" : " · Mangler krav – kontroller leveransen"),
       excluded: b.excluded,
       source: "NordicOccasions",
       validUntil: b.valid_until,
@@ -176,167 +221,19 @@ export default function Couple({
           kontakt.
         </p>
       </div>
-      <form
-        className="panel space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const f = e.currentTarget;
-          const values = Object.fromEntries(new FormData(f)) as Record<
-            string,
-            string
-          >;
-          if (
-            !!values.low !== !!values.high ||
-            (values.high && +values.low >= +values.high)
-          ) {
-            tell(
-              "Oppgi begge beløp med høyest pris sist, eller la begge stå tomme.",
-            );
-            return;
-          }
-          if (await manage("publish", { ...values, day: w.event_date })) {
-            delete f.dataset.draft;
-            f.reset();
-          }
-        }}
-      >
-        <div className="flex flex-wrap justify-between gap-3">
-          <h3 className="text-2xl">Hva trenger dere?</h3>
-          <button type="button" className="minor" onClick={budget}>
-            Til budsjett →
-          </button>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            Tjeneste
-            <select
-              name="kind"
-              value={kind}
-              onChange={(e) => {
-                const f = e.target.form;
-                if (
-                  f?.querySelector("fieldset[data-edited]") &&
-                  !confirm("Bytte tjeneste og tømme skjemaet?")
-                )
-                  return;
-                choose(e.target.value as Service);
-                if (f) delete f.dataset.draft;
-              }}
-            >
-              {Object.entries(services).map(([key, title]) => (
-                <option value={key} key={key}>
-                  {title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Bryllupsdato
-            <input type="date" readOnly value={w.event_date} />
-          </label>
-        </div>
-        {open ? (
-          <p>
-            Dere har en forespørsel her allerede. Lukk den før dere legger ut en
-            ny.
-          </p>
-        ) : (
-          <fieldset
-            onInput={(e) => (e.currentTarget.dataset.edited = "1")}
-            key={kind}
-            disabled={locked}
-            className="space-y-4"
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label>
-                Område (by eller region)
-                <input
-                  required
-                  name="area"
-                  minLength={2}
-                  maxLength={70}
-                  pattern="[^0-9@]+"
-                  placeholder="Stavanger"
-                  defaultValue={w.region}
-                />
-              </label>
-              <label>
-                Omtrent hvor mange gjester?
-                <input
-                  name="guests"
-                  type="number"
-                  min={1}
-                  max={5000}
-                  defaultValue={forecast || ""}
-                  required
-                />
-              </label>
-              <label>
-                Antall timer
-                <input name="hours" type="number" min={1} max={24} required />
-              </label>
-              <label>
-                Hva betyr mest?
-                <select name="priority">
-                  {[
-                    "Mest for pengene",
-                    "Kvalitet",
-                    "Pris",
-                    "Åpen for forslag",
-                  ].map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Fra kr (valgfritt)
-                <input name="low" type="number" min={0} max={99999999} />
-              </label>
-              <label>
-                Til kr (valgfritt)
-                <input name="high" type="number" min={1} max={100000000} />
-              </label>
-              <label>
-                Tilbudsfrist
-                <input
-                  type="date"
-                  required
-                  name="expires"
-                  min={today()}
-                  max={w.event_date}
-                />
-              </label>
-            </div>
-            <label>
-              Behov og ønsker
-              <textarea
-                name="needs"
-                required
-                minLength={3}
-                maxLength={600}
-                placeholder="Tidspunkt, stil, utstyr og eventuelle tillegg"
-              />
-            </label>
-            <p className="text-sm">
-              Oppgi kun praktiske behov. Unngå navn, adresser, kontaktinfo og
-              personlige opplysninger. Vi deler ikke gjestelisten,
-              totalbudsjettet eller andre tilbud. Ved endringer i behov eller
-              antall må dere lukke og legge ut på nytt. De som har sendt tilbud,
-              beholder dato, område og antall i tilbudshistorikken frem til dere
-              sletter forespørselen.
-            </p>
-            <label className="choice">
-              <input type="checkbox" name="consent" required value="yes" />
-              {demo
-                ? "Vis fiktive tilbud i demoen."
-                : "Jeg godkjenner at opplysningene i skjemaet vises til godkjente leverandører frem til fristen eller til vi lukker forespørselen."}
-            </label>
-            <button className="primary">
-              {demo ? "Prøv med eksempeltilbud" : "Publiser forespørsel"}
-            </button>
-          </fieldset>
-        )}
-      </form>
+      <button className="minor" onClick={budget}>
+        Til budsjett →
+      </button>
+      <RequestWizard
+        key={w.event_date}
+        initial={initial}
+        demo={demo}
+        w={w}
+        forecast={forecast}
+        locked={locked}
+        active={rows.filter((r) => r.active).map((r) => r.kind)}
+        publish={(values, details) => manage("publish", values, details)}
+      />
       <div className="flex justify-between gap-2">
         <h3 className="text-2xl">Deres forespørsler</h3>
         <button
@@ -384,6 +281,21 @@ export default function Couple({
               Slett
             </button>
           </div>
+          <Comparison
+            r={r}
+            selected={choices}
+            toggle={(id, name) =>
+              pick((old) => {
+                const values = old[id] ?? savedSelections[id] ?? [];
+                return {
+                  ...old,
+                  [id]: values.includes(name)
+                    ? values.filter((n) => n !== name)
+                    : [...values, name],
+                };
+              })
+            }
+          />
           <div className="grid gap-3 lg:grid-cols-2">
             {r.bids.map((b) => {
               const imported = w.costs.some((c) =>
@@ -409,6 +321,22 @@ export default function Couple({
                       Kontakt {b.name} via e-post →
                     </a>
                   )}
+                  {imported &&
+                    b.valid_until >= today() &&
+                    r.day === w.event_date &&
+                    !w.costs.some((c) =>
+                      quotes(c).some(
+                        (q) => q.id === b.id && q.status === "booked",
+                      ),
+                    ) && (
+                      <button
+                        className="minor block"
+                        disabled={locked}
+                        onClick={() => add(r, b, -1)}
+                      >
+                        Importer på nytt med valgte tillegg
+                      </button>
+                    )}
                   {imported ? (
                     <button className="minor" onClick={budget}>
                       Lagt til · Se i budsjett →

@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write src",
-    "test": "node --experimental-strip-types --no-warnings --test tests/floor.test.ts tests/invitations.test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test tests/floor.test.ts tests/invitations.test.ts tests/market.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
