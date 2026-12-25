@@ -11,6 +11,7 @@ export type Quote = {
   extra: number;
   source?: string;
   confirmedFree?: boolean;
+  validUntil?: string;
   excluded?: string;
   outside?: string;
   capacity?: number;
@@ -128,11 +129,20 @@ export function amount(c: Cost, n: number) {
   const v = effective(c);
   return v.fixed + v.per * n;
 }
+export function expired(q: Quote) {
+  return (
+    !!q.validUntil &&
+    q.validUntil <
+      new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Oslo" })
+  );
+}
 export function savings(c: Cost, n: number) {
   const base = amount(c, n);
   return quotes(c).reduce(
     (best, q) =>
       q.status === "quoted" &&
+      !expired(q) &&
+      (!q.validUntil || q.verified) &&
       (!["venue", "food", "drinks", "catering"].includes(category(c)) ||
         q.verified) &&
       (!q.capacity || n <= q.capacity) &&

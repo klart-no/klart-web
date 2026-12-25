@@ -515,6 +515,7 @@ export default function Planner({ configured }: { configured: boolean }) {
             onClick={() => {
               if (confirm("Tilbakestille demoen?")) {
                 localStorage.removeItem(demoKey);
+                localStorage.removeItem("no-market-demo");
                 localStorage.removeItem("nordic-album-demo");
                 clearDrafts();
                 setOwner("");

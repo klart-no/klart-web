@@ -1,3 +1,5 @@
+import Couple from "@/components/market/Couple";
+import type { Service } from "@/components/market/shared";
 import RunSheet from "./RunSheet";
 import Timeline from "./Timeline";
 import { people } from "@/lib/floor";
@@ -51,6 +53,7 @@ const pages = [
   "Mine leverandører",
   "Kjøreplan",
   "SMS og e-post",
+  "Åpen for tilbud",
 ];
 export default function Board({
   actor,
@@ -65,6 +68,7 @@ export default function Board({
   const [tab, showTab] = useState(
     () => pages.find((_, i) => location.hash === "#plan-" + i) || pages[0],
   );
+  const [service, setService] = useState<Service>("dj");
   const [group, groupBy] = useState("");
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter((c): c is string => !!c)),
@@ -450,7 +454,7 @@ export default function Board({
   const sections: [string, number[]][] = [
     ["Planlegging", [0, 3, 11, 9]],
     ["Gjester", [1, 5, 12, 6, 8]],
-    ["Bryllupet", [2, 10, 7, 4]],
+    ["Bryllupet", [2, 13, 10, 7, 4]],
   ];
   return (
     <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[192px_minmax(0,1fr)]">
@@ -745,6 +749,25 @@ export default function Board({
             {list}
           </div>
         )}
+        {tab === pages[13] &&
+          (demo || w.owner_id === actor ? (
+            <Couple
+              key={w.owner_id || "demo"}
+              initial={service}
+              w={w}
+              demo={demo}
+              busy={busy}
+              save={save}
+              forecast={forecast}
+              budget={() => setTab(pages[2])}
+            />
+          ) : (
+            <p className="panel">
+              Bare eieren av bryllupet kan publisere og administrere
+              forespørsler. Tilbud som er lagt til i budsjettet, er synlige for
+              begge.
+            </p>
+          ))}
         {(tab === pages[2] || tab === pages[10]) && (
           <Budget
             key={tab}
@@ -754,6 +777,10 @@ export default function Board({
             yes={yes}
             pending={pending}
             save={save}
+            market={(kind) => {
+              setService(kind);
+              setTab(pages[13]);
+            }}
             suppliers={tab === pages[10]}
             go={() => setTab(tab === pages[2] ? pages[10] : pages[2])}
           />
