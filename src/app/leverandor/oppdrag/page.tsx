@@ -6,6 +6,12 @@ export const metadata = {
 export default function Page() {
   return (
     <section className="planner mx-auto max-w-5xl space-y-5 py-8">
+      <a
+        className="mb-5 inline-block rounded-full border border-stone-300 bg-white px-5 py-3"
+        href="/leverandor/min-bedrift"
+      >
+        Min bedrift · Logg inn og administrer profil →
+      </a>
       <header className="rounded-3xl bg-navy-900 p-8 text-white">
         <p className="eyebrow text-gold-200">
           For leverandører · Gratis i lanseringsperioden

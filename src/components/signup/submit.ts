@@ -7,9 +7,15 @@ export async function submit(
   owner: string,
   id: string,
   progress: (s: string) => void,
+  retained: { group: string; path: string }[] = [],
+  version?: string,
 ) {
   const row = profile(form, kind),
-    files = media(form, kind);
+    files = media(
+      form,
+      kind,
+      retained.map((f) => f.group),
+    );
   const db = createClient();
   const {
     data: { user },
@@ -26,7 +32,8 @@ export async function submit(
       .maybeSingle();
   const previous = await find();
   if (previous.error) throw Error("Kunne ikke hente profilstatus. Prøv igjen.");
-  if (previous.data?.status === "pending") return;
+  if (version && !previous.data) throw Error("Profilen finnes ikke lenger.");
+  if (!version && previous.data?.status === "pending") return;
   if (previous.data && previous.data.status !== "draft")
     throw Error("Profilen er allerede behandlet.");
   if (files.length && !(await fetch("/api/leverandor", { method: "POST" })).ok)
@@ -34,16 +41,18 @@ export async function submit(
       "Kunne ikke åpne mediebiblioteket. Sjekk innloggingen og prøv igjen.",
     );
   const base = { ...row, contact_email: user.email };
-  const draft = previous.data
-    ? db.from("listings").update(base).eq("id", id).eq("status", "draft")
-    : db.from("listings").insert({
-        ...base,
-        id,
-        owner_user_id: owner,
-        status: "draft",
-        slug: (kind === "dj" ? "dj" : "fotograf") + "-" + id,
-      });
-  if ((await draft.select("id").single()).error)
+  const draft = version
+    ? null
+    : previous.data
+      ? db.from("listings").update(base).eq("id", id).eq("status", "draft")
+      : db.from("listings").insert({
+          ...base,
+          id,
+          owner_user_id: owner,
+          status: "draft",
+          slug: (kind === "dj" ? "dj" : "fotograf") + "-" + id,
+        });
+  if (draft && (await draft.select("id").single()).error)
     throw Error(
       "Kunne ikke lagre profilen. Sjekk opplysningene og prøv igjen.",
     );
@@ -74,20 +83,21 @@ export async function submit(
     );
   }
   progress("Sender til godkjenning …");
-  const result = await db
+  const update = db
     .from("listings")
     .update({
+      ...base,
       details: {
         ...row.details,
-        media: entries,
+        media: [...retained, ...entries],
         consent_at: new Date().toISOString(),
       },
       status: "pending",
     })
     .eq("id", id)
-    .eq("status", "draft")
-    .select("id")
-    .single();
+    .eq("status", "draft");
+  if (version) update.eq("updated_at", version);
+  const result = await update.select("id").single();
   if (result.error) {
     const check = await find();
     if (check.data?.status === "pending") return;

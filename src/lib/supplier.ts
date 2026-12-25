@@ -10,15 +10,18 @@ export const types: Record<string, string> = {
   "video/webm": "webm",
 };
 export type Kind = "dj" | "photographer";
-export function media(form: HTMLFormElement, kind: Kind) {
+export function media(form: HTMLFormElement, kind: Kind, kept: string[] = []) {
   const limits = kind === "dj" ? [1, 10, 3] : [1, 150, 6];
   return Array.from(
     form.querySelectorAll<HTMLInputElement>("input[type=file]"),
   ).flatMap((input, i) => {
     const files = Array.from(input.files ?? []);
-    if (files.length > limits[i])
+    const count =
+      files.length +
+      kept.filter((g) => g === ["profile", "gallery", "video"][i]).length;
+    if (count > limits[i])
       throw Error("Velg maksimalt " + limits[i] + " filer i dette feltet.");
-    if (i === 1 && kind === "photographer" && files.length < 20)
+    if (i === 1 && kind === "photographer" && count < 20)
       throw Error("Velg minst 20 porteføljebilder.");
     return files.map((file) => {
       if (
@@ -70,12 +73,25 @@ export function profile(form: HTMLFormElement, kind: Kind) {
           "about",
           "included",
           "consent",
+          "password",
+          "email",
+          "calendarUrl",
+          "keep",
+          "tags",
         ].includes(key),
     ),
   );
   const tags = Array.from(
     form.querySelectorAll("button[aria-pressed=true]"),
     (b) => b.textContent,
+  );
+  tags.push(
+    ...data
+      .getAll("tags")
+      .map(String)
+      .flatMap((v) => v.split(","))
+      .map((s) => s.trim())
+      .filter(Boolean),
   );
   return {
     kind,
