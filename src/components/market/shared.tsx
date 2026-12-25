@@ -1,7 +1,9 @@
+import type { Details, Line } from "@/lib/market";
 import { formatDate, formatNok } from "@/lib/format";
 export const services = { dj: "DJ", photographer: "Fotograf", venue: "Lokale" };
 export type Service = keyof typeof services;
 export type Brief = {
+  details?: Details;
   id: string;
   kind: Service;
   area: string;
@@ -15,6 +17,7 @@ export type Brief = {
   expires: string;
 };
 export type Bid = {
+  lines?: Line[];
   id: string;
   name: string;
   fixed: number;
@@ -29,7 +32,10 @@ export function Summary({ r }: { r: Brief }) {
       <div className="flex flex-wrap justify-between gap-3">
         <div>
           <p className="eyebrow text-gold-700">
-            {services[r.kind]} · #{r.id.slice(0, 8)}
+            {services[r.kind]} ·{" "}
+            {r.id === "forhåndsvisning"
+              ? "Forhåndsvisning"
+              : "#" + r.id.slice(0, 8)}
           </p>
           <h3 className="mt-1 text-2xl">
             {r.area} · {formatDate(r.day)}
@@ -42,9 +48,38 @@ export function Summary({ r }: { r: Brief }) {
         </span>
       </div>
       <p className="text-sm text-stone-600">
-        {r.guests} gjester · {r.hours} timer · {r.priority} · Tilbudsfrist{" "}
-        {formatDate(r.expires)}
+        {r.guests} gjester · {r.details?.time || r.hours + " timer"} ·{" "}
+        {r.priority} · Tilbudsfrist {formatDate(r.expires)}
       </p>
+      {r.details && (
+        <div className="space-y-2 text-sm">
+          <p>{r.details.facts.join(" · ")}</p>
+          {(["must", "wish"] as const).map((level) => {
+            const names = r
+              .details!.requirements.filter((v) => v.level === level)
+              .map((v) => v.name);
+            return names.length ? (
+              <div key={level}>
+                <b>{level === "must" ? "Må ha" : "Ønskelig"}</b>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {names.map((n) => (
+                    <span
+                      className={
+                        level === "must"
+                          ? "rounded-xl bg-gold-50 px-3 py-1"
+                          : "rounded-xl bg-stone-100 px-3 py-1"
+                      }
+                      key={n}
+                    >
+                      {n}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null;
+          })}
+        </div>
+      )}
       <p className="whitespace-pre-wrap">{r.needs}</p>
     </div>
   );
@@ -65,6 +100,23 @@ export function Terms({ bid, guests }: { bid: Bid; guests: number }) {
       <p>
         <b>Utenom</b> · {bid.excluded}
       </p>
+      {!!bid.lines?.length && (
+        <details>
+          <summary className="cursor-pointer">
+            Spesifiserte tjenester og tillegg
+          </summary>
+          {bid.lines.map((l) => (
+            <p key={l.name}>
+              {l.name} ·{" "}
+              {l.state === "extra"
+                ? "+" + formatNok(l.price)
+                : l.state === "included"
+                  ? "Inkludert"
+                  : "Tilbys ikke"}
+            </p>
+          ))}
+        </details>
+      )}
       <p>Gyldig til {formatDate(bid.valid_until)}</p>
     </div>
   );

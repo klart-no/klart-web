@@ -1,4 +1,5 @@
 "use client";
+import { Breakdown, readLines } from "./Breakdown";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import StepAccount from "@/components/signup/StepAccount";
@@ -57,6 +58,8 @@ function Dashboard({ account }: { account: string }) {
     [from, start] = useState(""),
     [until, end] = useState(""),
     [kind, choose] = useState(""),
+    [term, findNeed] = useState(""),
+    [timing, byTime] = useState(""),
     [min, minimum] = useState(""),
     [skip, exclude] = useState<string[]>([]),
     [notice, tell] = useState("");
@@ -84,6 +87,12 @@ function Dashboard({ account }: { account: string }) {
     feed?.requests.filter(
       (r) =>
         (!kind || kind === r.kind) &&
+        (!timing || r.details?.time.startsWith(timing)) &&
+        (!term.trim() ||
+          [r.needs, ...(r.details?.requirements.map((item) => item.name) || [])]
+            .join(" ")
+            .toLowerCase()
+            .includes(term.trim().toLowerCase())) &&
         r.area.toLowerCase().includes(area.trim().toLowerCase()) &&
         (!from || from <= r.day) &&
         (!until || until >= r.day) &&
@@ -178,6 +187,26 @@ function Dashboard({ account }: { account: string }) {
                     </select>
                   </label>
                   <label>
+                    Søk i krav og ønsker
+                    <input
+                      placeholder="F.eks. drone eller lydanlegg"
+                      value={term}
+                      onChange={(e) => findNeed(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Tidspunkt
+                    <select
+                      value={timing}
+                      onChange={(e) => byTime(e.target.value)}
+                    >
+                      <option value="">Alle tidspunkt</option>
+                      <option>Fast tidspunkt</option>
+                      <option>Fleksibelt</option>
+                      <option>Ikke bestemt</option>
+                    </select>
+                  </label>
+                  <label>
                     Minste oppgitte budsjettramme
                     <input
                       type="number"
@@ -231,6 +260,8 @@ function Dashboard({ account }: { account: string }) {
                     onClick={() => {
                       exclude([]);
                       minimum("");
+                      byTime("");
+                      findNeed("");
                       choose("");
                       start("");
                       end("");
@@ -309,10 +340,19 @@ function BidForm({
         onSubmit={async (e) => {
           e.preventDefault();
           if (busy || !total) return;
-          const values = Object.fromEntries(new FormData(e.currentTarget));
+          const fields = new FormData(e.currentTarget);
+          const values = Object.fromEntries(fields);
+          const lines = readLines(fields, job.details?.requirements || []);
+          if (
+            new Set(lines.map((l) => l.name.toLowerCase())).size !==
+            lines.length
+          ) {
+            show("Bruk et unikt navn for hvert tillegg.");
+            return;
+          }
           if (
             !confirm(
-              "Sende tilbud på " +
+              "Sende tilbud med grunnpris på " +
                 formatNok(total) +
                 " til bryllup #" +
                 job.id.slice(0, 8) +
@@ -324,7 +364,7 @@ function BidForm({
           show("");
           try {
             const { error } = await createClient().rpc("no_market_bid", {
-              payload: { ...values, request: job.id },
+              payload: { ...values, lines, request: job.id },
             });
             if (error) throw error;
             done();
@@ -391,8 +431,9 @@ function BidForm({
           Hva kommer i tillegg? Skriv «Ingen» hvis alt er inkludert.
           <textarea name="excluded" required maxLength={400} />
         </label>
+        <Breakdown requirements={job.details?.requirements || []} />
         <p className="rounded-xl bg-gold-50 p-4 font-semibold">
-          {formatNok(total)} for {job.guests} gjester
+          Grunnpris uten tillegg ·{formatNok(total)} for {job.guests} gjester
         </p>
         <label className="choice">
           <input type="checkbox" required name="consent" value="yes" />
