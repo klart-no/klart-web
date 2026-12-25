@@ -1,7 +1,9 @@
+import { services, type Service } from "@/components/market/shared";
 import Offers, { CostCategory, PackageFields, readPackage } from "./Offers";
 import { useState } from "react";
 import { type Wedding, type Cost } from "@/lib/wedding";
 import {
+  expired,
   amount,
   category,
   categories,
@@ -31,6 +33,7 @@ type Props = {
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
   suppliers: boolean;
+  market: (kind: Service) => void;
   go: () => void;
 };
 type Entry = {
@@ -171,6 +174,7 @@ export default function Budget({
   busy,
   save,
   suppliers,
+  market,
   go,
 }: Props) {
   const forecast = Math.max(yes, w.estimate || yes + pending);
@@ -332,6 +336,9 @@ export default function Budget({
         </div>
       </section>
       <div className="flex flex-wrap items-center gap-4">
+        <button className="primary" onClick={() => market("dj")}>
+          Åpen for tilbud →
+        </button>
         <button className="secondary" onClick={go}>
           {suppliers ? "Åpne budsjett →" : "Mine leverandører →"}
         </button>
@@ -394,6 +401,7 @@ export default function Budget({
                 fixed: Number(val("fixed")),
                 per: Number(val("per")),
                 extra: Number(val("extra")),
+                validUntil: edit.q?.validUntil,
                 source: edit.q?.source || edit.seed?.source,
               };
               if (q.status === "booked" && !priced(q)) {
@@ -843,6 +851,14 @@ export default function Budget({
               >
                 Rediger post
               </button>
+              {Object.hasOwn(services, category(c)) && (
+                <button
+                  className="minor"
+                  onClick={() => market(category(c) as Service)}
+                >
+                  Be om alternative tilbud →
+                </button>
+              )}
               <button
                 className="minor"
                 onClick={() => start({ mode: "quote", index: i })}
@@ -869,6 +885,16 @@ export default function Budget({
                       {q.email} {q.phone}
                     </p>
                     <p className="text-sm text-stone-600">{q.notes}</p>
+                    {q.validUntil &&
+                      !q.verified &&
+                      !expired(q) &&
+                      q.status === "quoted" && (
+                        <p className="text-sm text-gold-700">
+                          Velg «Rediger leverandør» og bekreft vilkår og tillegg
+                          under «Sammenlign tilbud» før dere vurderer
+                          besparelsen.
+                        </p>
+                      )}
                     <div className="mt-2 flex flex-wrap gap-4">
                       <button
                         className="minor"
@@ -908,7 +934,12 @@ export default function Budget({
                   <div className="text-sm sm:text-right">
                     <b>{priced(q) ? nok(price(q, n)) : "Pris mangler"}</b>
                     <p>Inkl. {nok(q.extra)} i tillegg</p>
+                    {expired(q) && q.status === "quoted" && (
+                      <p>Tilbudet er utløpt</p>
+                    )}
                     {q.status === "quoted" &&
+                      !expired(q) &&
+                      (!q.validUntil || q.verified) &&
                       (!["food", "venue", "drinks", "catering"].includes(
                         category(c),
                       ) ||

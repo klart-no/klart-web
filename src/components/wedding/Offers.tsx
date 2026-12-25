@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  expired,
   category,
   quotes,
   price,
@@ -193,7 +194,9 @@ export default function Offers({ costs, n }: { costs: Cost[]; n: number }) {
   const ready =
     first &&
     second &&
-    pair.every(({ q }) => priced(q) && q.verified && q.notes.trim());
+    pair.every(
+      ({ q }) => !expired(q) && priced(q) && q.verified && q.notes.trim(),
+    );
   const cross = ready ? crossover(first.q, second.q) : null;
   const valid = (q: Quote, num: number) => !q.capacity || num <= q.capacity;
   const scenarios = [
@@ -222,11 +225,13 @@ export default function Offers({ costs, n }: { costs: Cost[]; n: number }) {
             b("");
           }}
         >
-          {["venue", "food", "drinks", "catering"].map((k) => (
-            <option key={k} value={k}>
-              {categories[k]}
-            </option>
-          ))}
+          {["venue", "dj", "photographer", "food", "drinks", "catering"].map(
+            (k) => (
+              <option key={k} value={k}>
+                {categories[k]}
+              </option>
+            ),
+          )}
         </select>
       </div>
       <p className="text-sm">
@@ -290,9 +295,9 @@ export default function Offers({ costs, n }: { costs: Cost[]; n: number }) {
                 )}
               </p>
             )}
-            {(!q.verified || !q.notes.trim() || !priced(q)) && (
+            {(expired(q) || !q.verified || !q.notes.trim() || !priced(q)) && (
               <p className="text-amber-900">
-                Mangler pris, innhold eller bekreftelse
+                Sjekk gyldighet, pris, innhold og bekreftelse
               </p>
             )}
           </div>

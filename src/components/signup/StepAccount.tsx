@@ -2,8 +2,10 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
-export default function StepAccount() {
-  const [signup, toggle] = useState(true),
+export default function StepAccount({
+  loginFirst = false,
+}: { loginFirst?: boolean } = {}) {
+  const [signup, toggle] = useState(!loginFirst),
     [busy, setBusy] = useState(false),
     [notice, show] = useState("");
   return (

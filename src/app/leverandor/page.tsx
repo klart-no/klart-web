@@ -11,6 +11,23 @@ export default function Supplier() {
         Opprett en konto eller logg inn. Legg inn priser, erfaring og bilder, og
         se gjennom profilen før du sender den til godkjenning.
       </p>
+      <Link
+        href="/leverandor/oppdrag"
+        className="mb-6 flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-navy-900 p-7 text-white"
+      >
+        <div>
+          <p className="text-sm text-gold-200">
+            Gratis i lanseringsperioden · Ingen provisjon
+          </p>
+          <h2 className="my-2 text-3xl">Kommende bryllup</h2>
+          <p>
+            Med godkjent profil kan du finne oppdrag og sende private tilbud.
+          </p>
+        </div>
+        <strong className="rounded-full bg-gold-100 px-5 py-3 text-navy-900">
+          Se oppdrag →
+        </strong>
+      </Link>
       <div className="grid gap-5 sm:grid-cols-2">
         {[
           [
