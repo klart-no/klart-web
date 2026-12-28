@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write src",
+    "db:push": "supabase db push --remote",
     "test": "node --experimental-strip-types --no-warnings --test tests/floor.test.ts tests/invitations.test.ts tests/market.test.ts tests/planner.test.ts tests/diagnostics.test.ts"
   },
   "dependencies": {
@@ -29,6 +30,7 @@
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "prettier": "^3.10.1",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

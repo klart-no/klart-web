@@ -4,6 +4,8 @@
 
 The 18 migration files include the two original marketplace migrations reconstructed from the project's schema history. For a blank disposable Supabase target, provision managed Auth and Storage, then apply the files in filename order. Never replay migrations against an existing database by filename alone. The first two files map to original versions 20261206122248 and 20261206131101. The live history uses different timestamps for later files too. Follow the [recovery guide](../ops/recovery/README.md) and compare definitions before upgrades.
 
+`npm run db:push` runs `supabase db push --remote` (after `npx supabase login` and `npx supabase link --project-ref <ref>`). It always targets the linked project, so check which project is linked first. On an existing project it currently stops with a version mismatch: the live history records most migrations under 14-digit timestamps while the files here use 12-digit versions. Use it on an empty project only, until that is reconciled.
+
 ### Baseline checks
 
 Run the following read-only checks as the migration operator after the first two migrations on a fresh installation.
