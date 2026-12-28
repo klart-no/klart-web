@@ -2,6 +2,8 @@
  * Never pass request bodies, URLs, account identifiers, exceptions or form values to the logger.
  */
 export const messages = {
+  "PRIV-001":
+    "Handlingen kunne ikke bekreftes. Last inn siden på nytt og kontroller hva som er lagret.",
   "AUTH-001": "Kunne ikke opprette konto. Sjekk e-post og passord.",
   "AUTH-002": "Kunne ikke logge inn. Sjekk at e-postadressen er bekreftet.",
   "AUTH-003": "Kunne ikke tilbakestille passordet. Be om en ny lenke.",

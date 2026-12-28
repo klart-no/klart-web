@@ -236,3 +236,46 @@ test("album access includes its last day and preserves undated albums", () => {
     false,
   );
 });
+
+import { privacyAction, ownedPhotos } from "../src/lib/privacy.ts";
+test("privacy requests must match the active account and confirm the exact deletion", () => {
+  const request = {
+    account: "owner",
+    password: "example",
+    action: "wedding",
+    confirmation: "SLETT BRYLLUP",
+    revision: 0,
+  };
+  assert.ok(privacyAction(request, "owner"));
+  assert.equal(privacyAction(request, "partner"), null);
+  assert.equal(privacyAction({ ...request, action: "account" }, "owner"), null);
+  assert.equal(privacyAction({ ...request, password: "" }, "owner"), null);
+  assert.equal(
+    privacyAction({ ...request, revision: undefined }, "owner"),
+    null,
+  );
+  assert.equal(
+    privacyAction(
+      { ...request, action: "account", confirmation: "SLETT KONTO" },
+      "owner",
+    )?.action,
+    "account",
+  );
+  assert.equal(
+    privacyAction({ account: "other", action: "export" }, "owner"),
+    null,
+  );
+});
+test("photo cleanup is scoped to the owner's two album directories", () => {
+  assert.equal(
+    ownedPhotos(["abc/shared/001.jpg", "abc/pending/001.jpg"], "abc"),
+    true,
+  );
+  for (const path of [
+    "def/shared/001.jpg",
+    "abc/shared/../001.jpg",
+    "abc/other/001.jpg",
+    "abc/shared/001.png",
+  ])
+    assert.equal(ownedPhotos([path], "abc"), false);
+});
