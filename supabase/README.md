@@ -2,11 +2,11 @@
 
 ## Installation and upgrades
 
-The 14 project migrations extend an existing marketplace. They cannot bootstrap a blank PostgreSQL database by themselves. For a new deployment, provision Supabase Auth and Storage first, then restore the original reviewed marketplace schema and grants (listings and listings_grants) from the project schema backup or the original migration archive. Those two baseline migrations are external to this repository. Restore schema only in a disposable test project. Do not import customer data. If the baseline is missing, stop before running supplier migrations and obtain the original schema from the project owner.
+The 18 migration files include the two original marketplace migrations reconstructed from the project's schema history. For a blank disposable Supabase target, provision managed Auth and Storage, then apply the files in filename order. Never replay migrations against an existing database by filename alone. The first two files map to original versions 20261206122248 and 20261206131101. The live history uses different timestamps for later files too. Follow the [recovery guide](../ops/recovery/README.md) and compare definitions before upgrades.
 
 ### Baseline checks
 
-Run the following read-only checks as the migration operator before a fresh installation.
+Run the following read-only checks as the migration operator after the first two migrations on a fresh installation.
 
 ```sql
 select to_regclass('auth.users'), to_regprocedure('auth.uid()'),
@@ -32,6 +32,7 @@ Require all three roles and all objects. A missing enum may cause signature look
 
 Compare the target's applied migrations with the SQL files before upgrading. Apply only missing changes in filename order. If migration timestamps differ, compare the actual definitions before marking any migration applied. Never replay all scripts on a populated project.
 
+0. 202612060001 and 202612060002 install listings and API grants.
 1. 202612220001 and 202612220002 create planner records, owner policies and studio fields.
 2. 202612220003 and 202612220004 install supplier media policies and correct the storage path reference.
 3. 202612230001 adds partner access, RSVP revisions, dietary sharing and editorial checks.
@@ -43,7 +44,9 @@ Compare the target's applied migrations with the SQL files before upgrading. App
 9. 202612250004 adds supplier review history, administrator membership and versioned moderation decisions.
 10. 202612280001 allows an undecided wedding date and records skipped supplier categories.
 
-Use all six scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
+11. 202612280002 and 202612280003 install album expiration, privacy controls and restricted server grants.
+
+Use all seven scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
 
 After installation run tests/member_slots.sql on the disposable project. It creates synthetic records inside a transaction, checks same-name reordering and attendance changes, then rolls back. Confirm no_identity exists on public.no_guests and the test finishes without an exception. Use two test accounts for the access checks below. Keep invitation sending disabled. A successful isolated SQL test does not check email redirects, Storage or the real marketplace baseline.
 
