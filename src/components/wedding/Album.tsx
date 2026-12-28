@@ -240,7 +240,7 @@ export function Gallery({
                     a.click();
                   }}
                 >
-                  Last ned QR
+                  Last ned QR-kode
                 </button>
                 <a
                   className="minor"
@@ -248,7 +248,7 @@ export function Gallery({
                   rel="noreferrer"
                   href={url}
                 >
-                  Åpne som gjest
+                  Se album som gjest
                 </a>
                 <button
                   className="minor"
@@ -257,7 +257,7 @@ export function Gallery({
                       await navigator.clipboard.writeText(url);
                       tell("Lenken er kopiert.");
                     } catch {
-                      tell("Åpne som gjest og kopier adressen.");
+                      tell("Se album som gjest og kopier adressen.");
                     }
                   }}
                 >
@@ -280,8 +280,7 @@ export function Gallery({
           return group.length ? (
             <section key={String(pending)}>
               <h3 className="mb-3 text-xl">
-                {pending ? "Venter på godkjenning" : "Delte bilder"} ·{" "}
-                {group.length}
+                {pending ? "Godkjenn bilder" : "Delte bilder"} · {group.length}
               </h3>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
                 {group.map((p, i) => (
@@ -300,6 +299,38 @@ export function Gallery({
                     </button>
                     {owner && (
                       <div className="flex flex-wrap justify-around gap-3 p-3">
+                        <button
+                          className="minor"
+                          disabled={busy}
+                          onClick={async () => {
+                            working(true);
+                            fail("");
+                            try {
+                              const res = await fetch(p.url);
+                              if (!res.ok) throw Error();
+                              const a = document.createElement("a");
+                              const objectUrl = URL.createObjectURL(
+                                await res.blob(),
+                              );
+                              a.href = objectUrl;
+                              a.download =
+                                p.name.split("/").pop() || "bryllup.jpg";
+                              a.click();
+                              setTimeout(
+                                () => URL.revokeObjectURL(objectUrl),
+                                30000,
+                              );
+                            } catch {
+                              fail(
+                                "Oppdater albumet og prøv å laste ned bildet på nytt.",
+                              );
+                            } finally {
+                              working(false);
+                            }
+                          }}
+                        >
+                          Last ned bilde
+                        </button>
                         {pending && (
                           <button
                             disabled={busy}

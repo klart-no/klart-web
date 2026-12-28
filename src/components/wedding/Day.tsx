@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { dayOrder } from "@/lib/runSheet";
 import type { Wedding } from "@/lib/wedding";
 export default function Day({
   w,
@@ -8,23 +10,35 @@ export default function Day({
   save: (w: Wedding) => Promise<boolean>;
   busy: boolean;
 }) {
-  const slots = w.program || [];
+  const slots = [...(w.program || [])].sort((a, b) => dayOrder(a.time, b.time));
+  const [edit, setEdit] = useState<number | null>(null);
   return (
     <div className="panel mx-auto max-w-3xl space-y-4">
-      <h2 className="text-3xl">Program for dagen</h2>
+      <p className="eyebrow">Synlig for gjestene</p>
+      <h2 className="text-3xl">Program for gjestene</h2>
       <p className="text-sm">
-        Lag en personlig bryllupsside med dagens program. Endringer vises
-        direkte på alle invitasjonene.
+        Lagrede tider vises på invitasjonene og i den private kjøreplanen. Legg
+        interne beskjeder i kjøreplanen.
       </p>
       {slots.map((s, i) => (
         <div
           key={i}
           className="flex flex-wrap items-center gap-4 border-b border-stone-200 pb-3"
         >
-          <strong>{s.time}</strong>
+          <strong>
+            {s.time}
+            {s.time < "06:00" ? " (+1 dag)" : ""}
+          </strong>
           <p className="flex-1 wrap-anywhere">{s.title}</p>
           <button
-            disabled={busy}
+            className="minor"
+            disabled={busy || edit !== null}
+            onClick={() => setEdit(i)}
+          >
+            Rediger
+          </button>
+          <button
+            disabled={busy || edit !== null}
             className="minor"
             onClick={() =>
               void save({ ...w, program: slots.filter((_, n) => n !== i) })
@@ -35,6 +49,7 @@ export default function Day({
         </div>
       ))}
       <form
+        key={edit ?? "new"}
         className="grid items-end gap-3 sm:grid-cols-[140px_1fr_auto]"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -48,30 +63,50 @@ export default function Day({
             slot.title &&
             (await save({
               ...w,
-              program: [...slots, slot].sort((a, b) =>
-                a.time.localeCompare(b.time),
+              program: [...slots.filter((_, i) => i !== edit), slot].sort(
+                (a, b) => dayOrder(a.time, b.time),
               ),
             }))
-          )
+          ) {
             form.reset();
+            setEdit(null);
+          }
         }}
       >
         <label>
           Klokkeslett
-          <input type="time" required name="time" />
+          <input
+            type="time"
+            required
+            disabled={busy}
+            defaultValue={edit === null ? "" : slots[edit]?.time}
+            name="time"
+          />
         </label>
         <label>
           Hva skjer?
           <input
             maxLength={160}
             required
+            disabled={busy}
+            defaultValue={edit === null ? "" : slots[edit]?.title}
             name="title"
             placeholder="Vielse i Stavanger domkirke"
           />
         </label>
         <button className="primary" disabled={busy}>
-          Legg til
+          {edit === null ? "Legg til" : "Lagre endring"}
         </button>
+        {edit !== null && (
+          <button
+            type="button"
+            className="minor"
+            disabled={busy}
+            onClick={() => setEdit(null)}
+          >
+            Avbryt
+          </button>
+        )}
       </form>
     </div>
   );

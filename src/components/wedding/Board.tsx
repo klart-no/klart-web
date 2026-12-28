@@ -7,7 +7,7 @@ import Kitchen from "./Kitchen";
 import Day from "./Day";
 import Budget from "./Budget";
 import { totalsFor } from "@/lib/budget";
-import { Designer } from "./Stationery";
+
 import Batch from "./Batch";
 import GuestExcel from "./GuestExcel";
 import Album from "./Album";
@@ -317,7 +317,7 @@ export default function Board({
         rank(a) - rank(b) || a.guest_name.localeCompare(b.guest_name, "nb"),
     );
   function openGuest(id: string) {
-    select(id);
+    select(selected === id ? "" : id);
     setTab(pages[1]);
   }
   const list = (
@@ -358,129 +358,115 @@ export default function Board({
             </select>
           )}
           <p className="self-center text-sm text-stone-600">
-            {visible.length} av {guests.length} husstander
+            {visible.length} av {guests.length} husstander · Tallene over viser
+            personer. Trykk på et navn for detaljer.
           </p>
         </div>
       )}
       {tab === pages[1] && (
-        <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_1.6fr] gap-2 text-xs font-semibold text-stone-600 px-3 py-2 bg-stone-50 rounded-lg">
-          <span>Fullt navn</span>
-          <span>Telefonnummer</span>
-          <span>E-post</span>
+        <div className="hidden md:grid md:grid-cols-[1.2fr_1fr_2fr] gap-3 text-xs font-semibold text-stone-600 px-3 py-2 bg-stone-50 rounded-lg">
+          <span>Navn</span>
+          <span>Svar</span>
+          <span className="grid grid-cols-2">
+            <span>Bord og plass</span>
+            <span>Mat og allergier</span>
+          </span>
         </div>
       )}
       <ul className="divide-y divide-stone-100">
-        {visible.map((g) => (
-          <li key={g.id}>
-            <button
-              type="button"
-              className="flex w-full flex-wrap items-center gap-3 rounded-xl p-3 text-left hover:bg-gold-50"
-              aria-expanded={selected === g.id && tab === pages[1]}
-              onClick={() => openGuest(g.id)}
-            >
-              <span
-                className={
-                  tab === pages[1]
-                    ? "grid w-full gap-2 text-sm sm:grid-cols-[1.2fr_1fr_1.6fr]"
-                    : "contents"
-                }
+        {visible.map((g) => {
+          const seats = chairsFor({ ...w, show_seats: true }, g);
+          return (
+            <li key={g.id}>
+              <button
+                type="button"
+                className="grid grid-cols-[1fr_auto] md:grid-cols-[1.2fr_1fr_2fr] w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-gold-50 text-sm"
+                aria-expanded={selected === g.id}
+                onClick={() => openGuest(g.id)}
               >
-                <span className="min-w-0 flex-1 wrap-anywhere font-medium">
+                <span className="wrap-anywhere font-medium">
+                  {selected === g.id ? "▾ " : "▸ "}
                   {g.guest_name}
-                  <small className="block font-normal text-stone-500">
-                    {g.seats} invitert
-                    {g.attending === null
-                      ? g.reminded_at
+                  <small className="block font-normal text-stone-600">
+                    {g.seats} invitert {g.circle && " · " + g.circle}
+                    {g.attending === null &&
+                      (g.reminded_at
                         ? " · Påminnet " +
                           formatDate(g.reminded_at.slice(0, 10))
                         : g.sent_at
                           ? " · Sendt " + formatDate(g.sent_at.slice(0, 10))
-                          : " · Ikke sendt"
-                      : ""}
+                          : " · Ikke sendt")}
                   </small>
                 </span>
-                {tab === pages[1] && (
-                  <>
-                    <span>{g.phone || "—"}</span>
-                    <span className="break-all">{g.email || "—"}</span>
-                  </>
-                )}
-              </span>
-              <span
-                className={
-                  "rounded-full px-3 py-1.5 text-xs " +
-                  (g.attending === null
-                    ? "bg-amber-50 text-amber-900"
+                <span
+                  className={
+                    "justify-self-start rounded-xl px-2 py-1 text-xs " +
+                    (g.attending === null
+                      ? "bg-amber-50 text-amber-900"
+                      : g.attending
+                        ? "bg-emerald-50 text-emerald-900"
+                        : "bg-rose-50 text-rose-900")
+                  }
+                >
+                  {g.attending === null
+                    ? "Venter"
                     : g.attending
-                      ? "bg-emerald-50 text-emerald-900"
-                      : "bg-rose-50 text-rose-900")
-                }
-              >
-                {g.attending === null
-                  ? "Venter"
-                  : g.attending
-                    ? g.attending +
-                      " kommer" +
-                      (g.attending < g.seats
-                        ? " · " + (g.seats - g.attending) + " kommer ikke"
-                        : "")
-                    : "Avslått"}
-              </span>
-              <span className="text-sm text-gold-700">Åpne →</span>
-              {tab === pages[1] && g.circle && (
-                <span className="rounded-full bg-stone-100 px-3 py-1 text-xs">
-                  {g.circle}
+                      ? g.attending +
+                        " kommer" +
+                        (g.attending < g.seats
+                          ? " · " + (g.seats - g.attending) + " kommer ikke"
+                          : "")
+                      : "Kommer ikke"}
                 </span>
-              )}
-              {tab === pages[1] && !!g.attending && (
-                <span className="basis-full text-xs text-stone-600">
-                  {Array.from({ length: g.attending }, (_, i) => {
-                    const chair = chairsFor({ ...w, show_seats: true }, g).find(
-                      (c) => c.person === i,
-                    );
-                    return (
-                      <span className="mr-4 inline-block" key={i}>
-                        {g.members?.[i]?.name ||
-                          (g.attending === 1
-                            ? g.guest_name
-                            : "Gjest " + (i + 1))}{" "}
-                        ·{" "}
-                        {chair
-                          ? chair.table + " / " + chair.seat
-                          : "Ingen plass"}
-                      </span>
-                    );
-                  })}
+                <span className="col-span-full md:col-span-1 text-xs text-stone-700 space-y-2">
+                  {g.attending ? (
+                    Array.from({ length: g.attending }, (_, i) => {
+                      const chair = seats.find((c) => c.person === i),
+                        m = g.members?.[i];
+                      return (
+                        <span
+                          key={i}
+                          className="grid grid-cols-2 wrap-anywhere"
+                        >
+                          {(g.attending! > 1 ||
+                            (m?.name && m.name !== g.guest_name)) && (
+                            <strong className="col-span-full">
+                              {m?.name || "Gjest " + (i + 1)}
+                            </strong>
+                          )}
+                          <span>
+                            {chair
+                              ? chair.table + " · plass " + chair.seat
+                              : "Ikke plassert"}
+                          </span>
+                          <span>
+                            <span className="md:hidden">Mat · </span>
+                            {m?.consent && (m.allergy || m.diet)
+                              ? [m.allergy, m.diet].filter(Boolean).join(", ")
+                              : "Ingen behov oppgitt"}
+                          </span>
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <span className="hidden md:block">—</span>
+                  )}
                 </span>
+              </button>
+              {guest?.id === g.id && tab === pages[1] && (
+                <InviteCard
+                  key={guest.token}
+                  guest={guest}
+                  wedding={w}
+                  demo={demo}
+                  busy={busy}
+                  change={change}
+                  close={() => select("")}
+                />
               )}
-              {tab === pages[1] && g.message && (
-                <span className="basis-full text-sm italic text-stone-600 wrap-anywhere">
-                  «{g.message}»
-                </span>
-              )}
-              {tab === pages[1] &&
-                !!g.attending &&
-                g.members
-                  ?.slice(0, g.attending)
-                  .some((m) => m.allergy || m.diet) && (
-                  <span className="basis-full text-sm font-medium text-amber-900">
-                    Se Mat og allergier
-                  </span>
-                )}
-            </button>
-            {guest?.id === g.id && tab === pages[1] && (
-              <InviteCard
-                key={guest.token}
-                guest={guest}
-                wedding={w}
-                demo={demo}
-                busy={busy}
-                change={change}
-                close={() => select("")}
-              />
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
       {!guests.length ? (
         <p>Legg til den første gjesten for å lage en invitasjon.</p>
@@ -697,9 +683,6 @@ export default function Board({
         )}
         {tab === pages[9] && <Day w={w} save={save} busy={busy} />}
         {tab === pages[4] && team}
-        {tab === pages[5] && (
-          <Designer w={w} guests={guests} save={save} busy={busy} demo={demo} />
-        )}
         {tab === pages[6] && (
           <FloorPlanner
             wedding={w}
@@ -713,20 +696,20 @@ export default function Board({
           <Album w={w} demo={demo} save={save} busy={busy} />
         )}
         {tab === pages[11] && <RunSheet w={w} save={save} busy={busy} />}
-        {tab === pages[12] &&
-          (!w.event_date ? (
-            datePrompt
-          ) : (
-            <Batch
-              follow={remind}
-              actor={actor}
-              w={w}
-              guests={guests}
-              demo={demo}
-              add={importGuests}
-              busy={busy}
-            />
-          ))}
+        {(tab === pages[5] || tab === pages[12]) && (
+          <Batch
+            designFirst={tab === pages[5]}
+            save={save}
+            datePrompt={datePrompt}
+            follow={remind}
+            actor={actor}
+            w={w}
+            guests={guests}
+            demo={demo}
+            add={importGuests}
+            busy={busy}
+          />
+        )}
         {tab === pages[1] && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-start gap-3">
@@ -757,7 +740,7 @@ export default function Board({
               </details>
               <details className="flex-auto rounded-xl bg-white p-4">
                 <summary className="cursor-pointer font-medium">
-                  Excel · importer eller eksporter
+                  Importer eller eksporter Excel
                 </summary>
                 <GuestExcel
                   guests={guests}
@@ -767,7 +750,7 @@ export default function Board({
                 />
               </details>
               <button className="secondary" onClick={() => setTab(pages[12])}>
-                Send SMS eller e-post →
+                Inviter gjester →
               </button>
             </div>
             {list}

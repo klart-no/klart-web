@@ -229,6 +229,7 @@ export function Designer({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <form
+        data-design-changed={changed || undefined}
         className="panel space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
