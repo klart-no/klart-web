@@ -1,5 +1,12 @@
-import type { Wedding, Cost } from "./wedding";
-import { category, quotes, price, priced, expired } from "./budget.ts";
+/** Derive supplier status and automatic task completion from the same wedding records. */
+import { category, expired, price, priced, quotes } from "./budget.ts";
+import {
+  type Cost,
+  type Wedding,
+  taskId,
+  type Task,
+  type TaskId,
+} from "./wedding.ts";
 
 export const coreSuppliers = [
   "venue",
@@ -10,15 +17,19 @@ export const coreSuppliers = [
   "makeup",
   "flowers",
 ];
-export const bookingTasks: Record<string, string> = {
-  "Velg lokale": "venue",
-  "Finn fotograf": "photographer",
-  "Bestill DJ eller musikere": "dj",
-  "Bestill catering eller buffet": "catering",
-  "Bestill hårstylist": "hair",
-  "Bestill sminkør": "makeup",
-  "Bekreft toastmaster": "toast",
+const bookingTasks: Partial<Record<TaskId, string>> = {
+  venue: "venue",
+  photographer: "photographer",
+  dj: "dj",
+  catering: "catering",
+  hair: "hair",
+  makeup: "makeup",
+  toast: "toast",
 };
+export function bookingKind(task: Task) {
+  const id = taskId(task);
+  return id ? bookingTasks[id] : undefined;
+}
 export function supplierRows(costs: Cost[], skipped: string[] = [], n = 0) {
   const kinds = new Set([
     ...coreSuppliers,
@@ -83,12 +94,13 @@ export function starterCosts(bookings: string[], venue: string): Cost[] {
     ],
   }));
 }
-export function alreadyPlanned(w: Wedding, name: string) {
-  if (name === "Sett bryllupsdato") return !!w.event_date;
-  if (name === "Sett totalbudsjett") return w.budget > 0;
-  if (name === "Sett svarfrist (RSVP)") return !!w.deadline;
-  if (name === "Registrer antall gjester") return !!w.estimate;
-  const kind = bookingTasks[name];
+export function alreadyPlanned(w: Wedding, task: Task) {
+  const id = taskId(task);
+  if (id === "date") return !!w.event_date;
+  if (id === "budget") return w.budget > 0;
+  if (id === "deadline") return !!w.deadline;
+  if (id === "guestCount") return !!w.estimate;
+  const kind = bookingKind(task);
   return (
     !!kind &&
     w.costs.some(

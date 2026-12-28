@@ -1,3 +1,4 @@
+/** Update wedding details and recalculate eligible checklist deadlines after date changes. */
 import { regions } from "@/data/regions";
 import { rescheduleTasks, today, type Wedding } from "@/lib/wedding";
 export default function Settings({

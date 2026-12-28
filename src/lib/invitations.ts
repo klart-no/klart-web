@@ -1,3 +1,4 @@
+/** Shared client and API rules for recipient identity, message text and the per-batch limit. */
 import type { Guest, Wedding } from "./wedding";
 export type Channel = "sms" | "email";
 export function recipient(g: Pick<Guest, "phone" | "email">, channel: Channel) {

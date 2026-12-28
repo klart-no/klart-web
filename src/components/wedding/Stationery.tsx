@@ -1,3 +1,4 @@
+/** Render invitations and printable QR cards. Local design drafts are separate from the saved guest view. */
 import { type Wedding, type Design, type Guest } from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";

@@ -1,3 +1,4 @@
+/** Resolve a shared kitchen link through no_kitchen and project meal needs and seat information. */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { meals, serviceMap } from "@/lib/wedding";
 export async function POST(req: Request) {

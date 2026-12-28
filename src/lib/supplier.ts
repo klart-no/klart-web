@@ -1,3 +1,4 @@
+/** Validate supplier profiles and media before a listing draft is submitted for review. */
 export const bucket = "no-supplier-media";
 export const maxBytes = 50 * 1024 * 1024;
 export const types: Record<string, string> = {

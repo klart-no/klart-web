@@ -1,3 +1,4 @@
+/** Coordinate account access and supplier form steps. submit.ts owns the storage and listing writes. */
 "use client";
 import { useState, useRef, useEffect } from "react";
 import ProgressBar from "./ProgressBar";

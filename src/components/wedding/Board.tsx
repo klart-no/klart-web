@@ -1,33 +1,29 @@
+/** Mount one workspace at a time. Save operations stay in the account session above this component. */
 import Couple from "@/components/market/Couple";
-import type { Service } from "@/components/market/shared";
+import Budget from "./Budget";
+import Day from "./Day";
+import Kitchen from "./Kitchen";
 import RunSheet from "./RunSheet";
 import Timeline from "./Timeline";
-import { people } from "@/lib/floor";
-import Kitchen from "./Kitchen";
-import Day from "./Day";
-import Budget from "./Budget";
-import { totalsFor } from "@/lib/budget";
 
-import Batch from "./Batch";
-import GuestExcel from "./GuestExcel";
-import Album from "./Album";
-import FloorPlanner from "./floor/FloorPlanner";
-import NewGuestForm from "./guests/NewGuestForm";
-import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import { pageHash, type PlannerPage } from "@/lib/plannerPages";
+import { createClient } from "@/lib/supabase/client";
 import {
-  chairsFor,
-  taskDone,
-  today,
-  totals,
-  type Plan,
-  type Wedding,
   type Guest,
   type GuestAction,
+  type Plan,
+  type Wedding,
 } from "@/lib/wedding";
-import { formatDate, formatNok } from "@/lib/format";
+import { useEffect, useState } from "react";
+import Album from "./Album";
+import Batch from "./Batch";
+import Dashboard from "./Dashboard";
+import FloorPlanner from "./floor/FloorPlanner";
+import GuestList, { useGuestFilters } from "./GuestList";
+import { Navigation, Subnav } from "./Navigation";
 import Settings from "./Settings";
-import InviteCard from "./InviteCard";
+import { useWeddingNavigation } from "./useWeddingNavigation";
+import { weddingProgress } from "./weddingProgress";
 
 type Props = {
   actor: string;
@@ -39,9 +35,6 @@ type Props = {
   change: (g: Guest, action: GuestAction) => Promise<boolean>;
   demo: boolean;
 };
-import { Navigation, Subnav, pages } from "./Navigation";
-import { supplierRows, alreadyPlanned, bookingTasks } from "@/lib/planning";
-import { createClient } from "@/lib/supabase/client";
 export default function Board({
   actor,
   plan: { wedding: w, guests },
@@ -52,17 +45,18 @@ export default function Board({
   change,
   demo,
 }: Props) {
-  const [tab, showTab] = useState(
-    () => pages.find((_, i) => location.hash === "#plan-" + i) || pages[0],
-  );
-  const [service, setService] = useState<Service>();
+  const { tab, showTab, service, remind, panel, dirty, markDirty, setTab } =
+    useWeddingNavigation(busy);
+  const filters = useGuestFilters();
+  const summaryData = weddingProgress(w, guests);
+  const { forecast, yes, pending, entries, dueSoon } = summaryData;
   const [offers, countOffers] = useState(0);
   const canPublish = demo || w.owner_id === actor;
   useEffect(() => {
     if (
       !canPublish ||
       !w.event_date ||
-      ![pages[0], pages[10], pages[14]].includes(tab)
+      !["overview", "suppliers", "findSupplier"].includes(tab)
     )
       return;
     let active = true;
@@ -89,189 +83,8 @@ export default function Board({
       active = false;
     };
   }, [tab, canPublish, w.event_date, demo]);
-  const suppliers = supplierRows(w.costs, w.skipped_suppliers);
-  const relevant = suppliers.filter((r) => !r.omitted);
-  const booked = relevant.filter((r) => r.booked.length);
-  const missing = booked.filter((r) => r.total === null);
-  const [remind, reminder] = useState(false);
-
-  const [group, groupBy] = useState("");
-  const groups = [
-    ...new Set(guests.map((g) => g.circle).filter((c): c is string => !!c)),
-  ].sort();
-  // Each mounted form owns its own draft. Failed submissions leave the marker intact.
-  const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    function warn(e: BeforeUnloadEvent) {
-      if (!panel.current?.querySelector("form[data-draft]")) return;
-      e.preventDefault();
-      e.returnValue = "";
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, []);
-  const [dirty, markDirty] = useState(false);
-  function setTab(page: string, request?: Service, follow = false) {
-    if (busy || page === tab) return;
-    if (dirty && !confirm("Forlate siden uten å lagre bordplanen?")) return;
-    if (
-      panel.current?.querySelector("form[data-draft]") &&
-      !confirm("Forlate siden uten å lagre skjemaet?")
-    )
-      return;
-
-    setService(request);
-    reminder(follow);
-    markDirty(false);
-    history.replaceState(null, "", "#plan-" + pages.indexOf(page));
-    window.scrollTo({ top: 0, behavior: "instant" });
-
-    showTab(page);
-  }
-  const [selected, select] = useState("");
-  const [filter, filterBy] = useState("");
-  const [search, searchFor] = useState("");
-  const guest = guests.find((g) => g.id === selected);
-  const { invited, yes, no, pending } = totals(guests);
-  const forecast = Math.max(yes, w.estimate || yes + pending);
-  const days = Math.round(
-    (Date.parse(w.event_date) - Date.parse(today())) / 86400000,
-  );
-
-  const stats = [
-    ["Inviterte", invited],
-    ["Kommer", yes],
-    ["Kommer ikke", no],
-    ["Venter på svar", pending],
-  ] as const;
-  const roster = people(guests);
-  const seated = new Set(w.seating?.items.flatMap((t) => t.places));
-  const unseated = roster.filter((p) => !seated.has(p.id)).length;
-  const entries = w.tasks
-    .map((task, index) => ({
-      task,
-      index,
-      finished:
-        taskDone(task, w, guests, unseated) || alreadyPlanned(w, task.name),
-    }))
-    .filter(
-      ({ task }) =>
-        !suppliers.some(
-          (row) => row.omitted && row.kind === bookingTasks[task.name],
-        ),
-    )
-    .sort(
-      (a, b) =>
-        Number(a.finished) - Number(b.finished) ||
-        (a.task.due || "9999").localeCompare(b.task.due || "9999") ||
-        Number(!!b.task.priority) - Number(!!a.task.priority),
-    );
-  const complete = entries.filter((e) => e.finished).length;
-  const progress = entries.length
-    ? Math.round((100 * complete) / entries.length)
-    : 0;
-  const dueSoon = entries.filter(
-    (e) =>
-      !e.finished &&
-      e.task.due &&
-      Date.parse(e.task.due) <= Date.parse(today()) + 7 * 86400000,
-  );
-  const activity = guests
-    .flatMap((g) => [
-      g.replied_at && {
-        time: g.replied_at,
-        text:
-          g.guest_name +
-          " · " +
-          (g.attending
-            ? g.attending +
-              " kommer" +
-              (g.attending < g.seats
-                ? " · " + (g.seats - g.attending) + " kommer ikke"
-                : "")
-            : "Kommer ikke"),
-      },
-      g.reminded_at && {
-        time: g.reminded_at,
-        text: "Påminnelse · " + g.guest_name,
-      },
-      g.sent_at && { time: g.sent_at, text: "Invitasjon · " + g.guest_name },
-    ])
-    .filter((e): e is { time: string; text: string } => !!e)
-    .sort((a, b) => b.time.localeCompare(a.time))
-    .slice(0, 4);
-  const unsent = guests.filter(
-    (g) => g.attending === null && !g.sent_at,
-  ).length;
-  const waiting = guests.filter(
-    (g) => g.attending === null && g.sent_at && !g.reminded_at,
-  ).length;
-  const summary = totalsFor(w.costs, forecast);
-  const designed = !!Object.keys(w.invitation || {}).length;
-  const actions: [string, number, boolean?][] = [];
-  if (!w.event_date) actions.push(["Velg bryllupsdato", 4]);
-  if (!guests.length)
-    actions.push(["Legg til gjester eller importer Excel", 1]);
-  if (offers && canPublish)
-    actions.push(["Se mottatte tilbud (" + offers + ")", 13]);
-  if (!w.budget) actions.push(["Sett totalbudsjett", 2]);
-  if (waiting && w.event_date)
-    actions.push(["Følg opp " + waiting + " husstander", 12, true]);
-  if (unsent && w.event_date)
-    actions.push(
-      designed
-        ? ["Velg mottakere til invitasjonen", 12]
-        : ["Utform invitasjonen", 5],
-    );
-  if (missing.length) actions.push(["Fyll inn manglende avtalepriser", 10]);
-  if (unseated) actions.push(["Finn plass til " + unseated + " gjester", 6]);
-  if (
-    !w.venue &&
-    !booked.some((r) => r.kind === "venue") &&
-    !w.skipped_suppliers?.includes("venue")
-  )
-    actions.push(["Finn lokale", 14]);
-  if (
-    guests.some(
-      (g) => g.attending && g.members?.some((m) => m.allergy || m.diet),
-    )
-  )
-    actions.push(["Gå gjennom matbehov", 8]);
-  if (summary.possible > 0)
-    actions.push([
-      "Undersøk mulig besparelse på " + formatNok(summary.possible),
-      2,
-    ]);
-  if (w.event_date && !w.program?.length)
-    actions.push(["Lag program for gjestene", 9]);
-  if (complete < entries.length) actions.push(["Fortsett med sjekklisten", 3]);
-  if (!actions.length) actions.push(["Se planen for bryllupsdagen", 9]);
-  const cards: [string, string, string, number][] = [
-    ["Gjester", yes + " av " + invited, "kommer · " + pending + " venter", 1],
-    [
-      "Budsjett",
-      missing.length && !summary.total
-        ? "Pris mangler"
-        : w.costs.length
-          ? formatNok(summary.total)
-          : "Ingen kostnader",
-      missing.length
-        ? "Mangler avtalepris i " + missing.length + " kategorier"
-        : w.budget
-          ? "av " + formatNok(w.budget)
-          : "Ramme ikke satt",
-      2,
-    ],
-    [
-      "Leverandører",
-      booked.length + " av " + relevant.length,
-      "kategorier bestilt",
-      10,
-    ],
-    ["Sjekkliste", complete + " av " + entries.length, "oppgaver fullført", 3],
-  ];
-  function go(i: number) {
-    setTab(pages[i]);
+  function go(page: PlannerPage) {
+    setTab(page);
   }
   const nav = { tab, go, due: dueSoon.length, offers: canPublish ? offers : 0 };
   const datePrompt = (
@@ -281,212 +94,19 @@ export default function Board({
         Velg en dato før dere deler invitasjoner eller ber om tilbud. Dere kan
         fortsatt planlegge resten.
       </p>
-      <button className="primary" onClick={() => go(4)}>
+      <button className="primary" onClick={() => go("settings")}>
         Velg dato →
       </button>
     </div>
   );
-  const rank = (g: Guest) => (g.attending === null ? 1 : g.attending ? 0 : 2);
-  const visible = guests
-    .filter(
-      (g) =>
-        (!group || group === g.circle) &&
-        [
-          g.guest_name,
-          g.phone,
-          g.email,
-          g.circle,
-          ...(g.members || []).map((m) => m.name),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()) &&
-        (!filter ||
-          (filter === "unsent"
-            ? g.attending === null && !g.sent_at
-            : filter === "remind"
-              ? g.attending === null && !!g.sent_at && !g.reminded_at
-              : filter === "waiting"
-                ? g.attending === null
-                : filter === "yes"
-                  ? (g.attending ?? 0) > 0
-                  : g.attending !== null && g.attending < g.seats)),
-    )
-    .sort(
-      (a, b) =>
-        rank(a) - rank(b) || a.guest_name.localeCompare(b.guest_name, "nb"),
-    );
-  function openGuest(id: string) {
-    select(selected === id ? "" : id);
-    setTab(pages[1]);
-  }
-  const list = (
-    <div className="panel min-w-0">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl">Gjesteliste</h2>
-      </div>
-      {tab === pages[1] && (
-        <div className="mb-4 grid gap-3 sm:grid-cols-2">
-          <input
-            placeholder="Søk etter navn, telefon eller e-post"
-            aria-label="Søk etter navn, telefon eller e-post"
-            value={search}
-            onChange={(e) => searchFor(e.target.value)}
-          />
-          <select
-            aria-label="Filtrer etter svar"
-            value={filter}
-            onChange={(e) => filterBy(e.target.value)}
-          >
-            <option value="">Alle svar</option>
-            <option value="unsent">Ikke sendt</option>
-            <option value="remind">Sendt · venter på svar</option>
-            <option value="waiting">Venter</option>
-            <option value="yes">Kommer</option>
-            <option value="no">Kommer ikke</option>
-          </select>
-          {(groups.length > 0 || group) && (
-            <select
-              aria-label="Filtrer etter gruppe"
-              value={group}
-              onChange={(e) => groupBy(e.target.value)}
-            >
-              <option value="">Alle grupper</option>
-              {groups.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          )}
-          <p className="self-center text-sm text-stone-600">
-            {visible.length} av {guests.length} husstander · Tallene over viser
-            personer. Trykk på et navn for detaljer.
-          </p>
-        </div>
-      )}
-      {tab === pages[1] && (
-        <div className="hidden md:grid md:grid-cols-[1.2fr_1fr_2fr] gap-3 text-xs font-semibold text-stone-600 px-3 py-2 bg-stone-50 rounded-lg">
-          <span>Navn</span>
-          <span>Svar</span>
-          <span className="grid grid-cols-2">
-            <span>Bord og plass</span>
-            <span>Mat og allergier</span>
-          </span>
-        </div>
-      )}
-      <ul className="divide-y divide-stone-100">
-        {visible.map((g) => {
-          const seats = chairsFor({ ...w, show_seats: true }, g);
-          return (
-            <li key={g.id}>
-              <button
-                type="button"
-                className="grid grid-cols-[1fr_auto] md:grid-cols-[1.2fr_1fr_2fr] w-full items-start gap-3 rounded-xl p-3 text-left hover:bg-gold-50 text-sm"
-                aria-expanded={selected === g.id}
-                onClick={() => openGuest(g.id)}
-              >
-                <span className="wrap-anywhere font-medium">
-                  {selected === g.id ? "▾ " : "▸ "}
-                  {g.guest_name}
-                  <small className="block font-normal text-stone-600">
-                    {g.seats} invitert {g.circle && " · " + g.circle}
-                    {g.attending === null &&
-                      (g.reminded_at
-                        ? " · Påminnet " +
-                          formatDate(g.reminded_at.slice(0, 10))
-                        : g.sent_at
-                          ? " · Sendt " + formatDate(g.sent_at.slice(0, 10))
-                          : " · Ikke sendt")}
-                  </small>
-                </span>
-                <span
-                  className={
-                    "justify-self-start rounded-xl px-2 py-1 text-xs " +
-                    (g.attending === null
-                      ? "bg-amber-50 text-amber-900"
-                      : g.attending
-                        ? "bg-emerald-50 text-emerald-900"
-                        : "bg-rose-50 text-rose-900")
-                  }
-                >
-                  {g.attending === null
-                    ? "Venter"
-                    : g.attending
-                      ? g.attending +
-                        " kommer" +
-                        (g.attending < g.seats
-                          ? " · " + (g.seats - g.attending) + " kommer ikke"
-                          : "")
-                      : "Kommer ikke"}
-                </span>
-                <span className="col-span-full md:col-span-1 text-xs text-stone-700 space-y-2">
-                  {g.attending ? (
-                    Array.from({ length: g.attending }, (_, i) => {
-                      const chair = seats.find((c) => c.person === i),
-                        m = g.members?.[i];
-                      return (
-                        <span
-                          key={i}
-                          className="grid grid-cols-2 wrap-anywhere"
-                        >
-                          {(g.attending! > 1 ||
-                            (m?.name && m.name !== g.guest_name)) && (
-                            <strong className="col-span-full">
-                              {m?.name || "Gjest " + (i + 1)}
-                            </strong>
-                          )}
-                          <span>
-                            {chair
-                              ? chair.table + " · plass " + chair.seat
-                              : "Ikke plassert"}
-                          </span>
-                          <span>
-                            <span className="md:hidden">Mat · </span>
-                            {m?.consent && (m.allergy || m.diet)
-                              ? [m.allergy, m.diet].filter(Boolean).join(", ")
-                              : "Ingen behov oppgitt"}
-                          </span>
-                        </span>
-                      );
-                    })
-                  ) : (
-                    <span className="hidden md:block">—</span>
-                  )}
-                </span>
-              </button>
-              {guest?.id === g.id && tab === pages[1] && (
-                <InviteCard
-                  key={guest.token}
-                  guest={guest}
-                  wedding={w}
-                  demo={demo}
-                  busy={busy}
-                  change={change}
-                  close={() => select("")}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {!guests.length ? (
-        <p>Legg til den første gjesten for å lage en invitasjon.</p>
-      ) : (
-        tab === pages[1] &&
-        !visible.length && <p>Ingen gjester passer søket.</p>
-      )}
-    </div>
-  );
   const tasks = (
     <Timeline
-      compact={tab === pages[0]}
+      compact={tab === "overview"}
       entries={entries}
       w={w}
-      save={async (next) => {
-        const ok = await save(next);
-        return ok;
-      }}
+      save={save}
       busy={busy}
-      go={(i) => setTab(pages[i])}
+      go={go}
     />
   );
   return (
@@ -505,185 +125,27 @@ export default function Board({
           delete (e.target as HTMLFormElement).dataset.draft;
         }}
       >
-        {tab === pages[0] && (
-          <header className="wedding-photo rounded-3xl p-7 text-white sm:p-12">
-            <p className="eyebrow">
-              {!w.event_date
-                ? "Vår bryllupsplan"
-                : days > 0
-                  ? days + " dager igjen"
-                  : days === 0
-                    ? "I dag er dagen!"
-                    : "Bryllupsdagen"}
-            </p>
-            <h1 className="my-4 break-words text-4xl sm:text-6xl">
-              {w.couple}
-            </h1>
-            <p>
-              {formatDate(w.event_date)}
-              {w.venue && " · " + w.venue}
-            </p>
-            <div className="mt-6 max-w-md">
-              <div className="mb-2 flex justify-between text-sm">
-                <span>
-                  {complete} av {entries.length} oppgaver
-                </span>
-                <b>{progress} %</b>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-white/25">
-                <div
-                  className="h-full rounded-full bg-gold-200"
-                  style={{ width: progress + "%" }}
-                />
-              </div>
-            </div>
-          </header>
+        {tab === "overview" ? (
+          <Dashboard
+            {...{ w, guests, offers, canPublish, summaryData }}
+            go={(page, follow) => setTab(page, undefined, follow)}
+            resetGuests={filters.resetGuests}
+          />
+        ) : (
+          <Subnav {...nav} />
         )}
-        {tab !== pages[0] && <Subnav {...nav} />}
-        {tab === pages[0] && (
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {cards.map(([title, value, note, index]) => (
-              <button
-                className="rounded-2xl border border-stone-200 bg-white p-4 text-left hover:border-gold-500"
-                key={title}
-                onClick={() => {
-                  if (index === 1) {
-                    filterBy("");
-                    searchFor("");
-                    groupBy("");
-                    select("");
-                  }
-                  go(index);
-                }}
-              >
-                <span className="flex justify-between text-sm">
-                  {title}
-                  <span aria-hidden="true">↗</span>
-                </span>
-                <strong className="my-2 block font-serif text-2xl font-normal">
-                  {value}
-                </strong>
-                <span className="text-xs text-stone-600">{note}</span>
-              </button>
-            ))}
-          </div>
+        {tab === "guests" && (
+          <GuestList
+            {...{ w, guests, change, importGuests, demo, busy, filters }}
+            invite={() => go("invitations")}
+          />
         )}
-        {tab === pages[1] && (
-          <div
-            className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-            aria-live="polite"
-          >
-            {stats.map(([label, n], i) => (
-              <button
-                key={label}
-                onClick={() => {
-                  filterBy(["", "yes", "no", "waiting"][i]);
-                  searchFor("");
-                  groupBy("");
-                  openGuest("");
-                }}
-                aria-pressed={
-                  tab === pages[1] && filter === ["", "yes", "no", "waiting"][i]
-                }
-                className="rounded-2xl border border-stone-200 bg-white p-5 text-left hover:border-gold-400 aria-pressed:ring-2 aria-pressed:ring-gold-500"
-              >
-                <span className="text-sm text-stone-600">{label}</span>
-                <strong className="mt-1 block font-serif text-4xl font-normal">
-                  {n}
-                </strong>
-              </button>
-            ))}
-          </div>
-        )}
-        {tab === pages[0] && (
-          <section className="panel space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-3xl">Neste steg</h2>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              {actions.slice(0, 3).map(([name, i, follow], n) => (
-                <button
-                  key={name}
-                  className={
-                    "flex items-center justify-between gap-2 rounded-xl p-4 text-left font-medium " +
-                    (n ? "bg-gold-50" : "bg-navy-900 text-white")
-                  }
-                  onClick={() => setTab(pages[i], undefined, follow)}
-                >
-                  {name}
-                  <span>→</span>
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-5 border-t border-stone-100 pt-5 sm:grid-cols-2">
-              <div>
-                <h3 className="mb-3 text-xl">Varsler og frister</h3>
-                <button
-                  className="block text-left text-sm text-gold-800"
-                  onClick={() => setTab(pages[3])}
-                >
-                  {dueSoon.length} oppgaver forfalt eller med frist innen en uke
-                  →
-                </button>
-                {dueSoon.slice(0, 3).map(({ task, index }) => (
-                  <p className="mt-2 text-sm" key={index}>
-                    {task.name} ·{" "}
-                    <span
-                      className={
-                        task.due! < today() ? "text-red-800" : "text-stone-600"
-                      }
-                    >
-                      {formatDate(task.due!)}
-                    </span>
-                  </p>
-                ))}
-                {w.deadline && (
-                  <p className="mt-3 text-sm">
-                    Svarfrist · {formatDate(w.deadline)}
-                  </p>
-                )}
-                {!!unseated && (
-                  <p className="mt-2 text-sm">
-                    {unseated} gjester trenger plass. Kontroller endrede svar
-                    før servering.
-                  </p>
-                )}
-              </div>
-              <div>
-                <h3 className="mb-3 text-xl">Siste aktivitet</h3>
-                {activity.length ? (
-                  activity.map((a, i) => (
-                    <p key={i} className="mb-2 text-sm">
-                      {a.text}{" "}
-                      <span className="text-stone-500">
-                        · {formatDate(a.time.slice(0, 10))}
-                      </span>
-                    </p>
-                  ))
-                ) : (
-                  <p className="text-sm text-stone-600">
-                    Her ser dere de siste invitasjonene, påminnelsene og
-                    svarene.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-5 border-t border-stone-100 pt-4 text-sm">
-              <Link className="minor" href="/favoritter">
-                Lagrede lokaler →
-              </Link>
-              <button className="minor" onClick={() => go(4)}>
-                Endre bryllup eller del med partner →
-              </button>
-            </div>
-          </section>
-        )}
-        {tab === pages[8] && (
+        {tab === "catering" && (
           <Kitchen w={w} guests={guests} demo={demo} save={save} busy={busy} />
         )}
-        {tab === pages[9] && <Day w={w} save={save} busy={busy} />}
-        {tab === pages[4] && team}
-        {tab === pages[6] && (
+        {tab === "program" && <Day w={w} save={save} busy={busy} />}
+        {tab === "settings" && team}
+        {tab === "seating" && (
           <FloorPlanner
             wedding={w}
             guests={guests}
@@ -692,13 +154,11 @@ export default function Board({
             onDirty={markDirty}
           />
         )}
-        {tab === pages[7] && (
-          <Album w={w} demo={demo} save={save} busy={busy} />
-        )}
-        {tab === pages[11] && <RunSheet w={w} save={save} busy={busy} />}
-        {(tab === pages[5] || tab === pages[12]) && (
+        {tab === "album" && <Album w={w} demo={demo} save={save} busy={busy} />}
+        {tab === "runSheet" && <RunSheet w={w} save={save} busy={busy} />}
+        {(tab === "design" || tab === "invitations") && (
           <Batch
-            designFirst={tab === pages[5]}
+            designFirst={tab === "design"}
             save={save}
             datePrompt={datePrompt}
             follow={remind}
@@ -710,53 +170,7 @@ export default function Board({
             busy={busy}
           />
         )}
-        {tab === pages[1] && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-start gap-3">
-              <details className="flex-auto rounded-xl bg-white p-4">
-                <summary className="cursor-pointer font-medium">
-                  + Legg til gjest
-                </summary>
-                <NewGuestForm
-                  deadline={w.deadline || w.event_date}
-                  busy={busy}
-                  onAdd={async (newGuest, openCard) => {
-                    const ok = await change(newGuest, "add");
-                    if (ok) {
-                      filterBy("");
-                      searchFor("");
-                      groupBy("");
-                      select(openCard ? newGuest.id : "");
-                      if (openCard)
-                        requestAnimationFrame(() =>
-                          document
-                            .getElementById("invite-card")
-                            ?.scrollIntoView({ block: "center" }),
-                        );
-                    }
-                    return ok;
-                  }}
-                />
-              </details>
-              <details className="flex-auto rounded-xl bg-white p-4">
-                <summary className="cursor-pointer font-medium">
-                  Importer eller eksporter Excel
-                </summary>
-                <GuestExcel
-                  guests={guests}
-                  room={w.seating}
-                  busy={busy}
-                  add={importGuests}
-                />
-              </details>
-              <button className="secondary" onClick={() => setTab(pages[12])}>
-                Inviter gjester →
-              </button>
-            </div>
-            {list}
-          </div>
-        )}
-        {tab === pages[13] &&
+        {tab === "offers" &&
           (!w.event_date ? (
             datePrompt
           ) : canPublish ? (
@@ -769,7 +183,7 @@ export default function Board({
               busy={busy}
               save={save}
               forecast={forecast}
-              budget={() => setTab(pages[2])}
+              budget={() => setTab("budget")}
             />
           ) : (
             <p className="panel">
@@ -778,7 +192,7 @@ export default function Board({
               begge.
             </p>
           ))}
-        {[pages[2], pages[10], pages[14]].includes(tab) && (
+        {["budget", "suppliers", "findSupplier"].includes(tab) && (
           <Budget
             key={tab}
             w={w}
@@ -787,23 +201,23 @@ export default function Board({
             yes={yes}
             pending={pending}
             save={save}
-            market={canPublish ? (kind) => setTab(pages[13], kind) : undefined}
-            suppliers={tab !== pages[2]}
-            finding={tab === pages[14]}
-            findPage={() => go(14)}
-            go={() => setTab(tab === pages[2] ? pages[10] : pages[2])}
+            market={canPublish ? (kind) => setTab("offers", kind) : undefined}
+            suppliers={tab !== "budget"}
+            finding={tab === "findSupplier"}
+            findPage={() => go("findSupplier")}
+            go={() => setTab(tab === "budget" ? "suppliers" : "budget")}
           />
         )}
-        {tab === pages[3] && tasks}
-        {tab === pages[4] && (
+        {tab === "checklist" && tasks}
+        {tab === "settings" && (
           <Settings
             busy={busy}
             wedding={w}
             save={async (wedding) => {
               const ok = await save(wedding);
               if (ok) {
-                showTab(pages[0]);
-                history.replaceState(null, "", "#plan-0");
+                showTab("overview");
+                history.replaceState(null, "", pageHash("overview"));
                 window.scrollTo(0, 0);
               }
               return ok;

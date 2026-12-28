@@ -2,7 +2,7 @@
 
 ## Installation and upgrades
 
-The nine project migrations extend an existing marketplace. They cannot bootstrap a blank PostgreSQL database by themselves. For a new deployment, provision Supabase Auth and Storage first, then restore the original reviewed marketplace schema and grants (listings and listings_grants) from the project schema backup or the original migration archive. Those two baseline migrations are external to this repository. Restore schema only in a disposable test project. Do not import customer data. If the baseline is missing, stop before running supplier migrations and obtain the original schema from the project owner.
+The 14 project migrations extend an existing marketplace. They cannot bootstrap a blank PostgreSQL database by themselves. For a new deployment, provision Supabase Auth and Storage first, then restore the original reviewed marketplace schema and grants (listings and listings_grants) from the project schema backup or the original migration archive. Those two baseline migrations are external to this repository. Restore schema only in a disposable test project. Do not import customer data. If the baseline is missing, stop before running supplier migrations and obtain the original schema from the project owner.
 
 ### Baseline checks
 
@@ -38,10 +38,16 @@ Compare the target's applied migrations with the SQL files before upgrading. App
 4. 202612230002 and 202612230003 install the dispatch ledger and rolling quota.
 5. 202612230004 adds seat identity and delivery generations. It replaces earlier dispatch and RSVP functions.
 6. 202612230005 replaces no_guest_identity in place. Apply before deploying the updated RSVP form. The trigger validates submitted slots against prior household members. No existing rows are rewritten.
+7. 202612250001 adds the private run sheet. Supplier columns and notes remain in the wedding JSON.
+8. 202612250002 adds opt-in requests and bids. 202612250003 adds detailed service requirements and offer comparisons.
+9. 202612250004 adds supplier review history, administrator membership and versioned moderation decisions.
+10. 202612280001 allows an undecided wedding date and records skipped supplier categories.
+
+Use all six scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
 
 After installation run tests/member_slots.sql on the disposable project. It creates synthetic records inside a transaction, checks same-name reordering and attendance changes, then rolls back. Confirm no_identity exists on public.no_guests and the test finishes without an exception. Use two test accounts for the access checks below. Keep invitation sending disabled. A successful isolated SQL test does not check email redirects, Storage or the real marketplace baseline.
 
-Manually registered replies and "Ta med gjester som ikke har svart" in the seating plan need no extra migration. The application checks this function before offering signup. Demo data always stays in the current browser.
+Manually registered replies and "Ta med gjester som ikke har svart" in the seating plan need no extra migration. The planner page checks availability of no_invitation before offering signup. Demo data always stays in the current browser.
 
 Set the following variables in Vercel for each intended deployment and rebuild after changing them.
 
@@ -67,7 +73,7 @@ Apply 202612220003_supplier_media.sql and 202612220004_supplier_media_path.sql i
 
 Enable email sign-up and allow the production confirmation redirects to https://www.nordicoccasions.no/dj/registrer and https://www.nordicoccasions.no/fotograf/registrer. Suppliers can also return to the registration form and log in after confirmation. The server uses the same environment variables as Mitt bryllup. The first authenticated upload provisions the private no-supplier-media bucket. Files are stored under the owner UUID and listing UUID.
 
-Check pending rows in public.listings and review the files referenced by details.media in private Storage. These forms handle intake only. The catalogue pages still use their existing example data.
+Check pending rows in public.listings and review the files referenced by details.media in private Storage. The public DJ and photographer directories load published listings through components/hub/Directory.tsx. Review pending submissions in /admin. Only explicit administrator membership permits moderation.
 
 Smoke test both forms with a confirmed account, including a photographer with 20 images and at least one priced package. Verify that retrying an upload in the same form reuses the draft, only successful uploads advance to pending and a separate account cannot read pending rows or media.
 

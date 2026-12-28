@@ -1,3 +1,4 @@
+/** Server-only Twilio and Resend adapters. Preserve uncertain outcomes to prevent duplicate sends. */
 import type { Channel } from "@/lib/invitations";
 export type Job = { job: string; guest: string; to: string; text: string };
 type Result = {

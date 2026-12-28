@@ -1,3 +1,4 @@
+/** Collect initial wedding details and create tasks and starter costs, including plans without a date. */
 import { useState, useEffect, useRef } from "react";
 import { regions } from "@/data/regions";
 import { categories } from "@/lib/budget";

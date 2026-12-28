@@ -1,3 +1,4 @@
+/** Compare available supplier prices with a selected cost. Demo comparisons use example profiles. */
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatNok as nok } from "@/lib/format";

@@ -1,3 +1,4 @@
+/** Validate the current guest revisions, reserve the batch, then reconcile provider results with no_dispatch. */
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {

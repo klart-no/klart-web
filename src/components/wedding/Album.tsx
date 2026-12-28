@@ -1,3 +1,4 @@
+/** Coordinate photo upload and moderation. The API issues short-lived URLs for private media. */
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { QRCodeCanvas } from "qrcode.react";

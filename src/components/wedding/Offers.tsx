@@ -1,3 +1,4 @@
+/** Compare package inclusions, extras and headcount scenarios using the shared budget rules. */
 import { useState } from "react";
 import {
   expired,

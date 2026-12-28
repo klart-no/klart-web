@@ -1,61 +1,49 @@
 # NordicOccasions
 
-Norsk plattform for selskapslokaler, DJ, fotograf, utstyr og bryllupskort. Book befaring direkte med eieren.
+Norsk plattform for bryllupsplanlegging og leverandører. Next.js App Router, React, TypeScript og Supabase. GitHub er kilde til Vercel-deployene.
 
-## Kjør lokalt
+## Start lokalt
 
-Krever [Node.js](https://nodejs.org) (LTS).
+Bruk Node.js 24 og npm. Sett `SITE_PASSWORD` til et eget lokalt testpassord i `.env.local`. Uten passord svarer tilgangskontrollen med HTTP 503. Hold hemmeligheter utenfor Git.
 
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-Åpne http://localhost:3000
+Åpne [Mitt bryllup lokalt](http://localhost:3000/mitt-bryllup) og velg demo. Bruk oppdiktede personer. Demoen lagrer data i nettleseren. For innlogging og database må du i tillegg konfigurere Supabase etter [installasjonsveiledningen](supabase/README.md). La `INVITATION_DELIVERY` være usatt under testing. En personlig svarlenke for et ekte bryllup kan registrere et ekte svar selv om utsendingen er i testmodus.
 
-## Hvor ligger hva?
+## Finn riktig kode
 
-| Mappe / fil | Innhold |
-|---|---|
-| `src/config/navigation.ts` | Menyen og kategoriene (endre her → meny og forside oppdateres) |
-| `src/types/venue.ts` | Hvordan et lokale ser ut (felter) |
-| `src/data/` | Eksempeldata: lokaler, regioner, plassholdere |
-| `src/lib/` | Logikk: søk, datoer, formatering, validering |
-| `src/app/` | Sidene (tynne – setter sammen komponenter) |
-| `src/components/layout/` | Topp, meny, bunn |
-| `src/components/home/` | Forsiden |
-| `src/components/venues/` | Søk og resultatliste (inkl. bildebytte ved hover) |
-| `src/components/venue-page/` | Siden for ett lokale: bilder, detaljer, anmeldelser, utleier, kalender, skjema |
-| `src/components/dj/` | DJ-kort, DJ-profil og DJ-ens eget registreringssteg |
-| `src/components/photographer/` | Fotograf-kort, portefølje, CV, pakker og fotografens egne registreringssteg |
-| `src/components/rental/` | Leie av utstyr: kategorivalg, produktkort med spesifikasjoner og handlekurv |
-| `src/components/admin/` | Admin-skjema for egne utleieprodukter (ikke beskyttet ennå) |
-| `src/components/vendors/` | Felles for DJ og fotograf: filter, bildegalleri, forespørselsskjema |
-| `src/components/signup/` | Felles registreringsveiviser (konto, bilder/video, kalender, send inn) |
-| `src/components/ui/` | Små felles byggeklosser |
+| Oppgave                       | Start her                                                                                      | Hvor data kommer fra                                                                                          |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Meny og forside               | `src/config/navigation.ts`, `src/components/layout`, `src/app/page.tsx`                        | Felles navigasjon og kategorier                                                                               |
+| Passordbeskyttelse            | `src/middleware.ts`                                                                            | `SITE_PASSWORD` og en tidsbegrenset informasjonskapsel                                                        |
+| Mitt bryllup                  | [Kart over planleggeren](src/components/wedding/README.md)                                     | Supabase eller nettleserens demo                                                                              |
+| DJ og fotograf                | `src/components/hub/Directory.tsx`, `model.ts`, `server.ts`                                    | Publiserte profiler i `listings` og private mediefiler                                                        |
+| Registrering                  | `src/app/dj/registrer`, `src/app/fotograf/registrer`, `src/components/signup/SignupWizard.tsx` | `submit.ts` lagrer utkast, laster opp medier og ber om godkjenning                                            |
+| Min bedrift og administrasjon | `src/components/hub/Hub.tsx` og `Controls.tsx`                                                 | Profilstatus, kalender og historikk. Se `no_supplier_decide` i Supabase                                       |
+| Forespørsler og tilbud        | `src/components/market`, `src/lib/market.ts`                                                   | [Markedsplassen](supabase/marketplace.md)                                                                     |
+| Lokaler og favoritter         | `src/lib/venues.ts`, `src/components/venues`, `src/components/venue-page`                      | Eksempellokaler i `src/data/venues.ts` og lokale favoritter                                                   |
+| Utleie                        | `src/components/rental`, `src/lib/rentals.ts`                                                  | Eksempeldata. Produktskjemaet under `/admin/utleie/ny` validerer uten å lagre                                 |
+| Databasetilgang               | `src/lib/supabase`                                                                             | Klient og server bruker brukerøkten. Administrativ tilgang skal kun brukes på serveren etter tilgangskontroll |
 
-## Sider
+### Skill testfunksjoner fra aktive integrasjoner
 
-- `/` – forside
-- `/selskapslokaler` – søk på region, dato og gjester
-- `/selskapslokaler/[navn]` – lokale med befaringskalender
-- `/dj` – DJ-liste med filter på sted, pris og ledig dato
-- `/dj/[navn]` – DJ-profil med bilder, video, anmeldelser og forespørsel
-- `/dj/registrer` – «Legg til din profil i DJ-listen» (5 steg)
-- `/fotograf` – fotograf-liste med filter på sted, pris, dato, tjeneste og stil
-- `/fotograf/[navn]` – profil med portefølje (bilder, filmer, hele bryllup), CV, pakker og forespørsel
-- `/fotograf/registrer` – «Legg til din profil i fotograf-listen» (7 steg)
-- `/utstyr/[kategori]` – leie av fotoboks, fotovegg, bryllupsbil og annet, med samlet forespørsel
-- `/admin/utleie/ny` – legg til eget utleieprodukt (må bak innlogging før lansering)
-- `/bryllupskort` – «Kommer snart»
+- `/api/befaring`, `/api/leie` og `/api/foresporsel` validerer og returnerer `preview: true`. De sender ingen henvendelser. Leverandørtilbud i Mitt bryllup bruker egne databasefunksjoner.
+- Invitasjoner kan utformes i planleggeren. Bestilling av trykksaker på `/bryllupskort` er fortsatt en forhåndsvisning.
+- `/admin` gjelder leverandører. Utleieskjemaet er separat og trenger egen tilgangskontroll før publisering av produkter aktiveres.
+- Se [Supabase-veiledningen](supabase/README.md) for bekreftelseslenker, tilgang, migreringer og vilkår for ekte utsending.
 
-## Legge til et lokale
+## Kontroller før en endring publiseres
 
-Kopier et lokale i `src/data/venues.ts` og gi det en unik `slug`. Opptatte datoer legges i `bookedDates`.
+```sh
+npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
 
-## Neste steg
+Testene i `tests/*.test.ts` dekker blant annet plassering, invitasjoner, tilbud og planlagring. Legg nye testfiler inn i testkommandoen i `package.json`. Kjør også `node --test tests/private-preview.mjs` med en lokal produksjonsserver på port 3000 og samme lokale `SITE_PASSWORD` satt i begge prosesser. SQL-testene kjøres separat på en isolert database.
 
-1. Supabase: lagre lokaler og befaringsforespørsler
-2. E-post til eier ved ny forespørsel
-3. Eiers kalender (iCal-lenke fra Google/Outlook) → opptatte dager automatisk
-4. Innlogging for eiere
+Ved feil starter du med første rad i tabellen som passer til siden. Oppgi rute, handling, tidspunkt, forventet resultat og eventuell HTTP-status. Utelat passord, personlige lenker, kontaktopplysninger, bilder og matbehov fra feilrapporter.

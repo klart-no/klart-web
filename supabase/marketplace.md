@@ -1,7 +1,7 @@
 # Free wedding marketplace
 
-Apply 202612250002_wedding_market.sql after the wedding and listing migrations.
-The owner publishes under Mitt bryllup → Åpen for tilbud. The demo runs locally
+Apply 202612250002_wedding_market.sql and 202612250003_market_details.sql in order after the wedding and listing migrations. See the [complete migration sequence](README.md).
+The owner publishes under Mitt bryllup → Leverandører → Mine tilbud. The demo runs locally
 and generates two fictional offers. Live data comes only from Supabase.
 Suppliers sign in at /leverandor/oppdrag using the account owning a published
 listing. There are no notifications, fees, automatic bookings or transfers.

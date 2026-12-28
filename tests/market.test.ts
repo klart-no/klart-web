@@ -191,9 +191,11 @@ test("undecided date generates a checklist without fictional deadlines", () => {
 test("existing bookings populate the checklist without pretending an unknown price is free", () => {
   const costs = starterCosts(["dj", "venue"], "Hagen");
   const w = { ...demoPlan().wedding, costs };
-  assert.ok(alreadyPlanned(w, "Bestill DJ eller musikere"));
-  assert.ok(alreadyPlanned(w, "Velg lokale"));
-  assert.ok(!alreadyPlanned(w, "Finn fotograf"));
+  assert.ok(
+    alreadyPlanned(w, { name: "Bestill DJ eller musikere", done: false }),
+  );
+  assert.ok(alreadyPlanned(w, { name: "Velg lokale", done: false }));
+  assert.ok(!alreadyPlanned(w, { name: "Finn fotograf", done: false }));
   const rows = supplierRows(costs, ["dj", "hair"], 120);
   assert.equal(rows.find((r) => r.kind === "dj")!.total, null);
   assert.equal(rows.find((r) => r.kind === "dj")!.omitted, false);

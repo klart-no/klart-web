@@ -1,3 +1,4 @@
+/** Server-side supplier workspace and review actions. Check user identity and role before an admin decision. */
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";

@@ -1,3 +1,4 @@
+/** Create or resume the supplier draft, upload its media, then submit the matching version for review. */
 import { createClient } from "@/lib/supabase/client";
 import { media, profile, bucket, types, type Kind } from "@/lib/supplier";
 
