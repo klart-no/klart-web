@@ -1,4 +1,5 @@
 /** Resolve a shared kitchen link through no_kitchen and project meal needs and seat information. */
+import { failureResponse } from "@/lib/diagnostics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { meals, serviceMap } from "@/lib/wedding";
 export async function POST(req: Request) {
@@ -12,8 +13,8 @@ export async function POST(req: Request) {
     const { data, error } = await createAdminClient().rpc("no_kitchen", {
       code: token,
     });
-    if (error || !data)
-      return new Response(null, { status: error ? 503 : 404 });
+    if (error) return failureResponse("FOOD-001", 503, "database");
+    if (!data) return new Response(null, { status: 404 });
     return Response.json(
       {
         date: data.date,
@@ -25,6 +26,6 @@ export async function POST(req: Request) {
       { headers: { "Cache-Control": "no-store, private" } },
     );
   } catch {
-    return new Response(null, { status: 503 });
+    return failureResponse("FOOD-001", 503);
   }
 }

@@ -1,5 +1,6 @@
 /** Refresh guest replies every 15 seconds. Ignore late requests and flag remote plan revisions without overwriting local edits. */
 "use client";
+import { issue, type Code } from "@/lib/diagnostics";
 import type { createClient } from "@/lib/supabase/client";
 import { demoKey, demoPlan, type Plan } from "@/lib/wedding";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +23,7 @@ export function useWeddingSync(
   const demo = owner === "demo";
 
   const saving = useRef(false);
-  const [syncError, syncFailed] = useState(false);
+  const [syncError, syncFailed] = useState("");
   const [saved, setSaved] = useState("");
   useEffect(() => {
     if (!saved) return;
@@ -39,9 +40,10 @@ export function useWeddingSync(
       return;
     }
     stalePlan(false);
-    syncFailed(false);
+    syncFailed("");
     setError("");
     setSaved("");
+    let lastFailure: Code | undefined;
     let fetched = false,
       reading = false;
     setLoaded(false);
@@ -51,11 +53,14 @@ export function useWeddingSync(
       reading = true;
       const initial = !fetched;
       const version = writeGeneration.current;
+      let code: Code = "PLAN-001";
       try {
         if (demo) {
           const raw = localStorage.getItem(demoKey);
           const data: Plan = raw ? JSON.parse(raw) : demoPlan();
           if (!raw) localStorage.setItem(demoKey, JSON.stringify(data));
+          lastFailure = undefined;
+          syncFailed("");
           setPlan(data);
           setLoaded(true);
           return;
@@ -75,10 +80,18 @@ export function useWeddingSync(
           db.from("no_partners").select("*"),
         ]);
         if (stopped || version !== writeGeneration.current) return;
-        if (weddingResult.error || guestResult.error || teamResult.error)
+        if (weddingResult.error) throw Error();
+        if (guestResult.error) {
+          code = "GUEST-002";
           throw Error();
+        }
+        if (teamResult.error) {
+          code = "PLAN-005";
+          throw Error();
+        }
+        lastFailure = undefined;
         fetched = true;
-        syncFailed(false);
+        syncFailed("");
         updateTeam(teamResult.data);
         if (selected && !weddingResult.data) {
           selectPlan("");
@@ -106,7 +119,23 @@ export function useWeddingSync(
         }
         setLoaded(true);
       } catch {
-        if (!stopped && version === writeGeneration.current) syncFailed(true);
+        // Only log once per outage, even when the 15-second poll keeps failing.
+        if (
+          !stopped &&
+          version === writeGeneration.current &&
+          code !== lastFailure
+        ) {
+          lastFailure = code;
+          syncFailed(
+            demo
+              ? issue(
+                  code,
+                  "storage",
+                  "Tillat lokal lagring for å prøve demoen.",
+                )
+              : issue(code, "unavailable"),
+          );
+        }
       } finally {
         reading = false;
       }

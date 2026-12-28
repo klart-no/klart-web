@@ -1,4 +1,5 @@
 /** Mount one workspace at a time. Save operations stay in the account session above this component. */
+import { issue } from "@/lib/diagnostics";
 import Couple from "@/components/market/Couple";
 import Budget from "./Budget";
 import Day from "./Day";
@@ -51,6 +52,8 @@ export default function Board({
   const summaryData = weddingProgress(w, guests);
   const { forecast, yes, pending, entries, dueSoon } = summaryData;
   const [offers, countOffers] = useState(0);
+  const [offerError, setOfferError] = useState("");
+  const [retryOffers, retry] = useState(0);
   const canPublish = demo || w.owner_id === actor;
   useEffect(() => {
     if (
@@ -62,27 +65,34 @@ export default function Board({
     let active = true;
     async function load() {
       try {
-        const rows = demo
-          ? JSON.parse(localStorage.getItem("no-market-demo") || "[]")
-          : (
-              await createClient().rpc("no_market_manage", {
-                action: "list",
-                payload: {},
-              })
-            ).data;
-        if (active && Array.isArray(rows))
-          countOffers(
-            rows.reduce((n, r) => n + (r.active ? r.bids.length : 0), 0),
-          );
+        const result = demo
+          ? {
+              data: JSON.parse(localStorage.getItem("no-market-demo") || "[]"),
+              error: null,
+            }
+          : await createClient().rpc("no_market_manage", {
+              action: "list",
+              payload: {},
+            });
+        if (!active) return;
+        const rows = result.data;
+        if (result.error || !Array.isArray(rows)) throw Error();
+        setOfferError("");
+        countOffers(
+          rows.reduce((n, r) => n + (r.active ? r.bids.length : 0), 0),
+        );
       } catch {
-        /* Keep the overview usable if offers are unavailable. */
+        if (active) {
+          countOffers(0);
+          setOfferError(issue("OFFER-001", demo ? "storage" : "unavailable"));
+        }
       }
     }
     void load();
     return () => {
       active = false;
     };
-  }, [tab, canPublish, w.event_date, demo]);
+  }, [tab, canPublish, w.event_date, demo, retryOffers]);
   function go(page: PlannerPage) {
     setTab(page);
   }
@@ -125,6 +135,17 @@ export default function Board({
           delete (e.target as HTMLFormElement).dataset.draft;
         }}
       >
+        {offerError &&
+          canPublish &&
+          w.event_date &&
+          ["overview", "suppliers", "findSupplier"].includes(tab) && (
+            <p role="alert" className="rounded-xl bg-gold-50 p-3">
+              {offerError}{" "}
+              <button className="minor" onClick={() => retry((i) => i + 1)}>
+                Hent tilbud på nytt
+              </button>
+            </p>
+          )}
         {tab === "overview" ? (
           <Dashboard
             {...{ w, guests, offers, canPublish, summaryData }}

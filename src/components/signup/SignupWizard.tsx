@@ -1,5 +1,6 @@
 /** Coordinate account access and supplier form steps. submit.ts owns the storage and listing writes. */
 "use client";
+import { issue, explain } from "@/lib/diagnostics";
 import { useState, useRef, useEffect } from "react";
 import ProgressBar from "./ProgressBar";
 import { createClient } from "@/lib/supabase/client";
@@ -66,7 +67,7 @@ export default function SignupWizard({
         await submit(form, kind, owner, submission.current, report);
         finish(true);
       } catch (err) {
-        fail(err instanceof Error ? err.message : "Prøv igjen.");
+        fail(explain(err, "SUP-001"));
       } finally {
         report("");
       }
@@ -95,7 +96,7 @@ export default function SignupWizard({
         media(form, kind);
       if (index === steps.length - 2) profile(form, kind);
     } catch (err) {
-      fail((err as Error).message);
+      fail(explain(err, "SUP-001"));
       return;
     }
     if (index === steps.length - 2) {
@@ -152,11 +153,21 @@ export default function SignupWizard({
         <button
           disabled={!!progress}
           className="underline"
-          onClick={() => void createClient().auth.signOut({ scope: "local" })}
+          onClick={async () => {
+            try {
+              const { error } = await createClient().auth.signOut({
+                scope: "local",
+              });
+              if (error) throw error;
+            } catch {
+              fail(issue("AUTH-004"));
+            }
+          }}
         >
           Logg ut
         </button>
       </div>
+      {sent && problem && <p role="alert">{problem}</p>}
       {sent ? (
         <section className="rounded-2xl bg-white p-7 shadow-sm" role="status">
           <h1 className="text-3xl">Profilen er sendt til godkjenning</h1>

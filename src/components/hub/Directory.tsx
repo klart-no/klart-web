@@ -1,5 +1,6 @@
 /** Fetch published DJ and photographer listings for public search and detail views. */
 /* eslint-disable @next/next/no-img-element -- Private, expiring Supabase URLs must not be cached by the image optimizer. */
+import { issue } from "@/lib/diagnostics";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseVendorSearch } from "@/lib/vendors";
@@ -24,9 +25,7 @@ import {
 } from "./model";
 import { sign, columns, configured } from "./server";
 type Search = Promise<Record<string, string | string[] | undefined>>;
-const unavailable = (
-  <p role="alert">Vi kan ikke hente leverandørene nå. Prøv igjen senere.</p>
-);
+const unavailable = () => <p role="alert">{issue("SUP-003", "unavailable")}</p>;
 function publicRows(kind: Kind) {
   return createAdminClient()
     .from("listings")
@@ -99,9 +98,9 @@ export async function Directory({
     ...parseVendorSearch(params),
     ...(photo ? parsePhotographerSearch(params) : {}),
   };
-  if (!configured) return unavailable;
+  if (!configured) return unavailable();
   const { data, error } = await publicRows(kind).order("name");
-  if (error) return unavailable;
+  if (error) return unavailable();
   const results = (data as Listing[]).filter((r) => matches(r, search));
   return (
     <section className="space-y-7">
@@ -251,11 +250,11 @@ export async function Detail({
   params: Promise<{ slug: string }>;
   searchParams: Search;
 }) {
-  if (!configured) return unavailable;
+  if (!configured) return unavailable();
   const { data, error } = await publicRows(kind)
     .eq("slug", (await params).slug)
     .maybeSingle();
-  if (error) return unavailable;
+  if (error) return unavailable();
   if (!data) notFound();
   const row = data as Listing;
   const { date } = parseVendorSearch(await searchParams);

@@ -1,4 +1,5 @@
 "use client";
+import { DisplayError, explain, responseIssue } from "@/lib/diagnostics";
 import People from "@/components/wedding/People";
 import {
   preservePeople,
@@ -22,19 +23,21 @@ async function request(
   if (token.startsWith("demo-")) {
     const raw = localStorage.getItem(demoKey);
     if (!raw)
-      throw Error(
+      throw new DisplayError(
         "Demoinvitasjonen kan bare åpnes i nettleseren der den ble laget.",
       );
     const { wedding, guests }: Plan = JSON.parse(raw);
     const guest = guests.find((g) => g.token === token.slice(5));
-    if (!guest) throw Error("Ugyldig invitasjon.");
+    if (!guest) throw new DisplayError("Ugyldig invitasjon.");
     const deadline = wedding.deadline || wedding.event_date;
     const closed = today() > deadline;
     if (count !== undefined) {
       if (closed || count < 0 || count > guest.seats)
-        throw Error("Svaret kunne ikke registreres.");
+        throw new DisplayError("Svaret kunne ikke registreres.");
       if (revision !== (guest.revision || 0))
-        throw Error("Opplysningene er endret. Last inn siden på nytt.");
+        throw new DisplayError(
+          "Opplysningene er endret. Last inn siden på nytt.",
+        );
       guest.revision = revision + 1;
       guest.members = preservePeople(guest, members);
       guest.replied_at = new Date().toISOString();
@@ -51,7 +54,7 @@ async function request(
       closed,
     };
   }
-  if (!token) throw Error("Åpne hele lenken fra invitasjonen.");
+  if (!token) throw new DisplayError("Åpne hele lenken fra invitasjonen.");
   const r = await fetch("/api/invitasjon", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -59,14 +62,20 @@ async function request(
     cache: "no-store",
   });
   if (!r.ok)
-    throw Error(
-      r.status === 409
-        ? "Opplysningene er endret eller svarfristen er utløpt. Last inn siden på nytt."
-        : r.status === 401
-          ? "Last inn siden på nytt og skriv inn nettstedets passord."
-          : r.status === 503
-            ? "Tjenesten er midlertidig utilgjengelig. Prøv igjen."
-            : "Lenken er ugyldig eller svarfristen er utløpt.",
+    throw new DisplayError(
+      responseIssue(
+        r,
+        count === undefined ? "RSVP-002" : "RSVP-001",
+        r.status === 409
+          ? "Opplysningene er endret eller svarfristen er utløpt. Last inn siden på nytt."
+          : r.status === 401
+            ? "Last inn siden på nytt og skriv inn nettstedets passord."
+            : r.status === 503
+              ? "Tjenesten er midlertidig utilgjengelig. Prøv igjen."
+              : r.status >= 500
+                ? undefined
+                : "Lenken er ugyldig eller svarfristen er utløpt.",
+      ),
     );
   return r.json();
 }
@@ -92,7 +101,7 @@ export default function Invitation() {
         }
       })
       .catch((e) => {
-        if (live) setError(e.message);
+        if (live) setError(explain(e, "RSVP-002"));
       });
     return () => {
       live = false;
@@ -158,13 +167,13 @@ export default function Invitation() {
                   count,
                 );
                 if (!validMembers(members, count))
-                  throw Error(
+                  throw new DisplayError(
                     "Sjekk navn og tillatelse til å dele matopplysninger.",
                   );
                 setInfo(await request(count, note, members, info.revision));
                 setSaved(true);
               } catch (e) {
-                setError(e instanceof Error ? e.message : "Kunne ikke lagre.");
+                setError(explain(e, "RSVP-001"));
               } finally {
                 setBusy(false);
               }

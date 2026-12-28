@@ -1,3 +1,4 @@
+import { issue } from "@/lib/diagnostics";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 export type TeamRow = { owner_id: string; partner_id: string; email: string };
@@ -54,9 +55,7 @@ export function Team({
             );
             refresh();
           } catch {
-            tell(
-              "Kunne ikke endre tilgang. Sjekk at partnerens konto er bekreftet.",
-            );
+            tell(issue("PLAN-004"));
           } finally {
             wait(false);
           }

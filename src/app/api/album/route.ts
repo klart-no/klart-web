@@ -1,4 +1,5 @@
 /** Manage private wedding photos. Keep pending uploads separate from approved guest-visible photos. */
+import { failureResponse, type Code } from "@/lib/diagnostics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -12,10 +13,14 @@ function reply(value: unknown, status = 200) {
     headers: { "Cache-Control": "private, no-store" },
   });
 }
-function failure(status: number) {
-  return reply(null, status);
-}
 export async function POST(req: Request) {
+  let code: Code = "PHOTO-002";
+  function failure(status: number) {
+    return status >= 500
+      ? failureResponse(code, status, "storage")
+      : reply(null, status);
+  }
+
   try {
     if (req.headers.get("sec-fetch-site") === "cross-site") return failure(403);
     if (Number(req.headers.get("content-length")) > 4000000)
@@ -23,6 +28,12 @@ export async function POST(req: Request) {
     const form = await req.formData();
     const token = form.get("token"),
       action = form.get("action");
+    code =
+      action === "upload"
+        ? "PHOTO-001"
+        : action === "approve" || action === "delete"
+          ? "PHOTO-003"
+          : "PHOTO-002";
     if (typeof token !== "string" || !uuid.test(token)) return failure(400);
     const admin = createAdminClient();
     const { data: w, error } = await admin
@@ -30,7 +41,7 @@ export async function POST(req: Request) {
       .select("owner_id,couple")
       .eq("album_token", token)
       .maybeSingle();
-    if (error) return failure(503);
+    if (error) return failureResponse(code, 503, "database");
     if (!w) return failure(404);
     const organizer = form.get("owner") === "yes";
     if (organizer) {

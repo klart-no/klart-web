@@ -1,4 +1,5 @@
 "use client";
+import { issue, explain } from "@/lib/diagnostics";
 import { useEffect, useState } from "react";
 import StepAccount from "@/components/signup/StepAccount";
 import { createClient } from "@/lib/supabase/client";
@@ -25,16 +26,27 @@ export function Login() {
   return <StepAccount loginFirst />;
 }
 export function Logout() {
+  const [failure, setFailure] = useState("");
   return (
-    <button
-      className="secondary"
-      onClick={async () => {
-        await createClient().auth.signOut({ scope: "local" });
-        location.reload();
-      }}
-    >
-      Logg ut
-    </button>
+    <>
+      <button
+        className="secondary"
+        onClick={async () => {
+          try {
+            const { error } = await createClient().auth.signOut({
+              scope: "local",
+            });
+            if (error) throw error;
+            location.reload();
+          } catch {
+            setFailure(issue("AUTH-004"));
+          }
+        }}
+      >
+        Logg ut
+      </button>
+      {failure && <p role="alert">{failure}</p>}
+    </>
   );
 }
 export function Calendar({ row }: { row: Listing }) {
@@ -42,20 +54,24 @@ export function Calendar({ row }: { row: Listing }) {
     [busy, set] = useState(false);
   async function save(date: string, remove = false) {
     set(true);
-    const db = createClient().from("listing_busy_dates");
-    const { error } = await (remove
-      ? db
-          .delete()
-          .eq("listing_id", row.id)
-          .eq("source", "manual")
-          .eq("date", date)
-      : db.insert({ listing_id: row.id, date, source: "manual" }));
-    if (!error) {
-      location.reload();
-      return;
+    try {
+      const db = createClient().from("listing_busy_dates");
+      const { error } = await (remove
+        ? db
+            .delete()
+            .eq("listing_id", row.id)
+            .eq("source", "manual")
+            .eq("date", date)
+        : db.insert({ listing_id: row.id, date, source: "manual" }));
+      if (!error) {
+        location.reload();
+        return;
+      }
+      throw error;
+    } catch {
+      show(issue("SUP-006", "unavailable"));
+      set(false);
     }
-    show("Kunne ikke endre datoen. Sjekk om den allerede er registrert.");
-    set(false);
   }
   return (
     <details className="space-y-4">
@@ -135,7 +151,7 @@ export function Editor({ row: r }: { row: Listing }) {
           );
           location.reload();
         } catch (e) {
-          show(e instanceof Error ? e.message : "Prøv igjen.");
+          show(explain(e, "SUP-001"));
           set(false);
         }
       }}

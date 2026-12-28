@@ -1,4 +1,5 @@
 /** Look up profiles for manual quote entry. Demo results come from the example directory. */
+import { issue } from "@/lib/diagnostics";
 import { services, type Service } from "@/components/market/shared";
 import { useSaved } from "@/components/venues/Saved";
 import { getAllDjs } from "@/lib/djs";
@@ -74,7 +75,7 @@ export default function SupplierSearch({
           : "Ingen registrerte treff. Legg til en leverandør selv.",
       );
     } catch {
-      setNotice("Kunne ikke hente leverandører. Prøv igjen senere.");
+      setNotice(issue("SUP-003"));
     }
   }
 

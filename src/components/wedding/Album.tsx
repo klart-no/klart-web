@@ -1,5 +1,12 @@
 /** Coordinate photo upload and moderation. The API issues short-lived URLs for private media. */
 "use client";
+import {
+  DisplayError,
+  explain,
+  issue,
+  responseIssue,
+  type Code,
+} from "@/lib/diagnostics";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { demoKey, type Plan, type Wedding } from "@/lib/wedding";
@@ -11,9 +18,9 @@ async function compress(file: File, demo: boolean) {
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size > 22000000
   )
-    throw Error("Velg JPG, PNG eller WebP på opptil 22 MB.");
+    throw new DisplayError("Velg JPG, PNG eller WebP på opptil 22 MB.");
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw Error("Kunne ikke lese bildet.");
+    throw new DisplayError("Kunne ikke lese bildet.");
   });
   const ratio = Math.min(
     1,
@@ -32,7 +39,7 @@ async function compress(file: File, demo: boolean) {
       (b) =>
         b && b.size < 3900000
           ? resolve(b)
-          : reject(Error("Bildet ble for stort.")),
+          : reject(new DisplayError("Bildet ble for stort.")),
       "image/jpeg",
       demo ? 0.68 : 0.85,
     ),
@@ -48,7 +55,9 @@ async function request(
   if (token.startsWith("demo-")) {
     const plan: Plan = JSON.parse(localStorage.getItem(demoKey) || "null");
     if (!plan || plan.wedding.album_token !== token.slice(5))
-      throw Error("Demokoden virker kun i nettleseren der den ble laget.");
+      throw new DisplayError(
+        "Demokoden virker kun i nettleseren der den ble laget.",
+      );
     const key = "nordic-album-demo";
     let photos: Photo[] = JSON.parse(localStorage.getItem(key) || "[]");
     if (action === "upload" && file) {
@@ -75,7 +84,9 @@ async function request(
       try {
         localStorage.setItem(key, JSON.stringify(photos));
       } catch {
-        throw Error("Demoen er full. Slett noen bilder og prøv igjen.");
+        throw new DisplayError(
+          "Demoen er full. Slett noen bilder og prøv igjen.",
+        );
       }
     return {
       couple: plan.wedding.couple,
@@ -93,14 +104,26 @@ async function request(
   if (file) f.set("file", file, "bilde.jpg");
   const r = await fetch("/api/album", { method: "POST", body: f });
   if (!r.ok)
-    throw Error(
-      r.status === 404
-        ? "Albumlenken er ikke lenger gyldig."
-        : r.status === 409
-          ? "Albumet har nådd grensen på 500 bilder."
-          : r.status === 401
-            ? "Last inn siden på nytt og logg inn."
-            : "Kunne ikke åpne eller oppdatere albumet. Prøv igjen.",
+    throw new DisplayError(
+      responseIssue(
+        r,
+        action === "upload"
+          ? "PHOTO-001"
+          : action === "approve" || action === "delete"
+            ? "PHOTO-003"
+            : "PHOTO-002",
+        r.status === 404
+          ? "Albumlenken er ikke lenger gyldig."
+          : r.status === 409
+            ? "Albumet har nådd grensen på 500 bilder."
+            : r.status === 401
+              ? "Last inn siden på nytt og logg inn."
+              : r.status === 413
+                ? "Bildet er for stort. Velg et mindre bilde."
+                : r.status === 415
+                  ? "Bildet kunne ikke leses. Velg et annet bilde."
+                  : undefined,
+      ),
     );
   return r.json();
 }
@@ -126,7 +149,7 @@ export function Gallery({
       fail("");
     } catch (e) {
       show(null);
-      fail(e instanceof Error ? e.message : "Kunne ikke hente albumet.");
+      fail(explain(e, "PHOTO-002"));
     }
   }, [owner, token]);
   useEffect(() => {
@@ -143,7 +166,7 @@ export function Gallery({
       document.removeEventListener("visibilitychange", sync);
     };
   }, [refresh]);
-  async function process(task: () => Promise<void>) {
+  async function process(code: Code, task: () => Promise<void>) {
     working(true);
     fail("");
     tell("");
@@ -151,7 +174,7 @@ export function Gallery({
       await task();
       await refresh();
     } catch (e) {
-      fail(e instanceof Error ? e.message : "Prøv igjen.");
+      fail(explain(e, code));
     } finally {
       working(false);
     }
@@ -190,7 +213,7 @@ export function Gallery({
                   const files = Array.from(e.target.files || []);
                   e.target.value = "";
                   if (!files.length) return;
-                  void process(async () => {
+                  void process("PHOTO-001", async () => {
                     let count = 0;
                     for (const file of files) {
                       tell("Laster opp " + (count + 1) + " av " + files.length);
@@ -322,9 +345,7 @@ export function Gallery({
                                 30000,
                               );
                             } catch {
-                              fail(
-                                "Oppdater albumet og prøv å laste ned bildet på nytt.",
-                              );
+                              fail(issue("PHOTO-004"));
                             } finally {
                               working(false);
                             }
@@ -337,7 +358,7 @@ export function Gallery({
                             disabled={busy}
                             className="minor"
                             onClick={() =>
-                              process(async () => {
+                              process("PHOTO-003", async () => {
                                 await request(token, true, "approve", p);
                               })
                             }
@@ -350,7 +371,7 @@ export function Gallery({
                           disabled={busy}
                           onClick={() => {
                             if (confirm("Slette bildet permanent?"))
-                              void process(async () => {
+                              void process("PHOTO-003", async () => {
                                 await request(token, true, "delete", p);
                               });
                           }}

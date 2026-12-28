@@ -1,4 +1,5 @@
 /** Compare savings, simulate headcounts and export the current scenario. */
+import { issue } from "@/lib/diagnostics";
 import { categories, category, quotes, savings, totalsFor } from "@/lib/budget";
 import { formatNok as nok } from "@/lib/format";
 import Offers from "../Offers";
@@ -195,9 +196,7 @@ export default function BudgetAnalysis({
         <button
           className="minor"
           onClick={() =>
-            download(w, guestCount).catch(() =>
-              setNotice("Kunne ikke eksportere filen."),
-            )
+            download(w, guestCount).catch(() => setNotice(issue("BUD-002")))
           }
         >
           Eksporter til Excel

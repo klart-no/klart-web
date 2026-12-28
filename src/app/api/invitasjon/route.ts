@@ -1,9 +1,11 @@
 /** Validate household replies and pass them to no_rsvp. The token identifies the household. */
+import { failureResponse } from "@/lib/diagnostics";
 import { validMembers } from "@/lib/wedding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
+  const code = body?.count === undefined ? "RSVP-002" : "RSVP-001";
   if (
     !body ||
     typeof body.token !== "string" ||
@@ -35,7 +37,7 @@ export async function POST(req: Request) {
       amount: body.count ?? null,
       greeting_text: body.count === undefined ? "" : body.note,
     });
-    if (error) return NextResponse.json(null, { status: 503 });
+    if (error) return failureResponse(code, 503, "database");
     if (!data?.event_date)
       return NextResponse.json(null, {
         status: body.count !== undefined ? 409 : 404,
@@ -45,6 +47,6 @@ export async function POST(req: Request) {
       headers: { "Cache-Control": "private,no-store" },
     });
   } catch {
-    return NextResponse.json(null, { status: 503 });
+    return failureResponse(code, 503);
   }
 }

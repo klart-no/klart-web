@@ -1,5 +1,6 @@
 /** Load matching requests and submit the supplier’s own offers through the marketplace functions. */
 "use client";
+import { issue } from "@/lib/diagnostics";
 import { Breakdown, readLines } from "./Breakdown";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -75,7 +76,7 @@ function Dashboard({ account }: { account: string }) {
       } catch {
         if (!stale) {
           set(undefined);
-          show("Kunne ikke hente oppdrag. Oppdater og prøv igjen.");
+          show(issue("OFFER-003", "unavailable"));
         }
       }
     }
@@ -107,7 +108,17 @@ function Dashboard({ account }: { account: string }) {
         <button className="minor" onClick={() => load((x) => x + 1)}>
           Oppdater
         </button>
-        <button className="minor" onClick={() => db.auth.signOut()}>
+        <button
+          className="minor"
+          onClick={async () => {
+            try {
+              const { error } = await db.auth.signOut();
+              if (error) throw error;
+            } catch {
+              show(issue("AUTH-004"));
+            }
+          }}
+        >
           Logg ut
         </button>
       </div>
@@ -371,7 +382,11 @@ function BidForm({
             done();
           } catch {
             show(
-              "Kunne ikke sende. Oppdater listen og sjekk om forespørselen fortsatt er åpen, eller om tilbudet allerede er sendt.",
+              issue(
+                "OFFER-004",
+                "unknown",
+                "Kunne ikke sende. Oppdater listen og sjekk om forespørselen fortsatt er åpen, eller om tilbudet allerede er sendt.",
+              ),
             );
           } finally {
             wait(false);
