@@ -163,7 +163,7 @@ export function Subnav({ tab, go, offers }: Props) {
           ← Oversikt
         </button>
       </div>
-      {group.ids.length > 1 && (
+      {group.ids.length > 1 && !group.ids.includes(5) && (
         <div className="flex flex-wrap gap-2">
           {group.ids.map((i) => (
             <button

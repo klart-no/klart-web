@@ -236,3 +236,57 @@ test("setting a date schedules undated tasks but preserves manual and finished d
   assert.deepEqual(tasks[1], w.tasks[1]);
   assert.deepEqual(tasks[2], w.tasks[2]);
 });
+
+import { dayOrder, changeColumn, scheduleEvents } from "../src/lib/runSheet.ts";
+test("private timeline keeps guest events and booked shifts distinct across midnight", () => {
+  const w = demoPlan().wedding;
+  w.program = [{ time: "14:30", title: "Vielse" }];
+  w.run_sheet = { "14:30": ["", "", "", "Overraskelse"] };
+  const q = {
+    id: "1",
+    name: "Lens",
+    email: "",
+    phone: "",
+    notes: "",
+    status: "booked" as const,
+    fixed: 100,
+    per: 0,
+    extra: 0,
+    arrival: "14:30",
+    departure: "01:15",
+  };
+  w.costs = [
+    {
+      name: "Fotograf",
+      fixed: 0,
+      per: 0,
+      booked: false,
+      supplier: "",
+      quotes: [q, { ...q, id: "2", status: "asked", arrival: "10:00" }],
+    },
+  ];
+  const events = scheduleEvents(w);
+  assert.deepEqual(events.get("14:30"), [
+    "Gjesteprogram · Vielse",
+    "Fotograf · Lens møter",
+  ]);
+  assert.equal(events.has("10:00"), false);
+  assert.deepEqual(events.get("01:15"), ["Fotograf · Lens avslutter"]);
+  assert.deepEqual(
+    ["01:15", "06:00", "23:59", "14:30", "00:00"].sort(dayOrder),
+    ["06:00", "14:30", "23:59", "00:00", "01:15"],
+  );
+  assert.deepEqual(w.program, [{ time: "14:30", title: "Vielse" }]);
+});
+test("changing supplier columns preserves legacy notes and leaves saved rows intact", () => {
+  const rows = { "18:15": ["A", "B", "C", "Tale"] };
+  const next = changeColumn(rows, 3, false);
+  assert.deepEqual(next["18:15"], ["A", "B", "C", "", "Tale"]);
+  assert.deepEqual(changeColumn(next, 1, true)["18:15"], [
+    "A",
+    "C",
+    "",
+    "Tale",
+  ]);
+  assert.deepEqual(rows["18:15"], ["A", "B", "C", "Tale"]);
+});

@@ -39,6 +39,11 @@ export default function InviteCard({
           Lukk
         </button>
       </div>
+      <p className="text-sm wrap-anywhere">
+        {[g.phone, g.email].filter(Boolean).join(" · ") ||
+          "Ingen kontaktinformasjon"}
+      </p>
+      <p className="text-sm wrap-anywhere">{[g.phone,g.email].filter(Boolean).join(" · ") || "Ingen kontaktinformasjon"}</p>
       {editing ? (
         <EditGuestForm
           guest={g}
