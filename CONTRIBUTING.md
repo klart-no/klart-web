@@ -1,0 +1,51 @@
+# Contributing
+
+How we work on NordicOccasions. The product README is in Norwegian; this file is in English so both of us can use it. Run instructions and the full check list are in [README.md](README.md), database setup is in [supabase/README.md](supabase/README.md).
+
+## One change per branch
+
+Each branch does one thing and becomes one pull request, so it can be reviewed and reverted on its own.
+
+- Start from an up-to-date `main`: `git fetch origin && git switch -c <branch> origin/main`.
+- Name the branch by type: `feature/<topic>` for new behaviour, `fix/<topic>` for bug fixes, `chore/<topic>` for tooling and maintenance, `docs/<topic>` for documentation only.
+- Keep unrelated clean-ups out. If you notice something else, note it and do it in its own branch.
+- Do not push to `main`. If git suggests `git push origin HEAD:main`, stop: your branch probably tracks `origin/main`. Publish with `git push -u origin HEAD`.
+
+## Before you open a pull request
+
+Run the checks from the README:
+
+```sh
+npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+Add tests for new logic. Put new test files in the `test` script in `package.json`, or they will not run. Format only the files you changed (`npx prettier --write <file>`); do not run the formatter over the whole tree, it creates unrelated diffs.
+
+## Pull requests
+
+- Title: what the change does, in one line.
+- Description: what was wrong or missing, what the change does, how you verified it, and anything the reviewer should look at closely. Do not only list file names.
+- Ask the other maintainer for review. Merge with a merge commit, as the history already does.
+- Delete the branch after merging.
+
+## Database migrations
+
+Migrations live in `supabase/migrations/` and are applied to the live project, so treat them as history that is never rewritten.
+
+1. **Create the file with the CLI**: `npx supabase migration new <short_name>`. It generates a 14-digit timestamp version (for example `20261228171635_privacy.sql`). The live project records exactly that version, and the CLI compares it with the filename. Do not invent version numbers by hand.
+2. **Never edit a migration that has been applied.** Fix mistakes with a new migration.
+3. **One migration per change**, with SQL that can run on a database that already has all earlier migrations.
+4. **Every new table needs row level security and explicit grants.** New Supabase projects do not give the API roles access to tables by default. Add policies for each role that should have access, and keep privileged logic in `SECURITY DEFINER` functions with `set search_path = ''`.
+5. **Add a SQL test** under `supabase/tests/` for new access rules or functions. Wrap it in `begin; ... rollback;` so it leaves no data behind and use synthetic users only.
+6. **Test on an empty, disposable Supabase project first**, never on the live one: apply all migrations in order, then run the scripts in `supabase/tests/`.
+7. **Check which project is linked before any push**: `cat supabase/.temp/project-ref`. Run `npx supabase db push --remote --dry-run` first and read the list. It should contain only your new file. If it lists older files or errors about missing versions, stop and ask.
+8. Never replay old migration files on a populated database.
+
+## Secrets and data
+
+- Keep secrets out of git: `.env.local`, service role keys, `SITE_PASSWORD`, database passwords. Do not paste them in issues, pull requests or chat.
+- Use invented people and addresses in tests, demos, screenshots and bug reports.
+- Leave `INVITATION_DELIVERY` unset while testing.

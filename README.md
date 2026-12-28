@@ -35,6 +35,8 @@ npm run dev
 - `/admin` gjelder leverandører. Utleieskjemaet er separat og trenger egen tilgangskontroll før publisering av produkter aktiveres.
 - Se [Supabase-veiledningen](supabase/README.md) for bekreftelseslenker, tilgang, migreringer og vilkår for ekte utsending.
 
+Se [CONTRIBUTING.md](CONTRIBUTING.md) for arbeidsmåte, grener, pull requests og databasemigrasjoner.
+
 ## Kontroller før en endring publiseres
 
 ```sh
