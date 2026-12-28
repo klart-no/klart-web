@@ -1,4 +1,5 @@
 "use client";
+import { guestView } from "@/lib/guestAccess";
 import { DisplayError, explain, responseIssue } from "@/lib/diagnostics";
 import People from "@/components/wedding/People";
 import {
@@ -30,6 +31,8 @@ async function request(
     const guest = guests.find((g) => g.token === token.slice(5));
     if (!guest) throw new DisplayError("Ugyldig invitasjon.");
     const deadline = wedding.deadline || wedding.event_date;
+    if (!wedding.event_date || today() > wedding.event_date)
+      throw new DisplayError("Invitasjonen er utløpt.");
     const closed = today() > deadline;
     if (count !== undefined) {
       if (closed || count < 0 || count > guest.seats)
@@ -45,14 +48,16 @@ async function request(
       guest.message = note;
       localStorage.setItem(demoKey, JSON.stringify({ wedding, guests }));
     }
-    return {
+    const view = guestView({
       ...wedding,
       ...guest,
       note: guest.message || "",
       chairs: chairsFor(wedding, guest),
       deadline,
       closed,
-    };
+    });
+    if (!view) throw new DisplayError("Invitasjonen er utløpt.");
+    return view;
   }
   if (!token) throw new DisplayError("Åpne hele lenken fra invitasjonen.");
   const r = await fetch("/api/invitasjon", {
@@ -108,6 +113,31 @@ export default function Invitation() {
       window.removeEventListener("hashchange", reload);
     };
   }, []);
+  // Recheck an open invitation across midnight and when restored from the back cache.
+  useEffect(() => {
+    if (!info) return;
+    function check(event?: PageTransitionEvent) {
+      if (!info) return;
+      const day = today();
+      if (
+        event?.persisted ||
+        day > info.event_date ||
+        (!info.closed && day > info.deadline)
+      )
+        location.reload();
+    }
+    const timer = setInterval(check, 15000);
+    window.addEventListener("pageshow", check);
+    window.addEventListener("focus", checkDate);
+    function checkDate() {
+      check();
+    }
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("pageshow", check);
+      window.removeEventListener("focus", checkDate);
+    };
+  }, [info]);
   if (!info)
     return (
       <p role="status" className="p-10 text-center">
@@ -141,7 +171,10 @@ export default function Invitation() {
           </div>
         )}
         {info.closed ? (
-          <p>Svarfristen er utløpt. Ta kontakt med brudeparet.</p>
+          <p>
+            Svarfristen er utløpt. Tidligere svar er skjult. Kontakt brudeparet
+            for endringer.
+          </p>
         ) : saved ? (
           <div role="status">
             <h2 className="my-4 text-2xl">Takk for svaret!</h2>

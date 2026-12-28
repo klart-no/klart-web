@@ -43,7 +43,6 @@ export default function InviteCard({
         {[g.phone, g.email].filter(Boolean).join(" · ") ||
           "Ingen kontaktinformasjon"}
       </p>
-      <p className="text-sm wrap-anywhere">{[g.phone,g.email].filter(Boolean).join(" · ") || "Ingen kontaktinformasjon"}</p>
       {editing ? (
         <EditGuestForm
           guest={g}
@@ -80,7 +79,7 @@ export default function InviteCard({
           <p className="mx-auto max-w-md text-sm">
             {demo
               ? "Testlenken virker bare i denne nettleseren."
-              : "Del kun med denne husstanden. Personer med lenken kan endre svaret. I forhåndsvisningen kreves også nettstedets passord."}
+              : "Del kun med denne husstanden. Alle med lenken kan lese og endre svaret til og med svarfristen. Deretter vises invitasjonen og eventuelle plassnumre ut bryllupsdagen. I forhåndsvisningen kreves også nettstedets passord."}
           </p>
           <div className="my-4 flex flex-wrap justify-center gap-3">
             <a href={url} target="_blank" rel="noreferrer" className="primary">
@@ -120,11 +119,11 @@ export default function InviteCard({
       )}
       <div className="flex flex-wrap justify-center gap-4 text-xs">
         <button
-          disabled={busy || !w.event_date}
+          disabled={busy}
           onClick={() => {
             if (
               confirm(
-                "Den gamle lenken og QR-koden slutter å virke. Fortsette?",
+                "Den gamle lenken og QR-koden slutter å virke for denne husstanden. Svaret beholdes. Du kan dele den nye lenken selv. Fortsette?",
               )
             )
               void change(
@@ -138,7 +137,7 @@ export default function InviteCard({
               );
           }}
         >
-          Bytt QR-kode
+          Deaktiver gammel lenke og lag ny QR-kode
         </button>
         <button
           className="text-red-800"

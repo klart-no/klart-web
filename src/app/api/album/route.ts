@@ -1,3 +1,4 @@
+import { albumOpen } from "@/lib/guestAccess";
 /** Manage private wedding photos. Keep pending uploads separate from approved guest-visible photos. */
 import { failureResponse, type Code } from "@/lib/diagnostics";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -38,12 +39,13 @@ export async function POST(req: Request) {
     const admin = createAdminClient();
     const { data: w, error } = await admin
       .from("no_weddings")
-      .select("owner_id,couple")
+      .select("owner_id,couple,album_until,album_closed")
       .eq("album_token", token)
       .maybeSingle();
     if (error) return failureResponse(code, 503, "database");
     if (!w) return failure(404);
     const organizer = form.get("owner") === "yes";
+    if (!organizer && !albumOpen(w)) return failure(404);
     if (organizer) {
       const client = await createClient();
       const {
