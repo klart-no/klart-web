@@ -39,4 +39,4 @@ Kjør `npm test` og kontroller `tests/diagnostics.test.ts`. Bruk kun testdata ve
 
 ## Personvern
 
-Ved `PRIV-001` kontrollerer du `src/app/api/personvern/route.ts`, funksjonene i `supabase/migrations/202612280003_privacy.sql` og deretter Storage. Se [rutiner for personvern](supabase/privacy.md). Kontroller hva som faktisk ble slettet før et nytt forsøk. Be aldri om passord eller eksportfiler.
+Ved `PRIV-001` kontrollerer du `src/app/api/personvern/route.ts`, funksjonene i `supabase/migrations/20261228171635_privacy.sql` og deretter Storage. Se [rutiner for personvern](supabase/privacy.md). Kontroller hva som faktisk ble slettet før et nytt forsøk. Be aldri om passord eller eksportfiler.

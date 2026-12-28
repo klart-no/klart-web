@@ -1,6 +1,6 @@
 # Free wedding marketplace
 
-Apply 202612250002_wedding_market.sql and 202612250003_market_details.sql in order after the wedding and listing migrations. See the [complete migration sequence](README.md).
+Apply 20261225000022_wedding_market.sql and 20261225002142_market_details.sql in order after the wedding and listing migrations. See the [complete migration sequence](README.md).
 The owner publishes under Mitt bryllup → Leverandører → Mine tilbud. The demo runs locally
 and generates two fictional offers. Live data comes only from Supabase.
 Suppliers sign in at /leverandor/oppdrag using the account owning a published
