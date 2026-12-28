@@ -2,7 +2,7 @@
 
 ## Installation and upgrades
 
-The 18 migration files include the two original marketplace migrations reconstructed from the project's schema history. For a blank disposable Supabase target, provision managed Auth and Storage, then apply the files in filename order. Never replay migrations against an existing database by filename alone. The first two files map to original versions 20261206122248 and 20261206131101. The live history uses different timestamps for later files too. Follow the [recovery guide](../ops/recovery/README.md) and compare definitions before upgrades.
+The 18 migration files use the same version numbers as the live project's migration history, so `supabase migration list --remote` shows every file as applied and `supabase db push` only sends new files. The first two files are the original marketplace migrations reconstructed from the project's schema history; their SQL matches the live definitions apart from a header comment and statement splitting. For a blank disposable Supabase target, provision managed Auth and Storage, then apply the files in filename order. Never replay migrations against an existing database by filename alone. Follow the [recovery guide](../ops/recovery/README.md) and compare definitions before upgrades.
 
 `npm run db:push` runs `supabase db push --remote` (after `npx supabase login` and `npx supabase link --project-ref <ref>`). It always targets the linked project, so check which project is linked first. On an existing project it currently stops with a version mismatch: the live history records most migrations under 14-digit timestamps while the files here use 12-digit versions. Use it on an empty project only, until that is reconciled.
 
@@ -34,19 +34,19 @@ Require all three roles and all objects. A missing enum may cause signature look
 
 Compare the target's applied migrations with the SQL files before upgrading. Apply only missing changes in filename order. If migration timestamps differ, compare the actual definitions before marking any migration applied. Never replay all scripts on a populated project.
 
-0. 202612060001 and 202612060002 install listings and API grants.
-1. 202612220001 and 202612220002 create planner records, owner policies and studio fields.
-2. 202612220003 and 202612220004 install supplier media policies and correct the storage path reference.
-3. 202612230001 adds partner access, RSVP revisions, dietary sharing and editorial checks.
-4. 202612230002 and 202612230003 install the dispatch ledger and rolling quota.
-5. 202612230004 adds seat identity and delivery generations. It replaces earlier dispatch and RSVP functions.
-6. 202612230005 replaces no_guest_identity in place. Apply before deploying the updated RSVP form. The trigger validates submitted slots against prior household members. No existing rows are rewritten.
-7. 202612250001 adds the private run sheet. Supplier columns and notes remain in the wedding JSON.
-8. 202612250002 adds opt-in requests and bids. 202612250003 adds detailed service requirements and offer comparisons.
-9. 202612250004 adds supplier review history, administrator membership and versioned moderation decisions.
-10. 202612280001 allows an undecided wedding date and records skipped supplier categories.
+0. 20261206122248 and 20261206131101 install listings and API grants.
+1. 20261222115041 and 20261222120742 create planner records, owner policies and studio fields.
+2. 20261222155718 and 20261222155828 install supplier media policies and correct the storage path reference.
+3. 20261223112652 adds partner access, RSVP revisions, dietary sharing and editorial checks.
+4. 20261223115010 and 20261223120905 install the dispatch ledger and rolling quota.
+5. 20261223172220 adds seat identity and delivery generations. It replaces earlier dispatch and RSVP functions.
+6. 20261223180250 replaces no_guest_identity in place. Apply before deploying the updated RSVP form. The trigger validates submitted slots against prior household members. No existing rows are rewritten.
+7. 20261224233530 adds the private run sheet. Supplier columns and notes remain in the wedding JSON.
+8. 20261225000022 adds opt-in requests and bids. 20261225002142 adds detailed service requirements and offer comparisons.
+9. 20261225124127 adds supplier review history, administrator membership and versioned moderation decisions.
+10. 20261228113214 allows an undecided wedding date and records skipped supplier categories.
 
-11. 202612280002 and 202612280003 install album expiration, privacy controls and restricted server grants.
+11. 20261228165653 and 20261228171635 install album expiration, privacy controls and restricted server grants.
 
 Use all seven scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
 
@@ -74,7 +74,7 @@ Treat the link and QR image as personal invitation credentials. The token stays 
 
 ## Supplier registration
 
-Apply 202612220003_supplier_media.sql and 202612220004_supplier_media_path.sql in order after the existing listings and listings_grants migrations. They require the listings table, ownership policies and publication guard already installed on Project North Pole. The second migration explicitly uses the storage object path in the draft check.
+Apply 20261222155718_supplier_media.sql and 20261222155828_supplier_media_path.sql in order after the existing listings and listings_grants migrations. They require the listings table, ownership policies and publication guard already installed on Project North Pole. The second migration explicitly uses the storage object path in the draft check.
 
 Enable email sign-up and allow the production confirmation redirects to https://www.nordicoccasions.no/dj/registrer and https://www.nordicoccasions.no/fotograf/registrer. Suppliers can also return to the registration form and log in after confirmation. The server uses the same environment variables as Mitt bryllup. The first authenticated upload provisions the private no-supplier-media bucket. Files are stored under the owner UUID and listing UUID.
 
@@ -84,7 +84,7 @@ Smoke test both forms with a confirmed account, including a photographer with 20
 
 ## Group invitations
 
-Apply 202612230002_wedding_dispatch.sql after wedding_team, then 202612230003_wedding_batch_limit.sql. Test mode is the default. A test displays the actual per-household link and changes no send flags. Responses submitted through those links are real for signed-in plans, so use the demo for sample replies.
+Apply 20261223115010_wedding_dispatch.sql after wedding_team, then 20261223120905_wedding_batch_limit.sql. Test mode is the default. A test displays the actual per-household link and changes no send flags. Responses submitted through those links are real for signed-in plans, so use the demo for sample replies.
 
 For live groups, configure production-only server variables in Vercel and redeploy. Keep the production gate in mind. A guest still needs the site's password. Do not include that password or real invitation links in source control.
 
