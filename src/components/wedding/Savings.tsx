@@ -1,4 +1,5 @@
 /** Compare available supplier prices with a selected cost. Demo comparisons use example profiles. */
+import { issue } from "@/lib/diagnostics";
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { formatNok as nok } from "@/lib/format";
@@ -30,7 +31,7 @@ export default function Savings({
   demo: boolean;
 }) {
   const [offers, list] = useState<Offer[]>([]),
-    [error, warn] = useState(false);
+    [error, warn] = useState("");
   const [price, quote] = useState(""),
     [fee, extra] = useState(0);
   const kind =
@@ -46,7 +47,7 @@ export default function Savings({
   useEffect(() => {
     let live = true;
     list([]);
-    warn(false);
+    warn("");
     async function load() {
       if (!labels[kind]) return;
       if (demo) {
@@ -77,7 +78,7 @@ export default function Savings({
       ]);
       if (!live) return;
       if (prices.error || checks.error) {
-        warn(true);
+        warn(issue("BUD-003"));
         return;
       }
       const distinct = new Map<string, Offer>();
@@ -96,7 +97,7 @@ export default function Savings({
       list([...distinct.values()]);
     }
     void load().catch(() => {
-      if (live) warn(true);
+      if (live) warn(issue("BUD-003"));
     });
     return () => {
       live = false;
@@ -166,7 +167,7 @@ export default function Savings({
         </p>
       )}
       {error ? (
-        <p>Kunne ikke hente sammenligninger.</p>
+        <p role="alert">{error}</p>
       ) : !demo && !w.region ? (
         <p>Velg region i Innstillinger for å sammenligne.</p>
       ) : median ? (

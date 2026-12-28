@@ -1,4 +1,5 @@
 /** Manage opt-in requests and compare incoming bids. Importing an offer does not book it. */
+import { issue } from "@/lib/diagnostics";
 import RequestWizard from "./RequestWizard";
 import { Comparison } from "./Breakdown";
 import { evaluateOffer, type Details, type Line } from "@/lib/market";
@@ -116,9 +117,15 @@ export default function Couple({
           });
           if (error) {
             tell(
-              error.code === "23505"
-                ? "Dere har allerede en åpen forespørsel i denne kategorien."
-                : "Kunne ikke oppdatere. Sjekk datoer og fjern kontaktinfo fra teksten.",
+              issue(
+                action === "list" ? "OFFER-001" : "OFFER-002",
+                "database",
+                action === "list"
+                  ? undefined
+                  : error.code === "23505"
+                    ? "Dere har allerede en åpen forespørsel i denne kategorien."
+                    : "Kunne ikke oppdatere. Sjekk datoer og fjern kontaktinfo fra teksten.",
+              ),
             );
             return false;
           }
@@ -134,7 +141,9 @@ export default function Couple({
           );
         return true;
       } catch {
-        tell("Kunne ikke koble til. Prøv igjen.");
+        tell(
+          issue(action === "list" ? "OFFER-001" : "OFFER-002", "unavailable"),
+        );
         return false;
       } finally {
         wait(false);

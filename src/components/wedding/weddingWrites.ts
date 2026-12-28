@@ -1,5 +1,6 @@
 /** Save a plan or guest under the active owner. All writes use the same busy lock and revision guard supplied by Session. */
 "use client";
+import type { Code } from "@/lib/diagnostics";
 import type { createClient } from "@/lib/supabase/client";
 import {
   fromRow,
@@ -19,53 +20,60 @@ export function weddingWrites(
     ReturnType<typeof useWeddingSync>,
     "plan" | "setPlan" | "lastSavedRevision" | "target" | "demo"
   >,
-  run: (fn: () => Promise<void>) => Promise<boolean>,
+  run: (fn: () => Promise<void>, code: Code) => Promise<boolean>,
 ) {
   const { plan, setPlan, lastSavedRevision, target, demo } = sync;
   function save(wedding: Wedding) {
-    return run(async () => {
-      if (!demo && db) {
-        const updates = Object.fromEntries(
-          Object.entries(wedding).filter(
-            ([k, v]) =>
-              k !== "revision" &&
-              k !== "owner_id" &&
-              (!plan || v !== plan.wedding[k as keyof Wedding]),
-          ),
-        );
-        const { data, error } = plan
-          ? await db
-              .from("no_weddings")
-              .update(updates)
-              .eq("owner_id", target)
-              .eq("revision", wedding.revision ?? 0)
-              .select("*")
-              .single()
-          : await db
-              .from("no_weddings")
-              .insert({
-                ...wedding,
-                event_date: wedding.event_date || null,
-                owner_id: target,
-              })
-              .select("*")
-              .single();
-        if (error)
-          throw Error(
-            error.code === "PGRST116" || error.code === "23505"
-              ? "conflict"
-              : "failed",
+    return run(
+      async () => {
+        if (!demo && db) {
+          const updates = Object.fromEntries(
+            Object.entries(wedding).filter(
+              ([k, v]) =>
+                k !== "revision" &&
+                k !== "owner_id" &&
+                (!plan || v !== plan.wedding[k as keyof Wedding]),
+            ),
           );
-        lastSavedRevision.current = data.revision;
-        wedding = fromRow(data);
-      }
-      if (demo)
-        localStorage.setItem(
-          demoKey,
-          JSON.stringify({ wedding, guests: plan?.guests ?? [] }),
-        );
-      setPlan((old) => ({ wedding, guests: old?.guests ?? [] }));
-    });
+          const { data, error } = plan
+            ? await db
+                .from("no_weddings")
+                .update(updates)
+                .eq("owner_id", target)
+                .eq("revision", wedding.revision ?? 0)
+                .select("*")
+                .single()
+            : await db
+                .from("no_weddings")
+                .insert({
+                  ...wedding,
+                  event_date: wedding.event_date || null,
+                  owner_id: target,
+                })
+                .select("*")
+                .single();
+          if (error)
+            throw Error(
+              error.code === "PGRST116" || error.code === "23505"
+                ? "conflict"
+                : "failed",
+            );
+          lastSavedRevision.current = data.revision;
+          wedding = fromRow(data);
+        }
+        if (demo)
+          localStorage.setItem(
+            demoKey,
+            JSON.stringify({ wedding, guests: plan?.guests ?? [] }),
+          );
+        setPlan((old) => ({ wedding, guests: old?.guests ?? [] }));
+      },
+      plan &&
+        (wedding.costs !== plan.wedding.costs ||
+          wedding.budget !== plan.wedding.budget)
+        ? "BUD-001"
+        : "PLAN-002",
+    );
   }
   function importGuests(rows: Guest[]) {
     return run(async () => {
@@ -83,7 +91,7 @@ export function weddingWrites(
       const next = { ...plan, guests: [...plan.guests, ...rows] };
       if (demo) localStorage.setItem(demoKey, JSON.stringify(next));
       setPlan(next);
-    });
+    }, "GUEST-003");
   }
   function change(guest: Guest, action: GuestAction) {
     return run(async () => {
@@ -146,7 +154,7 @@ export function weddingWrites(
       const next = { ...plan, guests };
       if (demo) localStorage.setItem(demoKey, JSON.stringify(next));
       setPlan(next);
-    });
+    }, "GUEST-001");
   }
   return { save, change, importGuests };
 }

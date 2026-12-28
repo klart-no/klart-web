@@ -1,4 +1,5 @@
 "use client";
+import { issue, reasonFor } from "@/lib/diagnostics";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
@@ -41,11 +42,15 @@ export default function StepAccount({
               : await db.auth.signInWithPassword(credentials);
             if (result.error)
               show(
-                result.error.status === 429
-                  ? "For mange forsøk. Vent litt og prøv igjen."
-                  : signup
-                    ? "Kunne ikke opprette konto. Sjekk e-post og passord eller prøv å logge inn."
-                    : "Sjekk e-post og passord og at du har bekreftet e-postadressen.",
+                issue(
+                  signup ? "AUTH-001" : "AUTH-002",
+                  reasonFor(result.error.status ?? 0),
+                  result.error.status === 429
+                    ? "For mange forsøk. Vent litt og prøv igjen."
+                    : signup
+                      ? "Kunne ikke opprette konto. Sjekk e-post og passord eller prøv å logge inn."
+                      : "Sjekk e-post og passord og at du har bekreftet e-postadressen.",
+                ),
               );
             else if (!result.data.session) {
               toggle(false);
@@ -54,7 +59,13 @@ export default function StepAccount({
               );
             }
           } catch {
-            show("Kunne ikke koble til. Prøv igjen.");
+            show(
+              issue(
+                signup ? "AUTH-001" : "AUTH-002",
+                "network",
+                "Kunne ikke koble til. Prøv igjen.",
+              ),
+            );
           } finally {
             setBusy(false);
           }

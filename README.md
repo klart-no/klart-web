@@ -47,3 +47,5 @@ npm run build
 Testene i `tests/*.test.ts` dekker blant annet plassering, invitasjoner, tilbud og planlagring. Legg nye testfiler inn i testkommandoen i `package.json`. Kjør også `node --test tests/private-preview.mjs` med en lokal produksjonsserver på port 3000 og samme lokale `SITE_PASSWORD` satt i begge prosesser. SQL-testene kjøres separat på en isolert database.
 
 Ved feil starter du med første rad i tabellen som passer til siden. Oppgi rute, handling, tidspunkt, forventet resultat og eventuell HTTP-status. Utelat passord, personlige lenker, kontaktopplysninger, bilder og matbehov fra feilrapporter.
+
+Se [feilkoder og feilsøking](DIAGNOSTICS.md) for å finne riktig modul og logg fra feilkoden på skjermen.

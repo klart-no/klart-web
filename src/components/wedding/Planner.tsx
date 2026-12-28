@@ -1,5 +1,6 @@
 /** Own the authenticated session, active plan and write lock. Mount a fresh Session when the account changes. */
 "use client";
+import { issue, type Code } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { demoKey } from "@/lib/wedding";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -102,7 +103,7 @@ function Session({
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy, owner]);
   // Increment the request generation at both edges of a write to invalidate stale reads.
-  async function run(fn: () => Promise<void>) {
+  async function run(fn: () => Promise<void>, code: Code) {
     if (busy || saving.current) return false;
     saving.current = true;
     setSaved("");
@@ -123,8 +124,8 @@ function Session({
       if (conflict) stalePlan(true);
       setError(
         conflict
-          ? "Endringen ble ikke lagret. Kopier det du vil ta vare på før du henter siste plan."
-          : "Kunne ikke bekrefte lagring. Sjekk forbindelsen og kontroller planen før du prøver igjen.",
+          ? issue("PLAN-003", "conflict")
+          : issue(code, demo ? "storage" : "unknown"),
       );
       return false;
     } finally {
@@ -181,9 +182,11 @@ function Session({
             )
               return;
             if (!demo && db) {
-              const { error } = await db.auth.signOut({ scope: "local" });
+              const { error } = await db.auth
+                .signOut({ scope: "local" })
+                .catch(() => ({ error: true }));
               if (error) {
-                setError("Utsjekking mislyktes. Prøv igjen.");
+                setError(issue("AUTH-004"));
                 return;
               }
             }
@@ -224,11 +227,8 @@ function Session({
       )}
       {syncError && (
         <div role="alert">
-          {demo
-            ? "Tillat lokal lagring for å prøve demoen."
-            : loaded
-              ? "Oppdateringen mislyktes. Viser sist hentede data. Vi prøver igjen automatisk."
-              : "Kunne ikke hente planen. Sjekk forbindelsen."}
+          {syncError}
+          {loaded && " Viser sist hentede data. Vi prøver igjen automatisk."}
           {!loaded && (
             <button
               className="secondary"

@@ -1,4 +1,5 @@
 /** Create or resume the supplier draft, upload its media, then submit the matching version for review. */
+import { DisplayError, issue, responseIssue } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { media, profile, bucket, types, type Kind } from "@/lib/supplier";
 
@@ -22,7 +23,7 @@ export async function submit(
     data: { user },
   } = await db.auth.getUser();
   if (!user?.email || user.id !== owner)
-    throw Error("Logg inn med samme konto før du fortsetter.");
+    throw new DisplayError("Logg inn med samme konto før du fortsetter.");
   const storage = db.storage.from(bucket);
   const find = () =>
     db
@@ -32,15 +33,33 @@ export async function submit(
       .eq("id", id)
       .maybeSingle();
   const previous = await find();
-  if (previous.error) throw Error("Kunne ikke hente profilstatus. Prøv igjen.");
-  if (version && !previous.data) throw Error("Profilen finnes ikke lenger.");
+  if (previous.error)
+    throw new DisplayError(
+      issue(
+        "SUP-001",
+        "database",
+        "Kunne ikke hente profilstatus. Prøv igjen.",
+      ),
+    );
+  if (version && !previous.data)
+    throw new DisplayError("Profilen finnes ikke lenger.");
   if (!version && previous.data?.status === "pending") return;
   if (previous.data && previous.data.status !== "draft")
-    throw Error("Profilen er allerede behandlet.");
-  if (files.length && !(await fetch("/api/leverandor", { method: "POST" })).ok)
-    throw Error(
-      "Kunne ikke åpne mediebiblioteket. Sjekk innloggingen og prøv igjen.",
+    throw new DisplayError("Profilen er allerede behandlet.");
+  if (files.length) {
+    const response = await fetch("/api/leverandor", { method: "POST" }).catch(
+      () => null,
     );
+    if (!response) throw new DisplayError(issue("SUP-002", "network"));
+    if (!response.ok)
+      throw new DisplayError(
+        responseIssue(
+          response,
+          "SUP-002",
+          "Kunne ikke åpne mediebiblioteket. Sjekk innloggingen og prøv igjen.",
+        ),
+      );
+  }
   const base = { ...row, contact_email: user.email };
   const draft = version
     ? null
@@ -54,8 +73,12 @@ export async function submit(
           slug: (kind === "dj" ? "dj" : "fotograf") + "-" + id,
         });
   if (draft && (await draft.select("id").single()).error)
-    throw Error(
-      "Kunne ikke lagre profilen. Sjekk opplysningene og prøv igjen.",
+    throw new DisplayError(
+      issue(
+        "SUP-001",
+        "database",
+        "Kunne ikke lagre profilen. Sjekk opplysningene og prøv igjen.",
+      ),
     );
   const uploaded: string[] = [];
   const entries = files.map(({ file, group }) => ({
@@ -79,8 +102,12 @@ export async function submit(
     }
   } catch {
     if (uploaded.length) await storage.remove(uploaded);
-    throw Error(
-      "Opplastingen ble avbrutt. Du kan prøve igjen med de samme filene.",
+    throw new DisplayError(
+      issue(
+        "SUP-002",
+        "storage",
+        "Opplastingen ble avbrutt. Du kan prøve igjen med de samme filene.",
+      ),
     );
   }
   progress("Sender til godkjenning …");
@@ -104,6 +131,6 @@ export async function submit(
     if (check.data?.status === "pending") return;
     if (check.data?.status === "draft" && uploaded.length)
       await storage.remove(uploaded);
-    throw Error("Kunne ikke bekrefte innsendingen. Prøv igjen.");
+    throw new DisplayError(issue("SUP-001", "database"));
   }
 }

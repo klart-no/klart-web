@@ -1,4 +1,5 @@
 "use client";
+import { DisplayError, explain, responseIssue } from "@/lib/diagnostics";
 import { useEffect, useState } from "react";
 import { demoKey, meals, serviceMap, type Plan } from "@/lib/wedding";
 import { Report, type Menu } from "@/components/wedding/Kitchen";
@@ -39,7 +40,16 @@ export default function Catering() {
             cache: "no-store",
             signal: AbortSignal.timeout(12000),
           });
-          if (!r.ok) throw Error();
+          if (!r.ok)
+            throw new DisplayError(
+              responseIssue(
+                r,
+                "FOOD-001",
+                r.status === 404
+                  ? "Lenken er utløpt eller deaktivert. Be brudeparet om en ny lenke."
+                  : undefined,
+              ),
+            );
           data = await r.json();
         }
         if (Date.parse(data.until) <= Date.now()) throw Error();
@@ -47,12 +57,10 @@ export default function Catering() {
           show(data);
           tell("Oppdatert " + new Date().toLocaleTimeString("nb-NO"));
         }
-      } catch {
+      } catch (error) {
         if (!stopped && id === serial) {
           show(null);
-          tell(
-            "Kunne ikke åpne listen. Sjekk forbindelsen eller be brudeparet om en ny lenke.",
-          );
+          tell(explain(error, "FOOD-001"));
         }
       }
     }

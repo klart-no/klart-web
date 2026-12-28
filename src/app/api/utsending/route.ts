@@ -1,4 +1,5 @@
 /** Validate the current guest revisions, reserve the batch, then reconcile provider results with no_dispatch. */
+import { failureResponse, recordFailure } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -19,17 +20,27 @@ function reply(data: unknown, status = 200) {
   });
 }
 export async function GET() {
-  const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-  return reply(
-    user?.email_confirmed_at ? channels(user.id) : { sms: false, email: false },
-  );
+  try {
+    const db = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await db.auth.getUser();
+    if (authError)
+      return failureResponse("INV-003", authError.status === 401 ? 401 : 503);
+    return reply(
+      user?.email_confirmed_at
+        ? channels(user.id)
+        : { sms: false, email: false },
+    );
+  } catch {
+    return failureResponse("INV-003", 503);
+  }
 }
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 type Target = { id: string; revision: number };
 export async function POST(req: Request) {
+  let deliveryStarted = false;
   if (
     req.headers.get("origin") !== "https://www.nordicoccasions.no" &&
     req.headers.get("origin") !== "https://nordicoccasions.no"
@@ -99,13 +110,11 @@ export async function POST(req: Request) {
         ),
       ),
     ]);
+    if (w.error?.code === "PGRST116") return reply(null, 409);
+    if (w.error || chunks.some((c) => c.error))
+      return failureResponse("INV-001", 503, "database");
     const rows = chunks.flatMap((c) => c.data || []) as Guest[];
-    if (
-      w.error ||
-      !w.data?.event_date ||
-      chunks.some((c) => c.error) ||
-      rows.length !== targets.length
-    )
+    if (!w.data?.event_date || rows.length !== targets.length)
       return reply(null, 409);
 
     if (
@@ -128,7 +137,7 @@ export async function POST(req: Request) {
         .eq("owner_id", owner)
         .order("id")
         .range(offset, offset + 249);
-      if (page.error) return reply(null, 503);
+      if (page.error) return failureResponse("INV-001", 503, "database");
       contacts.push(...page.data);
       if (page.data.length < 250) break;
     }
@@ -169,17 +178,33 @@ export async function POST(req: Request) {
         };
       },
     );
+    deliveryStarted = true;
+    let reconciliationFailed = false;
     const results = await deliver(
       channel,
       jobs,
       "Bryllup · " + w.data.couple.replace(/[\r\n]/g, " "),
       async (results) => {
         const { error } = await admin.rpc("no_dispatch_finish", { results });
+        if (error) reconciliationFailed = true;
         return !error;
       },
     );
-    return reply({ results });
+    // Keep per-recipient outcomes intact. A provider acknowledgement is not proof of delivery.
+    const response = reply({ results });
+    if (results.some((r) => r.state !== "accepted")) {
+      const event = recordFailure(
+        results.some((r) => r.state === "unknown") ? "INV-004" : "INV-001",
+        reconciliationFailed ? "dispatch" : "provider",
+      );
+      response.headers.set("X-Error-Code", event.code);
+      if (event.reference)
+        response.headers.set("X-Error-Reference", event.reference);
+    }
+    return response;
   } catch {
-    return reply(null, 503);
+    return deliveryStarted
+      ? failureResponse("INV-004", 503, "dispatch")
+      : failureResponse("INV-001", 503);
   }
 }

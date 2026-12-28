@@ -1,4 +1,5 @@
 /** Read guest spreadsheets for review before import and export the current guest list with seating. */
+import { issue } from "@/lib/diagnostics";
 import { contactHeader, recipient } from "@/lib/invitations";
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";
@@ -85,7 +86,7 @@ export default function GuestExcel({
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     } catch {
-      tell("Kunne ikke opprette Excel-filen.");
+      tell(issue("GUEST-004"));
     } finally {
       wait(false);
     }

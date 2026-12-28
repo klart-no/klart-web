@@ -1,5 +1,6 @@
 /** Sign-in, confirmation and password recovery screens. Session changes are handled by Planner. */
 "use client";
+import { issue, reasonFor } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { useState } from "react";
 export default function PlannerAuth({
@@ -52,7 +53,11 @@ export default function PlannerAuth({
             setInfo("Passordet er oppdatert.");
           } catch {
             setError(
-              "Kunne ikke oppdatere passordet. Prøv et annet passord eller be om ny lenke.",
+              issue(
+                "AUTH-003",
+                "unknown",
+                "Kunne ikke oppdatere passordet. Prøv et annet passord eller be om ny lenke.",
+              ),
             );
           } finally {
             setBusy(false);
@@ -157,13 +162,17 @@ export default function PlannerAuth({
                     : await db.auth.signInWithPassword(credentials);
                   if (result.error)
                     setError(
-                      result.error.status === 429
-                        ? "For mange forsøk. Vent litt før du prøver igjen."
-                        : result.error.code === "email_not_confirmed"
-                          ? "Bekreft e-postadressen før du logger inn. Sjekk også søppelpost."
-                          : signup
-                            ? "Kunne ikke opprette konto. Sjekk opplysningene eller prøv å logge inn hvis du allerede har konto."
-                            : "Sjekk e-post, passord og om kontoen er bekreftet.",
+                      issue(
+                        signup ? "AUTH-001" : "AUTH-002",
+                        reasonFor(result.error.status ?? 0),
+                        result.error.status === 429
+                          ? "For mange forsøk. Vent litt før du prøver igjen."
+                          : result.error.code === "email_not_confirmed"
+                            ? "Bekreft e-postadressen før du logger inn. Sjekk også søppelpost."
+                            : signup
+                              ? "Kunne ikke opprette konto. Sjekk opplysningene eller prøv å logge inn hvis du allerede har konto."
+                              : "Sjekk e-post, passord og om kontoen er bekreftet.",
+                      ),
                     );
                   else if (signup && !result.data.session) {
                     setSignup(false);
@@ -172,7 +181,13 @@ export default function PlannerAuth({
                     );
                   }
                 } catch {
-                  setError("Kunne ikke koble til. Prøv igjen.");
+                  setError(
+                    issue(
+                      forgot ? "AUTH-003" : signup ? "AUTH-001" : "AUTH-002",
+                      "network",
+                      "Kunne ikke koble til. Prøv igjen.",
+                    ),
+                  );
                 } finally {
                   setBusy(false);
                 }

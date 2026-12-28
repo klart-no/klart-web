@@ -104,6 +104,12 @@ export default function Batch(props: InvitationProps) {
         datePrompt
       ) : (
         <section className="panel space-y-4">
+          {flow.channelError && (
+            <p role="alert">
+              {flow.channelError} Bare testmodus er tilgjengelig.
+            </p>
+          )}
+          {flow.historyError && <p role="alert">{flow.historyError}</p>}
           {panel === "follow" && (
             <>
               <h2 className="text-2xl">Følg opp svar</h2>
@@ -216,7 +222,9 @@ export default function Batch(props: InvitationProps) {
                 : "Testmodus · ingen meldinger sendes. " +
                   (demo
                     ? "Demolenker virker bare i denne nettleseren."
-                    : "Utsending er ikke aktivert for denne kontoen.")}{" "}
+                    : flow.channelError
+                      ? ""
+                      : "Utsending er ikke aktivert for denne kontoen.")}{" "}
               Nettstedets passord kreves i testperioden.
             </p>
           )}

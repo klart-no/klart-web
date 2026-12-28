@@ -1,3 +1,4 @@
+import { failureResponse } from "@/lib/diagnostics";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { bucket, types, maxBytes } from "@/lib/supplier";
@@ -21,8 +22,10 @@ export async function POST(req: Request) {
       });
       data = (await storage.getBucket(bucket)).data;
     }
-    return new Response(null, { status: data && !data.public ? 204 : 503 });
+    return data && !data.public
+      ? new Response(null, { status: 204 })
+      : failureResponse("SUP-002", 503, "storage");
   } catch {
-    return new Response(null, { status: 503 });
+    return failureResponse("SUP-002", 503);
   }
 }

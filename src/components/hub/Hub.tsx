@@ -1,4 +1,5 @@
 /** Server-side supplier workspace and review actions. Check user identity and role before an admin decision. */
+import { issue, recordFailure } from "@/lib/diagnostics";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ type EventRow = {
   reason: string;
   created_at: string;
 };
-const failure = <p role="alert">Kunne ikke hente data. Prøv igjen senere.</p>;
+const failure = () => <p role="alert">{issue("SUP-004", "unavailable")}</p>;
 
 async function decide(form: FormData) {
   "use server";
@@ -44,9 +45,12 @@ async function decide(form: FormData) {
     decision,
     note: decision === "edit" ? "" : String(form.get("note") || ""),
   });
+  const ref = error
+    ? recordFailure("SUP-005", "database").reference
+    : undefined;
   redirect(
     (decision === "edit" ? home : "/admin") +
-      (error ? "?result=error" : "?result=saved"),
+      (error ? "?result=error" + (ref ? "-" + ref : "") : "?result=saved"),
   );
 }
 function Review({ row: r, admin }: { row: Listing; admin: boolean }) {
@@ -108,7 +112,7 @@ export async function Hub({
   admin?: boolean;
   result?: string;
 }) {
-  if (!configured) return failure;
+  if (!configured) return failure();
   const client = await createClient();
   const {
     data: { user },
@@ -132,7 +136,7 @@ export async function Hub({
       .select("user_id")
       .eq("user_id", user.id)
       .maybeSingle();
-    if (error) return failure;
+    if (error) return failure();
     if (!data)
       return (
         <p>
@@ -148,7 +152,7 @@ export async function Hub({
     .order("updated_at", { ascending: false });
   if (!admin) query = query.eq("owner_user_id", user.id);
   const { data, error } = await query;
-  if (error) return failure;
+  if (error) return failure();
   const rows = (data as Listing[]).sort(
     (a, b) => Number(b.status === "pending") - Number(a.status === "pending"),
   );
@@ -162,7 +166,7 @@ export async function Hub({
         )
         .order("id", { ascending: false })
     : { data: [], error: null };
-  if (history.error) return failure;
+  if (history.error) return failure();
   const feed = admin ? null : await client.rpc("no_market_feed");
   const stats: [string, number][] = [
     ["Til vurdering", rows.filter((r) => r.status === "pending").length],
@@ -207,10 +211,11 @@ export async function Hub({
           ))}
         </dl>
       </header>
-      {result === "error" && (
+      {result && /^error(-[0-9a-f]{8})?$/.test(result) && (
         <p role="alert">
           Ingen endring lagret. Sjekk status, begrunnelse, kontaktadresse og
-          tilgang.
+          tilgang. (Feilkode SUP-005
+          {result.length > 5 ? " · " + result.slice(6) : ""})
         </p>
       )}
       {result === "saved" && <p role="status">Endringen er lagret.</p>}
@@ -221,7 +226,7 @@ export async function Hub({
           <Link href="/fotograf/registrer">Ny fotografprofil</Link>
         </nav>
       )}
-      {feed?.error && <p role="alert">Kunne ikke hente oppdrag.</p>}
+      {feed?.error && <p role="alert">{issue("OFFER-003", "database")}</p>}
       {!rows.length && (
         <p>
           {admin

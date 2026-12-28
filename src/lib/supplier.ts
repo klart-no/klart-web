@@ -1,4 +1,5 @@
 /** Validate supplier profiles and media before a listing draft is submitted for review. */
+import { DisplayError } from "./diagnostics.ts";
 export const bucket = "no-supplier-media";
 export const maxBytes = 50 * 1024 * 1024;
 export const types: Record<string, string> = {
@@ -21,9 +22,11 @@ export function media(form: HTMLFormElement, kind: Kind, kept: string[] = []) {
       files.length +
       kept.filter((g) => g === ["profile", "gallery", "video"][i]).length;
     if (count > limits[i])
-      throw Error("Velg maksimalt " + limits[i] + " filer i dette feltet.");
+      throw new DisplayError(
+        "Velg maksimalt " + limits[i] + " filer i dette feltet.",
+      );
     if (i === 1 && kind === "photographer" && count < 20)
-      throw Error("Velg minst 20 porteføljebilder.");
+      throw new DisplayError("Velg minst 20 porteføljebilder.");
     return files.map((file) => {
       if (
         !Object.hasOwn(types, file.type) ||
@@ -31,7 +34,7 @@ export function media(form: HTMLFormElement, kind: Kind, kept: string[] = []) {
         !file.size ||
         file.size > maxBytes
       )
-        throw Error(
+        throw new DisplayError(
           "Sjekk filtype og størrelse for " + file.name + " (maks 50 MB).",
         );
       return { file, group: ["profile", "gallery", "video"][i] };
@@ -50,7 +53,7 @@ export function profile(form: HTMLFormElement, kind: Kind) {
     kind === "photographer" &&
     (!packages.length || packages.some((p) => !p.name || !p.price))
   )
-    throw Error(
+    throw new DisplayError(
       "Fyll ut navn og pris for hver pakke. Du trenger minst én pakke.",
     );
   const prices =
@@ -60,7 +63,7 @@ export function profile(form: HTMLFormElement, kind: Kind) {
   if (
     prices.some((p) => !p || !Number.isInteger(+p) || +p < 0 || +p > 2147483647)
   )
-    throw Error("Oppgi priser i hele kroner.");
+    throw new DisplayError("Oppgi priser i hele kroner.");
   const details = Object.fromEntries(
     [...data].filter(
       ([key, v]) =>

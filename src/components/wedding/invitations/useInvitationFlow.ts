@@ -1,4 +1,5 @@
 /** Keep drafts, delivery quota and preview state in one mounted hook across invitation steps. */
+import { issue, responseIssue } from "@/lib/diagnostics";
 import {
   batchLimit,
   canInvite,
@@ -50,6 +51,8 @@ export function useInvitationFlow({
     [reading, setReading] = useState(false),
     [channel, setChannel] = useState<Channel>("sms"),
     [reminder, setReminder] = useState(follow);
+  const [channelError, setChannelError] = useState("");
+  const [historyError, setHistoryError] = useState("");
   const [enabled, setEnabled] = useState({ sms: false, email: false }),
     [selected, setSelected] = useState<string[]>([]),
     [preview, setPreviewVersion] = useState(""),
@@ -89,15 +92,25 @@ export function useInvitationFlow({
   useEffect(() => {
     if (demo || !w.owner_id) return;
     let active = true;
+    let failed = false;
     const db = createClient();
     const sync = async () => {
       try {
         const { data, error } = await db.rpc("no_delivery_summary", {
           wid: w.owner_id,
         });
-        if (active) setSummary(error ? null : data);
+        if (error || !data) throw Error();
+        if (active) {
+          failed = false;
+          setHistoryError("");
+          setSummary(data);
+        }
       } catch {
-        if (active) setSummary(null);
+        if (active && !failed) {
+          failed = true;
+          setSummary(null);
+          setHistoryError(issue("INV-002", "unavailable"));
+        }
       }
     };
     void sync();
@@ -116,13 +129,31 @@ export function useInvitationFlow({
   const [sample, setSample] = useState("");
 
   useEffect(() => {
-    if (!demo)
-      fetch("/api/utsending", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((v) => {
-          if (v) setEnabled(v);
-        })
-        .catch(() => {});
+    if (demo) return;
+    let active = true;
+    async function loadChannels() {
+      try {
+        const res = await fetch("/api/utsending", { cache: "no-store" });
+        if (!active) return;
+        if (!res.ok) {
+          setChannelError(responseIssue(res, "INV-003"));
+          return;
+        }
+        const channels = await res.json();
+        if (
+          typeof channels?.sms !== "boolean" ||
+          typeof channels?.email !== "boolean"
+        )
+          throw Error();
+        if (active) setEnabled(channels);
+      } catch {
+        if (active) setChannelError(issue("INV-003", "network"));
+      }
+    }
+    void loadChannels();
+    return () => {
+      active = false;
+    };
   }, [demo]);
   // Bind the preview to recipient revisions and provider mode. Any change requires a fresh review.
   const live = !demo && enabled[channel];
@@ -216,13 +247,19 @@ export function useInvitationFlow({
       });
       if (!res.ok) {
         setNotice(
-          res.status === 422
-            ? "Delt kontakt i gjestelisten. Oppdater listen og kontroller alle grupper."
-            : res.status === 429
-              ? "Utvalget overstiger grensen på 300 forsøk siste 24 timer. Velg færre eller prøv senere."
-              : res.status === 409
-                ? "Utsending stoppet. Sjekk tidligere utsendinger, svarfrist og dagsgrense, og oppdater listen."
-                : "Kunne ikke bekrefte utsendingen. Kontroller status før du prøver igjen.",
+          responseIssue(
+            res,
+            "INV-001",
+            res.status === 401 || res.status === 403
+              ? "Sjekk innlogging og tilgang før du prøver igjen."
+              : res.status === 422
+                ? "Delt kontakt i gjestelisten. Oppdater listen og kontroller alle grupper."
+                : res.status === 429
+                  ? "Utvalget overstiger grensen på 300 forsøk siste 24 timer. Velg færre eller prøv senere."
+                  : res.status === 409
+                    ? "Utsending stoppet. Sjekk tidligere utsendinger, svarfrist og dagsgrense, og oppdater listen."
+                    : undefined,
+          ),
         );
         return;
       }
@@ -234,18 +271,29 @@ export function useInvitationFlow({
           results.length +
           " godtatt for sending. Levering er ikke bekreftet.",
       );
+      if (results.some((row) => row.state !== "accepted")) {
+        const unknown = results.some((row) => row.state === "unknown");
+        const problem = responseIssue(
+          res,
+          unknown ? "INV-004" : "INV-001",
+          unknown
+            ? undefined
+            : "En eller flere meldinger ble avvist. Se status per mottaker.",
+        );
+        setNotice((previous) => previous + " " + problem);
+      }
       setStep("follow");
       setSelected([]);
       document.dispatchEvent(new Event("visibilitychange"));
     } catch {
-      setNotice(
-        "Uavklart utsending. Sjekk hos leverandøren før du gjør noe mer.",
-      );
+      setNotice(issue("INV-004", "unknown"));
     } finally {
       setWorking(false);
     }
   }
   return {
+    channelError,
+    historyError,
     allowed,
     capacity,
     channel,
