@@ -106,7 +106,7 @@ export default function RoomCanvas(props: Props) {
       <div className="map-window max-h-[75vh] overflow-auto rounded-xl border-2 border-navy-700 bg-white">
         <svg
           ref={svg}
-          style={{ width: zoom * 100 + "%", minWidth: 520 }}
+          style={{ width: zoom * 100 + "%" }}
           viewBox={"0 0 " + room.width + " " + room.height}
           aria-label="Plantegning"
           className="room-map select-none"
@@ -126,7 +126,9 @@ export default function RoomCanvas(props: Props) {
               );
               return;
             }
-            onMove(t, toTenths(p.x - d.dx), toTenths(p.y - d.dy), false);
+            const x = toTenths(p.x - d.dx),
+              y = toTenths(p.y - d.dy);
+            if (x !== t.x || y !== t.y) onMove(t, x, y, false);
           }}
           onLostPointerCapture={() => {
             const d = drag.current;

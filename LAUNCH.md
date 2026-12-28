@@ -1,6 +1,6 @@
 # NordicOccasions · Remaining launch work
 
-Updated 28 December 2026. The site is still in private preview. Keep live messaging off until explicitly activated.
+Updated 29 December 2026. The site is still in private preview. Keep live messaging off until explicitly activated.
 
 ## Phase 5C · Recovery
 
@@ -19,7 +19,9 @@ Updated 28 December 2026. The site is still in private preview. Keep live messag
 
 ## Phase 6 · Performance
 
-- [ ] Measure mobile load times, images and JavaScript. Test seating, guest import and planning with 300 synthetic guests.
+- [x] Measure local production loads. Initial planner JavaScript fell from 265 to 190 kB. The mobile fjord and logo files together fell from 267 to 61 kB.
+- [x] Check 15 planner sections and 26 routes at emulated widths. In demo mode import 300 synthetic guests from Excel, assign seats, save, reload and verify 300 distinct seats on export.
+- [ ] Check production load times on physical phones over mobile data. Recheck rental category navigation for a one-off React hydration warning near the wedding-car page.
 
 ## Phase 7 · End-to-end rehearsal
 

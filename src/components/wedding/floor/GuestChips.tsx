@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Person } from "@/lib/floor";
 
 // Guests without a chair. Drag one to a chair, or tap it and then tap a chair.
@@ -18,6 +19,12 @@ export default function GuestChips({
   onTogglePending: (on: boolean) => void;
   onSeatEveryone: () => void;
 }) {
+  const [search, setSearch] = useState("");
+  const [limit, setLimit] = useState(30);
+  const term = search.trim().toLocaleLowerCase("nb");
+  const matches = unseated.filter((p) =>
+    p.name.toLocaleLowerCase("nb").includes(term),
+  );
   return (
     <div className="space-y-3">
       <h3 className="font-semibold">
@@ -49,8 +56,24 @@ export default function GuestChips({
         fyller dere selv. Dra en gjest til en stol, eller trykk på gjesten og så
         på stolen.
       </p>
+      {(total > 30 || search) && (
+        <label>
+          Søk blant gjester uten plass
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setLimit(30);
+            }}
+          />
+          <span role="status" className="text-sm font-normal">
+            {matches.length} treff
+          </span>
+        </label>
+      )}
       <div className="flex max-h-72 flex-wrap gap-2 overflow-auto">
-        {unseated.map((p) => (
+        {matches.slice(0, limit).map((p) => (
           <button
             key={p.id}
             className={
@@ -66,6 +89,11 @@ export default function GuestChips({
           </button>
         ))}
       </div>
+      {matches.length > limit && (
+        <button className="minor" onClick={() => setLimit(limit + 30)}>
+          Vis flere ({matches.length - limit} igjen)
+        </button>
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { maxChairs, type Piece, type Person, type Room } from "@/lib/floor";
 import MetreInput from "./MetreInput";
 
@@ -23,6 +24,7 @@ export default function PieceEditor({
   onRemove: () => void;
   onSeat: (index: number, personId: string) => void;
 }) {
+  const [assigning, setAssigning] = useState(false);
   const round = piece.kind === "round";
   function changeChairs(n: number) {
     const losing = piece.places.slice(n).filter((s) => names.has(s)).length;
@@ -113,26 +115,27 @@ export default function PieceEditor({
               ))}
             </select>
           </label>
-          <details>
+          <details onToggle={(e) => setAssigning(e.currentTarget.open)}>
             <summary>Tildel plasser</summary>
-            {piece.places.map((s, i) => (
-              <label key={i}>
-                Plass {i + 1}
-                <select
-                  value={names.has(s) ? s : ""}
-                  onChange={(e) => onSeat(i, e.target.value)}
-                >
-                  <option value="">Ledig</option>
-                  {roster.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {p.pending ? " (venter)" : ""}
-                      {seated.has(p.id) && s !== p.id ? " (flytt)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
+            {assigning &&
+              piece.places.map((s, i) => (
+                <label key={i}>
+                  Plass {i + 1}
+                  <select
+                    value={names.has(s) ? s : ""}
+                    onChange={(e) => onSeat(i, e.target.value)}
+                  >
+                    <option value="">Ledig</option>
+                    {roster.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.pending ? " (venter)" : ""}
+                        {seated.has(p.id) && s !== p.id ? " (flytt)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
           </details>
         </>
       )}

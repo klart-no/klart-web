@@ -115,27 +115,51 @@ export function autoSeat(room: Room, roster: Person[]): Room {
   for (const p of roster)
     if (!seated.has(p.id))
       households.set(p.house, [...(households.get(p.house) ?? []), p]);
-  const free = (t: Piece) => t.places.filter((s) => !s).length;
-  const circles = new Map(
-    roster.filter((p) => p.circle).map((p) => [p.id, p.circle]),
-  );
+  // Keep vacancy and group counts up to date instead of scanning every chair
+  // during every sort comparison. Equal scores retain the room's table order.
+  const circles = new Map(roster.map((p) => [p.id, p.circle]));
+  const options = tables.map((table) => {
+    const counts = new Map<string, number>();
+    for (const id of table.places) {
+      const circle = circles.get(id);
+      if (circle) counts.set(circle, (counts.get(circle) ?? 0) + 1);
+    }
+    return { table, counts, free: table.places.filter((id) => !id).length };
+  });
   const groups = [...households.values()].sort((a, b) => b.length - a.length);
   for (const group of groups) {
-    // Best fit: the fullest table that still has room for the whole household.
     const circle = group[0].circle;
-    const near = (t: Piece) =>
-      circle ? t.places.filter((id) => circles.get(id) === circle).length : 0;
-    const fits = tables
-      .filter((t) => free(t) >= group.length)
-      .sort((a, b) => near(b) - near(a) || free(a) - free(b));
-    const order = fits.length
-      ? [fits[0]]
-      : [...tables].sort((a, b) => free(b) - free(a));
+    let best: (typeof options)[number] | undefined;
+    let highest = -1;
+    for (const option of options) {
+      if (option.free < group.length) continue;
+      const near = circle ? (option.counts.get(circle) ?? 0) : 0;
+      if (
+        !best ||
+        near > highest ||
+        (near === highest && option.free < best.free)
+      ) {
+        best = option;
+        highest = near;
+      }
+    }
+    const order = best ? [best] : [...options].sort((a, b) => b.free - a.free);
     let next = 0;
-    for (const t of order)
-      t.places.forEach((s, i) => {
-        if (!s && next < group.length) t.places[i] = group[next++].id;
-      });
+    for (const option of order) {
+      const seats = option.table.places;
+      for (let i = 0; i < seats.length && next < group.length; i++) {
+        if (seats[i]) continue;
+        const person = group[next++];
+        seats[i] = person.id;
+        option.free--;
+        if (person.circle)
+          option.counts.set(
+            person.circle,
+            (option.counts.get(person.circle) ?? 0) + 1,
+          );
+      }
+      if (next === group.length) break;
+    }
   }
   return { ...clean, items };
 }

@@ -12,10 +12,10 @@ export default function Header() {
         </div>
         <Link href="/" aria-label="Nordic Occasions – til forsiden">
           <Image
-            src="/logo.png"
+            src="/logo.webp"
             alt="Nordic Occasions"
-            width={400}
-            height={243}
+            width={320}
+            height={194}
             priority
             unoptimized
             className="logo-blend h-16 w-auto"
