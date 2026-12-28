@@ -1,0 +1,18 @@
+# Copy outside Git and set mode 0600. Use two separate access identities.
+[source]
+type = s3
+provider = Other
+endpoint = https://PROJECT.storage.supabase.co/storage/v1/s3
+region = eu-west-1
+access_key_id = REPLACE
+secret_access_key = REPLACE
+no_check_bucket = true
+
+[vault]
+type = s3
+provider = Other
+endpoint = https://PRIVATE-S3-ENDPOINT.invalid
+region = REPLACE
+access_key_id = REPLACE
+secret_access_key = REPLACE
+no_check_bucket = true

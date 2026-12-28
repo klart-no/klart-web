@@ -49,3 +49,7 @@ Testene i `tests/*.test.ts` dekker blant annet plassering, invitasjoner, tilbud 
 Ved feil starter du med første rad i tabellen som passer til siden. Oppgi rute, handling, tidspunkt, forventet resultat og eventuell HTTP-status. Utelat passord, personlige lenker, kontaktopplysninger, bilder og matbehov fra feilrapporter.
 
 Se [feilkoder og feilsøking](DIAGNOSTICS.md) for å finne riktig modul og logg fra feilkoden på skjermen.
+
+## Lansering og drift
+
+[Åpne oppgaver](LAUNCH.md) · [Sikkerhetskopi og gjenoppretting](ops/recovery/README.md)

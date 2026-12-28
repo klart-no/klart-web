@@ -1,0 +1,17 @@
+[Unit]
+Description=Encrypted NordicOccasions backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=nordic-backup
+UMask=0077
+EnvironmentFile=/etc/nordic-backup/job.env
+ExecStart=/usr/bin/python3 -B /opt/nordic-backup/ops/recovery/snapshot.py backup
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/nordic-backup
+TimeoutStartSec=6h
