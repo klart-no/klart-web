@@ -1,3 +1,4 @@
+/** Load matching requests and submit the supplier’s own offers through the marketplace functions. */
 "use client";
 import { Breakdown, readLines } from "./Breakdown";
 import { useEffect, useMemo, useState } from "react";

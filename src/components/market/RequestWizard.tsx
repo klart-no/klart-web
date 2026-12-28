@@ -1,3 +1,4 @@
+/** Edit a local draft and project only the selected wedding requirements into the shared brief. */
 import { useState } from "react";
 import { today, type Wedding } from "@/lib/wedding";
 import {

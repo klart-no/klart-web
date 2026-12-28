@@ -1,13 +1,16 @@
-import { useState } from "react";
+/** Checklist editor and compact overview. Resolve legacy task identity before changing editable names. */
+import { formatDate } from "@/lib/format";
+import type { PlannerPage } from "@/lib/plannerPages";
 import {
   groupFor,
-  taskGroups,
   scheduleTasks,
+  taskGroups,
+  taskId,
   today,
-  type Wedding,
   type Task,
+  type Wedding,
 } from "@/lib/wedding";
-import { formatDate } from "@/lib/format";
+import { useState } from "react";
 type Entry = { task: Task; index: number; finished: boolean };
 export default function Timeline({
   w,
@@ -22,7 +25,7 @@ export default function Timeline({
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
   compact: boolean;
-  go: (i: number) => void;
+  go: (page: PlannerPage) => void;
 }) {
   const [filter, show] = useState("all"),
     [edit, open] = useState<number | null>(null);
@@ -43,6 +46,7 @@ export default function Timeline({
     (t) =>
       !w.tasks.some(
         (old) =>
+          taskId(old) === t.id ||
           old.name.toLowerCase() === t.name.toLowerCase() ||
           (t.rule && t.rule === old.rule),
       ),
@@ -113,6 +117,7 @@ export default function Timeline({
                 const field = (k: string) => String(f.get(k) || "").trim();
                 const t = {
                   ...current,
+                  id: current ? taskId(current) : null,
                   name: field("task"),
                   category: field("category"),
                   responsible: field("person"),
@@ -212,7 +217,7 @@ export default function Timeline({
         <ul>
           {list.map(({ task: t, index }) => (
             <li className="border-b border-stone-100 py-3" key={index}>
-              <button className="text-left" onClick={() => go(3)}>
+              <button className="text-left" onClick={() => go("checklist")}>
                 {t.name} · {t.due && formatDate(t.due)} {t.responsible}
               </button>
             </li>
@@ -267,14 +272,16 @@ export default function Timeline({
                                 className="minor"
                                 onClick={() =>
                                   go(
-                                    {
-                                      design: 5,
-                                      sent: 12,
-                                      responses: 12,
-                                      program: 9,
-                                      chairs: 6,
-                                      kitchen: 8,
-                                    }[t.rule!],
+                                    (
+                                      {
+                                        design: "design",
+                                        sent: "invitations",
+                                        responses: "invitations",
+                                        program: "program",
+                                        chairs: "seating",
+                                        kitchen: "catering",
+                                      } as const
+                                    )[t.rule!],
                                   )
                                 }
                               >
@@ -346,7 +353,7 @@ export default function Timeline({
         <p className="text-stone-600">Ingen oppgaver i denne visningen.</p>
       )}
       {compact && (
-        <button className="minor" onClick={() => go(3)}>
+        <button className="minor" onClick={() => go("checklist")}>
           Se hele sjekklisten →
         </button>
       )}

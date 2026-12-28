@@ -1,3 +1,4 @@
+/** Manage opt-in requests and compare incoming bids. Importing an offer does not book it. */
 import RequestWizard from "./RequestWizard";
 import { Comparison } from "./Breakdown";
 import { evaluateOffer, type Details, type Line } from "@/lib/market";

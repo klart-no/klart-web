@@ -1,3 +1,4 @@
+/** Read guest spreadsheets for review before import and export the current guest list with seating. */
 import { contactHeader, recipient } from "@/lib/invitations";
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";

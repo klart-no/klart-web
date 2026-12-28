@@ -1,3 +1,4 @@
+/** Single source for cost totals, package extras and savings. An unpriced booking keeps its estimate. */
 import type { Cost } from "./wedding";
 export type Quote = {
   id: string;

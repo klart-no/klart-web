@@ -1,3 +1,4 @@
+/** Validate household replies and pass them to no_rsvp. The token identifies the household. */
 import { validMembers } from "@/lib/wedding";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";

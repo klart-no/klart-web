@@ -1,3 +1,6 @@
+/** Wedding data contracts and pure planning rules. Keep readers compatible with older JSON stored in Supabase. */
+import { taskTemplates, type TaskId } from "./taskCatalog.ts";
+export type { TaskId } from "./taskCatalog.ts";
 export type Cost = {
   target?: number;
   quotes?: import("./budget").Quote[];
@@ -42,6 +45,7 @@ export function groupFor(t: Task) {
   return "Grunnleggende";
 }
 export type Task = {
+  id?: TaskId | null;
   category?: string;
   name: string;
   done: boolean;
@@ -84,6 +88,11 @@ export type Wedding = {
   costs: Cost[];
   tasks: Task[];
 };
+// Date inputs use an empty string while Postgres stores an undecided date as null.
+export function fromRow(row: Wedding) {
+  return { ...row, event_date: row.event_date ?? "" };
+}
+
 export type Guest = {
   replied_at?: string | null;
   revision?: number;
@@ -145,7 +154,7 @@ export function demoPlan(): Plan {
       ],
       tasks: scheduleTasks(year + "-08-14", year + "-06-01").map((t) => ({
         ...t,
-        done: t.name === "Velg lokale",
+        done: t.id === "venue",
       })),
     },
     guests: ["Nora & Elias", "Maja", "Andreas", "Sofie & Emma"].map(
@@ -326,60 +335,27 @@ export function preservePeople(before: Guest, next: Member[]) {
   });
 }
 
+// Older plans only have labels and, for some tasks, an automation rule.
+// A new custom task explicitly stores null to avoid acquiring a rule by name.
+export function taskId(
+  task: Pick<Task, "id" | "name" | "rule">,
+): TaskId | null {
+  if (task.id !== undefined) return task.id;
+  return (
+    taskTemplates.find((t) =>
+      task.rule ? t.rule === task.rule : t.name === task.name,
+    )?.id ?? null
+  );
+}
 export function scheduleTasks(
   date: string,
   deadline: string | null,
   start = today(),
 ): Task[] {
-  const steps: [number, string, Task["rule"]?][] = [
-    [-450, "Sett bryllupsdato"],
-    [-425, "Velg tematikk"],
-    [-424, "Avklar seremonitype"],
-    [-420, "Sett totalbudsjett"],
-    [-410, "Kontakt kirken og bestill vielsesdato"],
-    [-400, "Finn prest eller vigsler"],
-    [-365, "Velg lokale"],
-    [-300, "Finn fotograf"],
-    [-270, "Bestill DJ eller musikere"],
-    [-240, "Avklar meny og catering"],
-    [-210, "Send hold av datoen"],
-    [-180, "Bestill brudekjole"],
-    [-160, "Bestill smoking"],
-    [-120, "Bestill ringer"],
-    [-70, "Kjøp hæler"],
-    [-60, "Kjøp veske"],
-    [-45, "Bestill annet tilbehør"],
-    [-150, "Avklar transport og overnatting"],
-    [-155, "Sett svarfrist (RSVP)"],
-    [-145, "Velg utsendelsesdato"],
-    [-142, "Registrer antall gjester"],
-    [-120, "Utform invitasjonen", "design"],
-    [-90, "Send invitasjoner", "sent"],
-    [-49, "Følg opp manglende svar", "responses"],
-    [-100, "Bekreft toastmaster"],
-    [-65, "Planlegg kreative innslag"],
-    [-42, "Lag detaljplan"],
-    [-30, "Fyll ut kjøreplan"],
-    [-35, "Lag program for dagen", "program"],
-    [-28, "Bekreft antall middagsgjester"],
-    [-21, "Ferdigstill bordplanen", "chairs"],
-    [-14, "Registrer allergier og matbehov"],
-    [-55, "Fordel ansvar"],
-    [-40, "Lag transportplan"],
-    [-38, "Avklar lyd"],
-    [-37, "Avklar lys"],
-    [-210, "Bestill sminkør"],
-    [-209, "Bestill hårstylist"],
-    [-170, "Bestill catering eller buffet"],
-    [-7, "Bekreft tider med leverandørene"],
-    [-3, "Skriv ut QR-koder til fotoalbumet"],
-    [-1, "Del oppdatert serveringsliste", "kitchen"],
-    [0, "Sjekk kontaktpersoner og kjøreplan"],
-    [14, "Send takkekort og del bilder"],
-  ];
-  return steps.map(([offset, name, rule]) => {
+  return taskTemplates.map(({ id, offset, name, rule }) => {
     if (!date)
       return {
+        id,
         name,
         category: groupFor({ name, rule, done: false }),
         done: false,
@@ -402,6 +378,7 @@ export function scheduleTasks(
       .toISOString()
       .slice(0, 10);
     return {
+      id,
       name,
       category: groupFor({ name, rule, done: false }),
       done: false,
@@ -453,9 +430,8 @@ export function rescheduleTasks(
   const schedule = scheduleTasks(date, deadline);
   return w.tasks.map((t) => {
     if (!t.relative || t.done) return t;
-    const match = schedule.find(
-      (item) => item.name === t.name || (item.rule && item.rule === t.rule),
-    );
+    const id = taskId(t);
+    const match = schedule.find((item) => item.id === id);
     return match ? { ...t, due: match.due } : t;
   });
 }

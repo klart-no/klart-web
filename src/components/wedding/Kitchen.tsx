@@ -1,3 +1,4 @@
+/** Combine consented dietary information with the latest seats for the private and shared catering views. */
 "use client";
 import { useState } from "react";
 import { seats, kinds } from "@/lib/floor";

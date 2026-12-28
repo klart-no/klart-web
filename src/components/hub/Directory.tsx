@@ -1,3 +1,4 @@
+/** Fetch published DJ and photographer listings for public search and detail views. */
 /* eslint-disable @next/next/no-img-element -- Private, expiring Supabase URLs must not be cached by the image optimizer. */
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";

@@ -1,3 +1,4 @@
+/** Manage private wedding photos. Keep pending uploads separate from approved guest-visible photos. */
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
