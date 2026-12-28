@@ -10,6 +10,7 @@ export default function Footer() {
         <Link href="/mitt-bryllup">Mitt bryllup</Link>
         <Link href="/favoritter">Lagrede lokaler</Link>
         <Link href="/leverandor">Bli leverandør</Link>
+        <Link href="/personvern">Personvern (utkast)</Link>
       </nav>
       <p className="mb-4 px-4 text-gold-100">
         Privat forhåndsvisning · Eksempeldata · Ingen bestillinger sendes

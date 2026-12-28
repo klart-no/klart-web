@@ -6,6 +6,7 @@ import { demoKey } from "@/lib/wedding";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Board from "./Board";
 import PlannerAuth from "./PlannerAuth";
+import Privacy from "./Privacy";
 import { Team } from "./Team";
 import { useWeddingSync } from "./useWeddingSync";
 import { weddingWrites } from "./weddingWrites";
@@ -153,6 +154,35 @@ function Session({
         }}
       />
     );
+  const privacy =
+    !demo && !selected && loaded && db ? (
+      <Privacy
+        key={plan ? "plan" : "account"}
+        plan={plan}
+        account={owner}
+        busy={busy || stale || !!syncError}
+        lock={(value) => {
+          saving.current = value;
+          setBusy(value);
+          writeGeneration.current++;
+          setSaved("");
+        }}
+        done={(action) => {
+          clearDrafts();
+          setPlan(null);
+          if (action === "account") {
+            void db.auth
+              .signOut({ scope: "local" })
+              .finally(() => setOwner(""));
+            setOwner("");
+          } else {
+            setInfo("Bryllupet er slettet. Du har fortsatt kontoen din.");
+            history.replaceState(null, "", location.pathname);
+            reload(generation + 1);
+          }
+        }}
+      />
+    ) : null;
   return (
     <section className="planner space-y-6">
       {(busy || saved) && (
@@ -285,9 +315,23 @@ function Session({
           key={target}
           team={
             !demo && !selected ? (
+              <>
+                {" "}
+                <Team
+                  disabled={busy}
+                  member={team.find((t) => t.owner_id === owner)}
+                  refresh={() => reload(generation + 1)}
+                />
+                {privacy}
+              </>
+            ) : !demo && selected ? (
               <Team
-                member={team.find((t) => t.owner_id === owner)}
-                refresh={() => reload(generation + 1)}
+                disabled={busy}
+                leaving
+                member={team.find(
+                  (t) => t.owner_id === target && t.partner_id === owner,
+                )}
+                refresh={() => selectPlan("")}
               />
             ) : null
           }
@@ -299,7 +343,10 @@ function Session({
           demo={demo}
         />
       ) : (
-        <Welcome busy={busy} save={save} />
+        <>
+          <Welcome busy={busy} save={save} />
+          {privacy}
+        </>
       )}
     </section>
   );

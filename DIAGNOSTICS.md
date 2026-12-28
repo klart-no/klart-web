@@ -36,3 +36,7 @@ Be om feilkoden, eventuell kort referanse, tidspunkt med tidssone og handlingen 
 Legg nye koder og norsk hjelpetekst i `lib/diagnostics.ts`. Velg en fast årsak. Bruk `failureResponse` for serverfeil og `responseIssue` for å gjenbruke koden og referansen fra svarhodene. Når en levering bare delvis lykkes, skal utfallet per mottaker fortsatt returneres. Bruk `DisplayError` kun for kontrollerte meldinger beregnet på brukeren. Vanlige skjemafeil kan vises uten teknisk feilkode.
 
 Kjør `npm test` og kontroller `tests/diagnostics.test.ts`. Bruk kun testdata ved manuell kontroll. Ingen feilmelding skal i seg selv utløse ny lagring eller ny utsending.
+
+## Personvern
+
+Ved `PRIV-001` kontrollerer du `src/app/api/personvern/route.ts`, funksjonene i `supabase/migrations/202612280003_privacy.sql` og deretter Storage. Se [rutiner for personvern](supabase/privacy.md). Kontroller hva som faktisk ble slettet før et nytt forsøk. Be aldri om passord eller eksportfiler.

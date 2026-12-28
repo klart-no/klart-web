@@ -1,3 +1,4 @@
+import { Sharing } from "./Privacy";
 /** Mount one workspace at a time. Save operations stay in the account session above this component. */
 import { issue } from "@/lib/diagnostics";
 import Couple from "@/components/market/Couple";
@@ -165,7 +166,12 @@ export default function Board({
           <Kitchen w={w} guests={guests} demo={demo} save={save} busy={busy} />
         )}
         {tab === "program" && <Day w={w} save={save} busy={busy} />}
-        {tab === "settings" && team}
+        {tab === "settings" && (
+          <>
+            {team}
+            {!demo && <Sharing plan={{ wedding: w, guests }} go={go} />}
+          </>
+        )}
         {tab === "seating" && (
           <FloorPlanner
             wedding={w}
