@@ -13,6 +13,7 @@ import {
 } from "@/lib/invitations";
 import { today, type Guest, type Wedding } from "@/lib/wedding";
 type Props = {
+  follow?: boolean;
   actor: string;
   w: Wedding;
   guests: Guest[];
@@ -26,7 +27,15 @@ const outcomes = {
   unknown: "Uavklart · sjekk hos leverandøren",
   failed: "Avvist",
 };
-export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
+export default function Batch({
+  follow = false,
+  actor,
+  w,
+  guests,
+  demo,
+  busy,
+  add,
+}: Props) {
   const key = "no-contacts-" + actor + "-" + (w.owner_id || "demo");
   const [restored] = useState(() => {
     try {
@@ -43,7 +52,7 @@ export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
     ),
     [reading, setReading] = useState(false),
     [channel, choose] = useState<Channel>("sms"),
-    [reminder, mode] = useState(false);
+    [reminder, mode] = useState(follow);
   const [enabled, enable] = useState({ sms: false, email: false }),
     [selected, select] = useState<string[]>([]),
     [preview, show] = useState(""),
@@ -102,7 +111,9 @@ export default function Batch({ actor, w, guests, demo, busy, add }: Props) {
       clearInterval(timer);
     };
   }, [demo, w.owner_id, working]);
-  const [panel, open] = useState<"add" | "select" | "preview" | null>(null);
+  const [panel, open] = useState<"add" | "select" | "preview" | null>(
+    follow ? "select" : null,
+  );
   useEffect(() => {
     if (!demo)
       fetch("/api/utsending", { cache: "no-store" })

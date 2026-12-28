@@ -160,3 +160,79 @@ test("public portfolio links use HTTPS and omit embedded credentials", () => {
   assert.equal(link("https://user@example.org"), null);
   assert.equal(link("https://example.org/"), "https://example.org/");
 });
+
+import {
+  starterCosts,
+  supplierRows,
+  alreadyPlanned,
+} from "../src/lib/planning.ts";
+import { demoPlan, scheduleTasks, taskDone } from "../src/lib/wedding.ts";
+test("undecided date generates a checklist without fictional deadlines", () => {
+  const items = scheduleTasks("", null);
+  assert.ok(items.length > 20);
+  assert.ok(items.every((t) => !t.due));
+  const dates = scheduleTasks("2031-08-01", null, "2028-01-01");
+  assert.ok(dates.every((t) => t.due));
+  assert.deepEqual(
+    dates.map((t) => t.name),
+    items.map((t) => t.name),
+  );
+  const w = { ...demoPlan().wedding, invitation: {} };
+  assert.equal(
+    taskDone(
+      items.find((t) => t.rule === "design")!,
+      w,
+      [],
+      0,
+    ),
+    false,
+  );
+});
+test("existing bookings populate the checklist without pretending an unknown price is free", () => {
+  const costs = starterCosts(["dj", "venue"], "Hagen");
+  const w = { ...demoPlan().wedding, costs };
+  assert.ok(alreadyPlanned(w, "Bestill DJ eller musikere"));
+  assert.ok(alreadyPlanned(w, "Velg lokale"));
+  assert.ok(!alreadyPlanned(w, "Finn fotograf"));
+  const rows = supplierRows(costs, ["dj", "hair"], 120);
+  assert.equal(rows.find((r) => r.kind === "dj")!.total, null);
+  assert.equal(rows.find((r) => r.kind === "dj")!.omitted, false);
+  assert.equal(rows.find((r) => r.kind === "hair")!.omitted, true);
+  assert.equal(rows.find((r) => r.kind === "venue")!.booked[0].q.name, "Hagen");
+});
+test("supplier and budget agree on bookings, extras and per-person amounts", () => {
+  const [c] = starterCosts(["dj"], "");
+  const booked = { ...c.quotes![0], fixed: 8000, per: 10, extra: 500 };
+  const revised = updateQuote(updateQuote(c, booked), {
+    ...booked,
+    id: "alternative",
+    status: "quoted",
+    fixed: 5000,
+  });
+  const row = supplierRows([revised], [], 100).find((r) => r.kind === "dj")!;
+  assert.equal(row.total, 9500);
+  assert.equal(row.total, amount(revised, 100));
+  assert.equal(row.offers.length, 1);
+  assert.equal(row.status, "Bestilt");
+});
+
+import { rescheduleTasks } from "../src/lib/wedding.ts";
+test("setting a date schedules undated tasks but preserves manual and finished deadlines", () => {
+  const w = {
+    ...demoPlan().wedding,
+    event_date: "",
+    deadline: null,
+    tasks: scheduleTasks("", null),
+  };
+  w.tasks[1] = {
+    ...w.tasks[1],
+    relative: false,
+    due: "2029-02-28",
+    responsible: "Alex",
+  };
+  w.tasks[2] = { ...w.tasks[2], done: true };
+  const tasks = rescheduleTasks(w, "2030-12-20", null);
+  assert.ok(tasks[0].due);
+  assert.deepEqual(tasks[1], w.tasks[1]);
+  assert.deepEqual(tasks[2], w.tasks[2]);
+});

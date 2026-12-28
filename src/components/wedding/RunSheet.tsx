@@ -1,4 +1,5 @@
 import type { Wedding } from "@/lib/wedding";
+import { category, quotes, categories } from "@/lib/budget";
 const columns = ["Fotograf", "Lyd og lys", "DJ", "Program"];
 // Start at 06 and keep the early hours of the next day together after midnight.
 const hours = Array.from(
@@ -14,6 +15,11 @@ export default function RunSheet({
   save: (w: Wedding) => Promise<boolean>;
   busy: boolean;
 }) {
+  const shifts = w.costs.flatMap((c) =>
+    quotes(c)
+      .filter((q) => q.status === "booked" && (q.arrival || q.departure))
+      .map((q) => ({ kind: category(c), q })),
+  );
   return (
     <form
       className="panel space-y-4"
@@ -41,6 +47,20 @@ export default function RunSheet({
         Kun for planleggere. Fyll inn navn, oppmøte og sluttid i de aktuelle
         timene. Gjestenes program vises som forslag i siste kolonne.
       </p>
+      {shifts.length > 0 && (
+        <section className="rounded-2xl bg-gold-50 p-4">
+          <h3 className="mb-2 text-xl">Avtalte tider fra Leverandører</h3>
+          {shifts.map(({ kind, q }, i) => (
+            <p key={i}>
+              {categories[kind]} · {q.name} · {q.arrival || "—"} –{" "}
+              {q.departure || "—"}
+              {q.arrival && q.departure && q.departure < q.arrival
+                ? " (+1 dag)"
+                : ""}
+            </p>
+          ))}
+        </section>
+      )}
       <div className="max-h-[65vh] overflow-auto">
         <table className="w-full text-sm text-left">
           <thead className="sticky top-0 z-10 bg-navy-900 text-white">

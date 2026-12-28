@@ -217,7 +217,11 @@ export function Designer({
   const [id, pick] = useState("");
   const [saved, mark] = useState(false);
   const current = guests.find((g) => g.id === id);
-  const draft = { ...w, invitation: d, greeting: text };
+  const draft = {
+    ...w,
+    invitation: Object.keys(d).length ? d : { modern: false },
+    greeting: text,
+  };
   const update = (v: Design) => {
     set({ ...d, ...v });
     mark(false);
@@ -231,11 +235,20 @@ export function Designer({
           const form = e.currentTarget;
           const version = form.dataset.draft;
           const ok = await save(draft);
-          if (ok && version === form.dataset.draft) delete form.dataset.draft;
+          if (ok && version === form.dataset.draft) {
+            delete form.dataset.draft;
+            set(draft.invitation);
+          }
           mark(ok);
         }}
       >
         <h2 className="text-3xl">Utform invitasjonen</h2>
+        {!w.event_date && (
+          <p>
+            Dere kan lagre utkastet nå. Velg bryllupsdato i Innstillinger før
+            dere deler QR-koder.
+          </p>
+        )}
         {changed && (
           <p className="text-sm">
             Utkast i denne fanen. Lagre for å oppdatere gjestenes side.{" "}
@@ -393,7 +406,7 @@ export function Designer({
             w={draft}
             guest={current?.guest_name || "gjester"}
             link={
-              current
+              current && w.event_date
                 ? location.origin +
                   "/invitasjon#" +
                   (demo ? "demo-" : "") +
@@ -423,7 +436,7 @@ export function Designer({
             ))}
           </div>
         )}
-        {!!guests.length && (
+        {!!guests.length && !!w.event_date && (
           <div>
             <button
               disabled={busy || bulk || changed}

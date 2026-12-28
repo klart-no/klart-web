@@ -24,7 +24,8 @@ type Props = {
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
   forecast: number;
-  initial: Service;
+  initial?: Service;
+  report: (value: number) => void;
   budget: () => void;
 };
 const demoKey = "no-market-demo";
@@ -60,9 +61,11 @@ export default function Couple({
   demo,
   forecast,
   initial,
+  report,
   save,
   budget,
 }: Props) {
+  const [request, showRequest] = useState(!!initial);
   const [rows, set] = useState<RequestRow[]>([]),
     [working, wait] = useState(true),
     [notice, tell] = useState(""),
@@ -149,6 +152,9 @@ export default function Couple({
   );
   const choices = { ...savedSelections, ...selected };
   const locked = busy || working;
+  useEffect(() => {
+    report(rows.reduce((n, r) => n + (r.active ? r.bids.length : 0), 0));
+  }, [rows, report]);
 
   async function add(
     r: RequestRow,
@@ -212,28 +218,40 @@ export default function Couple({
   }
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-navy-900 p-6 text-white">
-        <p className="eyebrow text-gold-200">Gratis i lanseringsperioden</p>
-        <h2 className="my-3 text-3xl">Åpen for tilbud</h2>
-        <p>
-          Få opptil fem private tilbud per forespørsel. Bare godkjente
-          leverandører i valgt kategori kan se det dere deler. Dere tar selv
-          kontakt.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-2xl">Mine tilbud</h2>
+        <button
+          className="primary"
+          disabled={locked}
+          aria-expanded={request}
+          onClick={() => showRequest(!request)}
+        >
+          {request ? "Tilbake til tilbud" : "+ Be om tilbud"}
+        </button>
       </div>
+      <p className="text-sm text-stone-600">
+        Få opptil fem private tilbud per forespørsel. Kun godkjente leverandører
+        i kategorien kan se det dere deler.
+      </p>
+      {request && (
+        <RequestWizard
+          key={w.event_date}
+          initial={initial || "dj"}
+          demo={demo}
+          w={w}
+          forecast={forecast}
+          locked={locked}
+          active={rows.filter((r) => r.active).map((r) => r.kind)}
+          publish={async (values, details) => {
+            const ok = await manage("publish", values, details);
+            if (ok) showRequest(false);
+            return ok;
+          }}
+        />
+      )}
       <button className="minor" onClick={budget}>
         Til budsjett →
       </button>
-      <RequestWizard
-        key={w.event_date}
-        initial={initial}
-        demo={demo}
-        w={w}
-        forecast={forecast}
-        locked={locked}
-        active={rows.filter((r) => r.active).map((r) => r.kind)}
-        publish={(values, details) => manage("publish", values, details)}
-      />
       <div className="flex justify-between gap-2">
         <h3 className="text-2xl">Deres forespørsler</h3>
         <button

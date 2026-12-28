@@ -39,22 +39,9 @@ type Props = {
   change: (g: Guest, action: GuestAction) => Promise<boolean>;
   demo: boolean;
 };
-const pages = [
-  "Oversikt",
-  "Gjester og QR",
-  "Budsjett",
-  "Sjekkliste",
-  "Innstillinger",
-  "Invitasjoner",
-  "Bordplan",
-  "Fotoalbum",
-  "Catering",
-  "Program",
-  "Mine leverandører",
-  "Kjøreplan",
-  "SMS og e-post",
-  "Åpen for tilbud",
-];
+import { Navigation, Subnav, pages } from "./Navigation";
+import { supplierRows, alreadyPlanned, bookingTasks } from "@/lib/planning";
+import { createClient } from "@/lib/supabase/client";
 export default function Board({
   actor,
   plan: { wedding: w, guests },
@@ -68,7 +55,46 @@ export default function Board({
   const [tab, showTab] = useState(
     () => pages.find((_, i) => location.hash === "#plan-" + i) || pages[0],
   );
-  const [service, setService] = useState<Service>("dj");
+  const [service, setService] = useState<Service>();
+  const [offers, countOffers] = useState(0);
+  const canPublish = demo || w.owner_id === actor;
+  useEffect(() => {
+    if (
+      !canPublish ||
+      !w.event_date ||
+      ![pages[0], pages[10], pages[14]].includes(tab)
+    )
+      return;
+    let active = true;
+    async function load() {
+      try {
+        const rows = demo
+          ? JSON.parse(localStorage.getItem("no-market-demo") || "[]")
+          : (
+              await createClient().rpc("no_market_manage", {
+                action: "list",
+                payload: {},
+              })
+            ).data;
+        if (active && Array.isArray(rows))
+          countOffers(
+            rows.reduce((n, r) => n + (r.active ? r.bids.length : 0), 0),
+          );
+      } catch {
+        /* Keep the overview usable if offers are unavailable. */
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [tab, canPublish, w.event_date, demo]);
+  const suppliers = supplierRows(w.costs, w.skipped_suppliers);
+  const relevant = suppliers.filter((r) => !r.omitted);
+  const booked = relevant.filter((r) => r.booked.length);
+  const missing = booked.filter((r) => r.total === null);
+  const [remind, reminder] = useState(false);
+
   const [group, groupBy] = useState("");
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter((c): c is string => !!c)),
@@ -85,7 +111,7 @@ export default function Board({
     return () => window.removeEventListener("beforeunload", warn);
   }, []);
   const [dirty, markDirty] = useState(false);
-  function setTab(page: string) {
+  function setTab(page: string, request?: Service, follow = false) {
     if (busy || page === tab) return;
     if (dirty && !confirm("Forlate siden uten å lagre bordplanen?")) return;
     if (
@@ -94,6 +120,8 @@ export default function Board({
     )
       return;
 
+    setService(request);
+    reminder(follow);
     markDirty(false);
     history.replaceState(null, "", "#plan-" + pages.indexOf(page));
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -105,7 +133,6 @@ export default function Board({
   const [search, searchFor] = useState("");
   const guest = guests.find((g) => g.id === selected);
   const { invited, yes, no, pending } = totals(guests);
-  const cost = (n: number) => totalsFor(w.costs, n).total;
   const forecast = Math.max(yes, w.estimate || yes + pending);
   const days = Math.round(
     (Date.parse(w.event_date) - Date.parse(today())) / 86400000,
@@ -124,8 +151,15 @@ export default function Board({
     .map((task, index) => ({
       task,
       index,
-      finished: taskDone(task, w, guests, unseated),
+      finished:
+        taskDone(task, w, guests, unseated) || alreadyPlanned(w, task.name),
     }))
+    .filter(
+      ({ task }) =>
+        !suppliers.some(
+          (row) => row.omitted && row.kind === bookingTasks[task.name],
+        ),
+    )
     .sort(
       (a, b) =>
         Number(a.finished) - Number(b.finished) ||
@@ -172,26 +206,86 @@ export default function Board({
   const waiting = guests.filter(
     (g) => g.attending === null && g.sent_at && !g.reminded_at,
   ).length;
-  const nextSteps: [string, number, string][] = [
-    ...(!guests.length
-      ? [
-          ["Legg til gjester eller importer Excel", 1, ""] as [
-            string,
-            number,
-            string,
-          ],
-        ]
-      : []),
-    ...(!w.invitation
-      ? [["Utform invitasjonen", 5, ""] as [string, number, string]]
-      : []),
-    [unsent ? "Send til " + unsent + " husstander" : "", 1, "unsent"],
-    [waiting ? "Følg opp " + waiting + " husstander" : "", 1, "remind"],
-    [unseated ? "Finn plass til " + unseated + " gjester" : "", 6, ""],
-    [!w.program?.length ? "Lag dagens program" : "", 9, ""],
-    ["Se etter besparelser", 2, ""],
-    ["Sjekk matbehov", 8, ""],
+  const summary = totalsFor(w.costs, forecast);
+  const designed = !!Object.keys(w.invitation || {}).length;
+  const actions: [string, number, boolean?][] = [];
+  if (!w.event_date) actions.push(["Velg bryllupsdato", 4]);
+  if (!guests.length)
+    actions.push(["Legg til gjester eller importer Excel", 1]);
+  if (offers && canPublish)
+    actions.push(["Se mottatte tilbud (" + offers + ")", 13]);
+  if (!w.budget) actions.push(["Sett totalbudsjett", 2]);
+  if (waiting && w.event_date)
+    actions.push(["Følg opp " + waiting + " husstander", 12, true]);
+  if (unsent && w.event_date)
+    actions.push(
+      designed
+        ? ["Velg mottakere til invitasjonen", 12]
+        : ["Utform invitasjonen", 5],
+    );
+  if (missing.length) actions.push(["Fyll inn manglende avtalepriser", 10]);
+  if (unseated) actions.push(["Finn plass til " + unseated + " gjester", 6]);
+  if (
+    !w.venue &&
+    !booked.some((r) => r.kind === "venue") &&
+    !w.skipped_suppliers?.includes("venue")
+  )
+    actions.push(["Finn lokale", 14]);
+  if (
+    guests.some(
+      (g) => g.attending && g.members?.some((m) => m.allergy || m.diet),
+    )
+  )
+    actions.push(["Gå gjennom matbehov", 8]);
+  if (summary.possible > 0)
+    actions.push([
+      "Undersøk mulig besparelse på " + formatNok(summary.possible),
+      2,
+    ]);
+  if (w.event_date && !w.program?.length)
+    actions.push(["Lag program for gjestene", 9]);
+  if (complete < entries.length) actions.push(["Fortsett med sjekklisten", 3]);
+  if (!actions.length) actions.push(["Se planen for bryllupsdagen", 9]);
+  const cards: [string, string, string, number][] = [
+    ["Gjester", yes + " av " + invited, "kommer · " + pending + " venter", 1],
+    [
+      "Budsjett",
+      missing.length && !summary.total
+        ? "Pris mangler"
+        : w.costs.length
+          ? formatNok(summary.total)
+          : "Ingen kostnader",
+      missing.length
+        ? "Mangler avtalepris i " + missing.length + " kategorier"
+        : w.budget
+          ? "av " + formatNok(w.budget)
+          : "Ramme ikke satt",
+      2,
+    ],
+    [
+      "Leverandører",
+      booked.length + " av " + relevant.length,
+      "kategorier bestilt",
+      10,
+    ],
+    ["Sjekkliste", complete + " av " + entries.length, "oppgaver fullført", 3],
   ];
+  function go(i: number) {
+    setTab(pages[i]);
+  }
+  const nav = { tab, go, due: dueSoon.length, offers: canPublish ? offers : 0 };
+  const datePrompt = (
+    <div className="panel space-y-3">
+      <h2 className="text-2xl">Når skal dere gifte dere?</h2>
+      <p>
+        Velg en dato før dere deler invitasjoner eller ber om tilbud. Dere kan
+        fortsatt planlegge resten.
+      </p>
+      <button className="primary" onClick={() => go(4)}>
+        Velg dato →
+      </button>
+    </div>
+  );
   const rank = (g: Guest) => (g.attending === null ? 1 : g.attending ? 0 : 2);
   const visible = guests
     .filter(
@@ -230,11 +324,6 @@ export default function Board({
     <div className="panel min-w-0">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl">Gjesteliste</h2>
-        {tab === pages[0] && (
-          <button className="minor" onClick={() => openGuest("")}>
-            Legg til gjester →
-          </button>
-        )}
       </div>
       {tab === pages[1] && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
@@ -281,7 +370,7 @@ export default function Board({
         </div>
       )}
       <ul className="divide-y divide-stone-100">
-        {(tab === pages[0] ? guests.slice(-5).reverse() : visible).map((g) => (
+        {visible.map((g) => (
           <li key={g.id}>
             <button
               type="button"
@@ -289,11 +378,6 @@ export default function Board({
               aria-expanded={selected === g.id && tab === pages[1]}
               onClick={() => openGuest(g.id)}
             >
-              {tab === pages[0] && (
-                <span className="grid size-10 place-items-center rounded-full bg-gold-100 font-serif text-lg">
-                  {g.guest_name[0]}
-                </span>
-              )}
               <span
                 className={
                   tab === pages[1]
@@ -380,7 +464,7 @@ export default function Board({
                   ?.slice(0, g.attending)
                   .some((m) => m.allergy || m.diet) && (
                   <span className="basis-full text-sm font-medium text-amber-900">
-                    Matbehov registrert · se Catering
+                    Se Mat og allergier
                   </span>
                 )}
             </button>
@@ -406,38 +490,6 @@ export default function Board({
       )}
     </div>
   );
-  const budget = (
-    <div className="panel">
-      <h2 className="text-2xl">Budsjett</h2>
-      <p className="my-3 text-2xl font-semibold">
-        {formatNok(cost(forecast))}{" "}
-        <span className="text-sm font-normal text-stone-600">
-          av {formatNok(w.budget)}
-        </span>
-      </p>
-      <progress
-        className="w-full accent-navy-800"
-        max={w.budget || 1}
-        value={cost(forecast)}
-      />
-      <p className="my-2">
-        {formatNok(Math.abs(w.budget - cost(forecast)))}{" "}
-        {cost(forecast) > w.budget ? "over budsjett" : "igjen"}
-      </p>
-      <p className="text-sm text-stone-600">
-        Basert på {forecast} forventede gjester ({yes} bekreftet). Hvis alle som
-        ikke har svart kommer, blir summen {formatNok(cost(yes + pending))}.
-      </p>
-      <div className="mt-4 flex flex-wrap gap-4">
-        <button className="minor" onClick={() => setTab(pages[2])}>
-          Åpne budsjett →
-        </button>
-        <button className="minor" onClick={() => setTab(pages[10])}>
-          Mine leverandører →
-        </button>
-      </div>
-    </div>
-  );
   const tasks = (
     <Timeline
       compact={tab === pages[0]}
@@ -451,43 +503,9 @@ export default function Board({
       go={(i) => setTab(pages[i])}
     />
   );
-  const sections: [string, number[]][] = [
-    ["Planlegging", [0, 3, 11, 9]],
-    ["Gjester", [1, 5, 12, 6, 8]],
-    ["Bryllupet", [2, 13, 10, 7, 4]],
-  ];
   return (
-    <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[192px_minmax(0,1fr)]">
-      <nav
-        aria-label="Bryllupsplan"
-        className="flex flex-wrap gap-1 overflow-auto rounded-2xl bg-white p-2 xl:sticky xl:top-24 xl:block xl:max-h-[80vh] xl:p-3 print:hidden"
-      >
-        {sections.map(([section, ids]) => (
-          <div className="contents xl:block" key={section}>
-            <p className="eyebrow hidden px-3 pt-5 pb-2 text-gold-700 xl:block">
-              {section}
-            </p>
-            {ids.map((i) => (
-              <button
-                key={i}
-                aria-pressed={tab === pages[i]}
-                onClick={() => setTab(pages[i])}
-                className="shrink-0 rounded-xl px-2 py-2 text-left text-xs sm:text-sm xl:px-3 xl:py-3 font-medium whitespace-nowrap hover:bg-gold-50 aria-pressed:bg-navy-900 aria-pressed:text-white xl:block xl:w-full"
-              >
-                {pages[i]}
-                {i === 3 && !!dueSoon.length && (
-                  <span
-                    aria-hidden="true"
-                    className="ml-2 rounded-full bg-gold-200 px-2 py-0.5 text-xs text-navy-900"
-                  >
-                    {dueSoon.length}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        ))}
-      </nav>
+    <div className="grid min-w-0 items-start gap-5 pb-24 lg:grid-cols-[215px_minmax(0,1fr)] lg:pb-0">
+      <Navigation {...nav} />
       <div
         className="min-w-0 space-y-5"
         ref={panel}
@@ -504,13 +522,17 @@ export default function Board({
         {tab === pages[0] && (
           <header className="wedding-photo rounded-3xl p-7 text-white sm:p-12">
             <p className="eyebrow">
-              {days > 0
-                ? days + " dager igjen"
-                : days === 0
-                  ? "I dag er dagen!"
-                  : "Bryllupsdagen"}
+              {!w.event_date
+                ? "Vår bryllupsplan"
+                : days > 0
+                  ? days + " dager igjen"
+                  : days === 0
+                    ? "I dag er dagen!"
+                    : "Bryllupsdagen"}
             </p>
-            <h1 className="my-4 text-4xl sm:text-6xl">{w.couple}</h1>
+            <h1 className="my-4 break-words text-4xl sm:text-6xl">
+              {w.couple}
+            </h1>
             <p>
               {formatDate(w.event_date)}
               {w.venue && " · " + w.venue}
@@ -531,15 +553,36 @@ export default function Board({
             </div>
           </header>
         )}
-        {tab !== pages[0] && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-4xl">{tab}</h1>
-            <button className="minor" onClick={() => setTab(pages[0])}>
-              ← Til oversikten
-            </button>
+        {tab !== pages[0] && <Subnav {...nav} />}
+        {tab === pages[0] && (
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {cards.map(([title, value, note, index]) => (
+              <button
+                className="rounded-2xl border border-stone-200 bg-white p-4 text-left hover:border-gold-500"
+                key={title}
+                onClick={() => {
+                  if (index === 1) {
+                    filterBy("");
+                    searchFor("");
+                    groupBy("");
+                    select("");
+                  }
+                  go(index);
+                }}
+              >
+                <span className="flex justify-between text-sm">
+                  {title}
+                  <span aria-hidden="true">↗</span>
+                </span>
+                <strong className="my-2 block font-serif text-2xl font-normal">
+                  {value}
+                </strong>
+                <span className="text-xs text-stone-600">{note}</span>
+              </button>
+            ))}
           </div>
         )}
-        {(tab === pages[0] || tab === pages[1]) && (
+        {tab === pages[1] && (
           <div
             className="grid grid-cols-2 gap-3 sm:grid-cols-4"
             aria-live="polite"
@@ -570,30 +613,21 @@ export default function Board({
           <section className="panel space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-3xl">Neste steg</h2>
-              <p className="text-sm">
-                {guests.length - unsent} av {guests.length} husstander invitert
-                · {yes - unseated} av {yes} plassert
-              </p>
             </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {nextSteps
-                .filter(([label]) => label)
-                .map(([label, index, key]) => (
-                  <button
-                    className="flex items-center justify-between gap-2 rounded-xl bg-gold-100 p-4 text-left text-sm font-medium hover:bg-gold-200"
-                    key={label}
-                    onClick={() => {
-                      filterBy(key);
-                      searchFor("");
-                      groupBy("");
-                      select("");
-                      setTab(pages[index]);
-                    }}
-                  >
-                    {label}
-                    <span>→</span>
-                  </button>
-                ))}
+            <div className="grid gap-3 md:grid-cols-3">
+              {actions.slice(0, 3).map(([name, i, follow], n) => (
+                <button
+                  key={name}
+                  className={
+                    "flex items-center justify-between gap-2 rounded-xl p-4 text-left font-medium " +
+                    (n ? "bg-gold-50" : "bg-navy-900 text-white")
+                  }
+                  onClick={() => setTab(pages[i], undefined, follow)}
+                >
+                  {name}
+                  <span>→</span>
+                </button>
+              ))}
             </div>
             <div className="grid gap-5 border-t border-stone-100 pt-5 sm:grid-cols-2">
               <div>
@@ -648,12 +682,14 @@ export default function Board({
                 )}
               </div>
             </div>
-            {w.estimate && (
-              <p className="text-sm">
-                Ved {forecast} gjester er anslaget {formatNok(cost(forecast))}{" "}
-                av {formatNok(w.budget)}.
-              </p>
-            )}
+            <div className="flex flex-wrap gap-5 border-t border-stone-100 pt-4 text-sm">
+              <Link className="minor" href="/favoritter">
+                Lagrede lokaler →
+              </Link>
+              <button className="minor" onClick={() => go(4)}>
+                Endre bryllup eller del med partner →
+              </button>
+            </div>
           </section>
         )}
         {tab === pages[8] && (
@@ -677,33 +713,20 @@ export default function Board({
           <Album w={w} demo={demo} save={save} busy={busy} />
         )}
         {tab === pages[11] && <RunSheet w={w} save={save} busy={busy} />}
-        {tab === pages[12] && (
-          <Batch
-            actor={actor}
-            w={w}
-            guests={guests}
-            demo={demo}
-            add={importGuests}
-            busy={busy}
-          />
-        )}
-        {tab === pages[0] && (
-          <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
-            <div className="space-y-5">
-              {list}
-              <Link
-                className="block rounded-2xl bg-gold-100 p-6 font-medium"
-                href="/favoritter"
-              >
-                Sammenlign lagrede lokaler →
-              </Link>
-            </div>
-            <div className="space-y-5">
-              {budget}
-              {tasks}
-            </div>
-          </div>
-        )}
+        {tab === pages[12] &&
+          (!w.event_date ? (
+            datePrompt
+          ) : (
+            <Batch
+              follow={remind}
+              actor={actor}
+              w={w}
+              guests={guests}
+              demo={demo}
+              add={importGuests}
+              busy={busy}
+            />
+          ))}
         {tab === pages[1] && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-start gap-3">
@@ -751,10 +774,13 @@ export default function Board({
           </div>
         )}
         {tab === pages[13] &&
-          (demo || w.owner_id === actor ? (
+          (!w.event_date ? (
+            datePrompt
+          ) : canPublish ? (
             <Couple
               key={w.owner_id || "demo"}
               initial={service}
+              report={countOffers}
               w={w}
               demo={demo}
               busy={busy}
@@ -769,7 +795,7 @@ export default function Board({
               begge.
             </p>
           ))}
-        {(tab === pages[2] || tab === pages[10]) && (
+        {[pages[2], pages[10], pages[14]].includes(tab) && (
           <Budget
             key={tab}
             w={w}
@@ -778,11 +804,10 @@ export default function Board({
             yes={yes}
             pending={pending}
             save={save}
-            market={(kind) => {
-              setService(kind);
-              setTab(pages[13]);
-            }}
-            suppliers={tab === pages[10]}
+            market={canPublish ? (kind) => setTab(pages[13], kind) : undefined}
+            suppliers={tab !== pages[2]}
+            finding={tab === pages[14]}
+            findPage={() => go(14)}
             go={() => setTab(tab === pages[2] ? pages[10] : pages[2])}
           />
         )}

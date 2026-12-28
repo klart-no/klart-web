@@ -178,7 +178,24 @@ export function readPackage(f: FormData) {
   };
 }
 export default function Offers({ costs, n }: { costs: Cost[]; n: number }) {
-  const [kind, set] = useState("venue");
+  const kinds = [
+    ...new Set([
+      "venue",
+      "dj",
+      "photographer",
+      "food",
+      "drinks",
+      "catering",
+      ...costs.map(category),
+    ]),
+  ];
+  const [kind, set] = useState(
+    () =>
+      kinds.find(
+        (k) =>
+          costs.filter((c) => category(c) === k).flatMap(quotes).length >= 2,
+      ) || "venue",
+  );
   const offers = costs.flatMap((c, i) =>
     category(c) === kind
       ? quotes(c).map((q) => ({ q, key: i + "-" + q.id, post: c.name }))
@@ -225,13 +242,11 @@ export default function Offers({ costs, n }: { costs: Cost[]; n: number }) {
             b("");
           }}
         >
-          {["venue", "dj", "photographer", "food", "drinks", "catering"].map(
-            (k) => (
-              <option key={k} value={k}>
-                {categories[k]}
-              </option>
-            ),
-          )}
+          {kinds.map((k) => (
+            <option key={k} value={k}>
+              {categories[k]}
+            </option>
+          ))}
         </select>
       </div>
       <p className="text-sm">

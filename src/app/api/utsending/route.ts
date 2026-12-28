@@ -101,6 +101,7 @@ export async function POST(req: Request) {
     const rows = chunks.flatMap((c) => c.data || []) as Guest[];
     if (
       w.error ||
+      !w.data?.event_date ||
       chunks.some((c) => c.error) ||
       rows.length !== targets.length
     )
