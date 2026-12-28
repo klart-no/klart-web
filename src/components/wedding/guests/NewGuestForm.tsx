@@ -66,7 +66,7 @@ export default function NewGuestForm({
       </fieldset>
       <GuestFields showReply={manual} showNote={manual} />
       <button className="primary" disabled={busy}>
-        {manual ? "Legg til gjest" : "Lag personlig QR-kode"}
+        {manual || !deadline ? "Legg til gjest" : "Lag personlig QR-kode"}
       </button>
       {error && <p role="alert">{error}</p>}
       <p className="text-sm text-stone-600">

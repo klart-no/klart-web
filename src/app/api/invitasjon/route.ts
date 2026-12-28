@@ -35,6 +35,10 @@ export async function POST(req: Request) {
       greeting_text: body.count === undefined ? "" : body.note,
     });
     if (error) return NextResponse.json(null, { status: 503 });
+    if (!data?.event_date)
+      return NextResponse.json(null, {
+        status: body.count !== undefined ? 409 : 404,
+      });
     return NextResponse.json(data, {
       status: data ? 200 : body.count !== undefined ? 409 : 404,
       headers: { "Cache-Control": "private,no-store" },

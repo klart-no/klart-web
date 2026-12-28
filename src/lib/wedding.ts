@@ -62,6 +62,7 @@ export type Design = {
   modern?: boolean;
 };
 export type Wedding = {
+  skipped_suppliers?: string[];
   run_sheet?: Record<string, string[]>;
   owner_id?: string;
   revision?: number;
@@ -377,6 +378,14 @@ export function scheduleTasks(
     [14, "Send takkekort og del bilder"],
   ];
   return steps.map(([offset, name, rule]) => {
+    if (!date)
+      return {
+        name,
+        category: groupFor({ name, rule, done: false }),
+        done: false,
+        rule,
+        relative: true,
+      };
     const base =
       deadline && (rule === "responses" || rule === "sent" || rule === "design")
         ? deadline
@@ -411,7 +420,7 @@ export function taskDone(
   if (t.done) return true;
   switch (t.rule) {
     case "design":
-      return !!w.invitation;
+      return !!w.invitation && Object.keys(w.invitation).length > 0;
     case "sent":
       return (
         guests.length > 0 &&
@@ -432,4 +441,21 @@ export function taskDone(
     default:
       return false;
   }
+}
+
+// Only move open deadlines still linked to the original schedule.
+export function rescheduleTasks(
+  w: Wedding,
+  date: string,
+  deadline: string | null,
+) {
+  if (w.event_date === date && w.deadline === deadline) return w.tasks;
+  const schedule = scheduleTasks(date, deadline);
+  return w.tasks.map((t) => {
+    if (!t.relative || t.done) return t;
+    const match = schedule.find(
+      (item) => item.name === t.name || (item.rule && item.rule === t.rule),
+    );
+    return match ? { ...t, due: match.due } : t;
+  });
 }

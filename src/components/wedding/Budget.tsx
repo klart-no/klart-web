@@ -1,3 +1,4 @@
+import SupplierList from "./SupplierList";
 import { services, type Service } from "@/components/market/shared";
 import Offers, { CostCategory, PackageFields, readPackage } from "./Offers";
 import { useState } from "react";
@@ -33,7 +34,9 @@ type Props = {
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
   suppliers: boolean;
-  market: (kind: Service) => void;
+  market?: (kind: Service) => void;
+  finding: boolean;
+  findPage: () => void;
   go: () => void;
 };
 type Entry = {
@@ -174,6 +177,8 @@ export default function Budget({
   busy,
   save,
   suppliers,
+  finding,
+  findPage,
   market,
   go,
 }: Props) {
@@ -193,7 +198,9 @@ export default function Budget({
   const [filter, choose] = useState("");
   const { ids } = useSaved();
   const current = costs[edit?.index ?? -1] || blank;
-  const all = costs.flatMap((c) => quotes(c));
+  const incomplete = costs.filter((c) =>
+    quotes(c).some((q) => q.status === "booked" && !priced(q)),
+  );
   const groups = Object.entries(categories)
     .map(([id, title]) => {
       const rows = costs.filter((c) => category(c) === id);
@@ -209,6 +216,13 @@ export default function Budget({
     .filter((g) => g.rows.length);
   const allocated = groups.reduce((s, g) => s + g.target, 0);
   function start(next: typeof edit) {
+    if (
+      edit &&
+      next &&
+      document.querySelector("#budget-editor[data-draft]") &&
+      !confirm("Forkaste endringene i skjemaet?")
+    )
+      return;
     open(next);
     tell("");
     requestAnimationFrame(() =>
@@ -225,9 +239,21 @@ export default function Budget({
     });
   }
   async function store(next: Cost[]) {
-    if (await save({ ...w, costs: next })) {
+    if (
+      await save({
+        ...w,
+        costs: next,
+        skipped_suppliers: w.skipped_suppliers?.filter(
+          (k) => !next.some((c) => category(c) === k && quotes(c).length),
+        ),
+      })
+    ) {
       open(null);
-      tell("Lagret i bryllupsplanen.");
+      tell(
+        suppliers
+          ? "Endringen er lagret. Avtalte priser oppdateres i budsjettet."
+          : "Lagret i bryllupsplanen.",
+      );
     } else tell("Endringen ble ikke lagret. Kontroller planen.");
   }
   async function find(kind: string) {
@@ -258,7 +284,7 @@ export default function Budget({
       const { data, error } = await createClient().rpc("search_listings", {
         p_kind: kind,
         p_region: w.region || null,
-        p_date: w.event_date,
+        p_date: w.event_date || null,
         p_guests: kind === "venue" ? n || null : null,
       });
       if (error) throw error;
@@ -282,83 +308,83 @@ export default function Budget({
   }
   return (
     <>
-      <section className="rounded-3xl bg-navy-900 p-6 text-white sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="eyebrow text-gold-200">
-              {suppliers ? "Leverandøroversikt" : "Beregnet kostnad"} · {n}{" "}
-              gjester
-            </p>
-            <h2 className="my-2 text-4xl">
-              {suppliers
-                ? all.filter((q) => q.status === "booked").length +
-                  " av " +
-                  all.length +
-                  " bestilt"
-                : nok(total)}
-            </h2>
-            <p className="text-sm text-stone-200">
-              {nok(Math.abs(w.budget - total))}{" "}
-              {total > w.budget ? "over" : "igjen av"} budsjettet på{" "}
-              {nok(w.budget)}
-            </p>
-          </div>
-          <button
-            className="rounded-full bg-gold-200 px-5 py-3 font-medium text-navy-950"
-            onClick={() =>
-              start({ mode: suppliers ? "quote" : "cost", index: -1 })
-            }
-          >
-            {suppliers ? "+ Ny leverandør" : "+ Ny kostnad"}
-          </button>
-        </div>
-        <div className="my-5 h-2 overflow-hidden rounded-full bg-white/20">
-          <div
-            className={
-              "h-full " + (total > w.budget ? "bg-orange-300" : "bg-gold-300")
-            }
-            style={{
-              width: Math.min(100, (total * 100) / (w.budget || 1)) + "%",
-            }}
-          />
-        </div>
-        <div className="grid gap-3 text-sm sm:grid-cols-3">
-          {[
-            ["Bestilt", nok(booked)],
-            ["Ikke bestilt", nok(total - booked)],
-            ["Per gjest", n ? nok(Math.round(total / n)) : "—"],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <p className="text-stone-300">{label}</p>
-              <b className="text-lg">{value}</b>
+      {!suppliers && (
+        <>
+          <section className="rounded-3xl bg-navy-900 p-6 text-white sm:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="eyebrow text-gold-200">
+                  Beregnet kostnad · {n} gjester
+                </p>
+                <h2 className="my-2 text-4xl">{nok(total)}</h2>
+                {w.budget > 0 ? (
+                  <p className="text-sm text-stone-200">
+                    {nok(Math.abs(w.budget - total))}{" "}
+                    {total > w.budget ? "over" : "igjen av"} budsjettet på{" "}
+                    {nok(w.budget)}
+                  </p>
+                ) : (
+                  <p>Ingen budsjettramme satt</p>
+                )}
+              </div>
+              <button
+                className="rounded-full bg-gold-200 px-5 py-3 font-medium text-navy-950"
+                onClick={() => start({ mode: "cost", index: -1 })}
+              >
+                + Ny kostnad
+              </button>
             </div>
-          ))}
-        </div>
-      </section>
-      <div className="flex flex-wrap items-center gap-4">
-        <button className="primary" onClick={() => market("dj")}>
-          Åpen for tilbud →
-        </button>
-        <button className="secondary" onClick={go}>
-          {suppliers ? "Åpne budsjett →" : "Mine leverandører →"}
-        </button>
-        <button
-          className="minor"
-          onClick={() =>
-            download(w, n).catch(() => tell("Kunne ikke eksportere filen."))
-          }
-        >
-          Eksporter til Excel
-        </button>
-        {!suppliers && (
-          <button
-            className="minor"
-            onClick={() => start({ mode: "cost", index: -1 })}
-          >
-            Legg til kostnad
-          </button>
-        )}
-      </div>
+            {incomplete.length > 0 && (
+              <p className="mt-4 rounded-xl bg-gold-100 p-3 text-sm text-navy-900">
+                Pris mangler for {incomplete.map((c) => c.name).join(", ")}.
+                Summen bruker eventuelle anslag.{" "}
+                <button className="underline" onClick={go}>
+                  Fyll inn avtalepris
+                </button>
+              </p>
+            )}
+            <div
+              hidden={!w.budget}
+              className="my-5 h-2 overflow-hidden rounded-full bg-white/20"
+            >
+              <div
+                className={
+                  "h-full " +
+                  (total > w.budget ? "bg-orange-300" : "bg-gold-300")
+                }
+                style={{
+                  width: Math.min(100, (total * 100) / (w.budget || 1)) + "%",
+                }}
+              />
+            </div>
+            <div className="grid gap-3 text-sm sm:grid-cols-3">
+              {[
+                ["Bestilt", nok(booked)],
+                ["Ikke bestilt", nok(total - booked)],
+                ["Per gjest", n ? nok(Math.round(total / n)) : "—"],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <p className="text-stone-300">{label}</p>
+                  <b className="text-lg">{value}</b>
+                </div>
+              ))}
+            </div>
+          </section>
+          <div className="flex flex-wrap items-center gap-4">
+            <button className="secondary" onClick={go}>
+              Mine leverandører →
+            </button>
+            <button
+              className="minor"
+              onClick={() =>
+                download(w, n).catch(() => tell("Kunne ikke eksportere filen."))
+              }
+            >
+              Eksporter til Excel
+            </button>
+          </div>
+        </>
+      )}
       {notice && (
         <p role="status" className="rounded-xl bg-gold-100 p-4">
           {notice}
@@ -392,6 +418,8 @@ export default function Budget({
             } else {
               const q: Quote = {
                 id: edit.q?.id || crypto.randomUUID(),
+                arrival: val("arrival"),
+                departure: val("departure"),
                 name,
                 status: val("status") as Quote["status"],
                 email: val("email"),
@@ -405,13 +433,7 @@ export default function Budget({
                 source: edit.q?.source || edit.seed?.source,
               };
               if (q.status === "booked" && !priced(q)) {
-                if (
-                  !confirm(
-                    "Alle beløp er 0 kr. Er avtalen faktisk gratis? Avbryt for å beholde anslaget.",
-                  )
-                )
-                  return;
-                q.confirmedFree = true;
+                q.confirmedFree = f.has("confirmedFree");
               }
               if (i < 0)
                 c = {
@@ -537,6 +559,22 @@ export default function Budget({
                   defaultValue={edit.q?.phone}
                 />
               </label>
+              <label>
+                Oppmøte (valgfritt)
+                <input
+                  type="time"
+                  name="arrival"
+                  defaultValue={edit.q?.arrival}
+                />
+              </label>
+              <label>
+                Slutt (valgfritt)
+                <input
+                  type="time"
+                  name="departure"
+                  defaultValue={edit.q?.departure}
+                />
+              </label>
               {money("Fast pris (kr)", "fixed", edit.q?.fixed || 0)}
               {money("Pris per gjest (kr)", "per", edit.q?.per || 0)}
               {money(
@@ -552,6 +590,15 @@ export default function Budget({
                   defaultValue={edit.q?.notes || edit.seed?.notes}
                   placeholder="Timer, utstyr og vilkår"
                 />
+              </label>
+              <label className="choice sm:col-span-2">
+                <input
+                  name="confirmedFree"
+                  type="checkbox"
+                  defaultChecked={edit.q?.confirmedFree}
+                />
+                Avtalen er gratis. Ellers betyr 0 kr at pris mangler og anslaget
+                beholdes.
               </label>
               <PackageFields q={edit.q} />
               <p className="text-sm sm:col-span-2">
@@ -607,7 +654,7 @@ export default function Budget({
       {!suppliers ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <section className="panel space-y-4">
-            <h2 className="text-2xl">Hva om dere blir færre?</h2>
+            <h2 className="text-2xl">Budsjett og gjesteantall</h2>
             <label>
               Prøv med {n} gjester
               <input
@@ -745,23 +792,73 @@ export default function Budget({
             <p className="text-sm">
               Fordelt på poster · {nok(allocated)} av {nok(w.budget)}
             </p>
-            {allocated > w.budget && (
+            {w.budget > 0 && allocated > w.budget && (
               <p role="alert">Summen av rammene overstiger totalbudsjettet.</p>
             )}
           </section>
         </div>
+      ) : !finding ? (
+        <SupplierList
+          {...{ w, n, busy, save, market, findPage, go }}
+          edit={(index, q) => start({ mode: "quote", index, q })}
+          add={(kind) => add({ name: "", kind })}
+        />
       ) : (
-        <section className="panel space-y-4">
-          <h2 className="text-2xl">Finn leverandør</h2>
+        <section className="panel space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl">Finn leverandør</h2>
+            <button
+              className="secondary"
+              onClick={() => start({ mode: "quote", index: -1 })}
+            >
+              + Legg til egen leverandør
+            </button>
+          </div>
           <p className="text-sm">
             {w.region || "Alle regioner"} · {formatDate(w.event_date)} ·{" "}
             {forecast} gjester
           </p>
-          <div className="flex flex-wrap gap-3">
-            {["venue", "dj", "photographer"].map((k) => (
-              <button key={k} className="secondary" onClick={() => find(k)}>
-                {categories[k]}
-              </button>
+          <div className="grid gap-4 md:grid-cols-3">
+            {(Object.keys(services) as Service[]).map((k) => (
+              <section
+                key={k}
+                className="space-y-3 rounded-2xl bg-stone-50 p-4"
+              >
+                <h3 className="text-2xl">{services[k]}</h3>
+                <button className="minor block" onClick={() => find(k)}>
+                  Se treff i planen
+                </button>
+                <a
+                  className="minor block"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    {
+                      dj: "/dj",
+                      photographer: "/fotograf",
+                      venue: "/selskapslokaler",
+                    }[k] +
+                    "?" +
+                    new URLSearchParams({
+                      region: w.region || "",
+                      date: w.event_date,
+                    })
+                  }
+                >
+                  Utforsk profiler ↗
+                </a>
+                {market && (
+                  <button className="minor block" onClick={() => market(k)}>
+                    Be om tilbud →
+                  </button>
+                )}
+                <button
+                  className="minor block"
+                  onClick={() => add({ name: "", kind: k })}
+                >
+                  Legg til selv
+                </button>
+              </section>
             ))}
           </div>
           {getAllVenues()
@@ -788,218 +885,249 @@ export default function Budget({
           ))}
         </section>
       )}
-      <section className="rounded-2xl bg-gold-100 p-6">
-        <h2 className="text-2xl">Mulig besparelse · {nok(possible)}</h2>
-        <p className="mt-2 text-sm">
-          Vi sammenligner med det rimeligste mottatte tilbudet over 0 kr per
-          post, inkludert registrerte tillegg ved {n} gjester. Sjekk at pakkene
-          er sammenlignbare. Besparelsen trekkes ikke fra budsjettet.
-        </p>
-      </section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-3xl">
-          {suppliers ? "Avtaler og tilbud" : "Budsjettposter"}
-        </h2>
-        <label>
-          Vis kategori
-          <select value={filter} onChange={(e) => choose(e.target.value)}>
-            <option value="">Alle kategorier</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.title}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <Offers costs={costs} n={n} />
-      {!costs.length && <p>Begynn med en kostnad eller leverandør.</p>}
-      {costs.map((c, i) => {
-        if (filter && filter !== category(c)) return null;
-        const active = effective(c),
-          base = amount(c, n);
-        return (
-          <section className="panel space-y-4" key={i + ":" + c.name}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="eyebrow text-gold-700">
-                  {categories[category(c)]}{" "}
-                  {c.subcategory && "· " + c.subcategory} ·{" "}
-                  {active.booked ? "Bestilt" : "Anslag"}
-                </p>
-                <h3 className="mt-1 text-2xl">{c.name}</h3>
-                <p className="text-sm text-stone-600">
-                  {nok(active.fixed)} fast + {nok(active.per)} per gjest
-                </p>
-              </div>
-              <div>
-                <b className="text-xl">{nok(base)}</b>
-                {c.target !== undefined && (
-                  <p className="text-sm">Ramme · {nok(c.target)}</p>
-                )}
-              </div>
-            </div>
-            {savings(c, n) > 0 && (
-              <p className="text-sm font-medium text-emerald-800">
-                Mulig å spare {nok(savings(c, n))} på denne posten
+      {!suppliers && (
+        <>
+          {possible > 0 && (
+            <section className="rounded-2xl bg-gold-100 p-6">
+              <h2 className="text-2xl">Mulig besparelse · {nok(possible)}</h2>
+              <p className="mt-2 text-sm">
+                Vi sammenligner med det rimeligste mottatte tilbudet over 0 kr
+                per post, inkludert registrerte tillegg ved {n} gjester. Sjekk
+                at pakkene er sammenlignbare. Besparelsen trekkes ikke fra
+                budsjettet.
               </p>
-            )}
-            <div className="flex flex-wrap gap-4">
-              <button
-                className="minor"
-                onClick={() => start({ mode: "cost", index: i })}
-              >
-                Rediger post
-              </button>
-              {Object.hasOwn(services, category(c)) && (
-                <button
-                  className="minor"
-                  onClick={() => market(category(c) as Service)}
-                >
-                  Be om alternative tilbud →
-                </button>
-              )}
-              <button
-                className="minor"
-                onClick={() => start({ mode: "quote", index: i })}
-              >
-                + Legg til tilbud
-              </button>
-            </div>
-            {quotes(c)
-              .slice()
-              .sort((a, b) => price(a, n) - price(b, n))
-              .map((q) => (
-                <div
-                  key={q.id}
-                  className="grid gap-3 border-t border-stone-200 pt-4 sm:grid-cols-[1fr_auto]"
-                >
+            </section>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-3xl">Budsjettposter</h2>
+            <label>
+              Vis kategori
+              <select value={filter} onChange={(e) => choose(e.target.value)}>
+                <option value="">Alle kategorier</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {costs.some((c) => quotes(c).length > 1) && (
+            <details>
+              <summary className="cursor-pointer font-medium">
+                Sammenlign tilbud
+              </summary>
+              <Offers costs={costs} n={n} />
+            </details>
+          )}
+          {!costs.length && <p>Begynn med en kostnad eller leverandør.</p>}
+          {costs.map((c, i) => {
+            if (filter && filter !== category(c)) return null;
+            const active = effective(c),
+              base = amount(c, n);
+            return (
+              <section className="panel space-y-4" key={i + ":" + c.name}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="rounded-full bg-gold-100 px-3 py-1 text-xs">
-                      {q.status === "booked" && !priced(q)
-                        ? "Pris mangler · bruker anslag"
-                        : stages[q.status]}
-                    </span>
-                    <h4 className="mt-2 font-semibold">{q.name}</h4>
-                    <p className="text-sm">
-                      {q.email} {q.phone}
+                    <p className="eyebrow text-gold-700">
+                      {categories[category(c)]}{" "}
+                      {c.subcategory && "· " + c.subcategory} ·{" "}
+                      {active.booked ? "Bestilt" : "Anslag"}
                     </p>
-                    <p className="text-sm text-stone-600">{q.notes}</p>
-                    {q.validUntil &&
-                      !q.verified &&
-                      !expired(q) &&
-                      q.status === "quoted" && (
-                        <p className="text-sm text-gold-700">
-                          Velg «Rediger leverandør» og bekreft vilkår og tillegg
-                          under «Sammenlign tilbud» før dere vurderer
-                          besparelsen.
-                        </p>
-                      )}
-                    <div className="mt-2 flex flex-wrap gap-4">
-                      <button
-                        className="minor"
-                        onClick={() => start({ mode: "quote", index: i, q })}
-                      >
-                        Rediger leverandør
-                      </button>
-                      {!demo &&
-                        q.email &&
-                        /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(q.email) && (
-                          <a
-                            className="minor"
-                            href={
-                              "mailto:" +
-                              encodeURIComponent(q.email) +
-                              "?subject=" +
-                              encodeURIComponent(
-                                "Tilbud til bryllup " + w.event_date,
-                              ) +
-                              "&body=" +
-                              encodeURIComponent(
-                                "Hei! Kan dere sende oss et spesifisert tilbud på " +
-                                  c.name +
-                                  " for " +
-                                  forecast +
-                                  " gjester den " +
-                                  formatDate(w.event_date) +
-                                  "? Ta gjerne med reise, tillegg og avbestillingsvilkår.",
-                              )
-                            }
-                          >
-                            Be om tilbud i e-postappen →
-                          </a>
-                        )}
-                    </div>
+                    <h3 className="mt-1 text-2xl">{c.name}</h3>
+                    <p className="text-sm text-stone-600">
+                      {nok(active.fixed)} fast + {nok(active.per)} per gjest
+                    </p>
                   </div>
-                  <div className="text-sm sm:text-right">
-                    <b>{priced(q) ? nok(price(q, n)) : "Pris mangler"}</b>
-                    <p>Inkl. {nok(q.extra)} i tillegg</p>
-                    {expired(q) && q.status === "quoted" && (
-                      <p>Tilbudet er utløpt</p>
+                  <div>
+                    <b className="text-xl">{nok(base)}</b>
+                    {c.target !== undefined && (
+                      <p className="text-sm">Ramme · {nok(c.target)}</p>
                     )}
-                    {q.status === "quoted" &&
-                      !expired(q) &&
-                      (!q.validUntil || q.verified) &&
-                      (!["food", "venue", "drinks", "catering"].includes(
-                        category(c),
-                      ) ||
-                        q.verified) &&
-                      (!q.capacity || n <= q.capacity) &&
-                      price(q, n) > 0 && (
-                        <>
-                          <p>
-                            {nok(Math.abs(base - price(q, n)))}{" "}
-                            {price(q, n) > base ? "dyrere" : "lavere"} enn{" "}
-                            {active.booked ? "avtalen" : "anslaget"}
-                          </p>
-                          <button
-                            className="minor mt-2"
-                            disabled={busy}
-                            onClick={() => {
-                              if (
-                                confirm(
-                                  "Registrere " +
-                                    q.name +
-                                    " som bestilt og bruke prisen i budsjettet? Dette erstatter eventuelt tidligere valg. Ingen leverandør kontaktes.",
-                                )
-                              )
-                                void store(
-                                  costs.map((v, j) =>
-                                    j === i
-                                      ? updateQuote(v, {
-                                          ...q,
-                                          status: "booked",
-                                        })
-                                      : v,
-                                  ),
-                                );
-                            }}
-                          >
-                            Marker som bestilt
-                          </button>
-                        </>
-                      )}
                   </div>
                 </div>
-              ))}
-            {["venue", "dj", "photographer"].includes(category(c)) &&
-              base > 0 && (
-                <details>
-                  <summary className="cursor-pointer font-medium text-gold-800">
-                    Sammenlign markedspriser og forhandle
-                  </summary>
-                  <Savings
-                    key={active.supplier + ":" + base}
-                    cost={{ ...active, kind: category(c) }}
-                    w={w}
-                    guests={n}
-                    demo={demo}
-                  />
-                </details>
-              )}
-          </section>
-        );
-      })}
+                {savings(c, n) > 0 && (
+                  <p className="text-sm font-medium text-emerald-800">
+                    Mulig å spare {nok(savings(c, n))} på denne posten
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-4">
+                  <button
+                    className="minor"
+                    onClick={() => start({ mode: "cost", index: i })}
+                  >
+                    Rediger post
+                  </button>
+                  {market && Object.hasOwn(services, category(c)) && (
+                    <button
+                      className="minor"
+                      onClick={() => market(category(c) as Service)}
+                    >
+                      Be om alternative tilbud →
+                    </button>
+                  )}
+                  <button
+                    className="minor"
+                    onClick={() => start({ mode: "quote", index: i })}
+                  >
+                    + Legg til tilbud
+                  </button>
+                </div>
+                {!!quotes(c).length && (
+                  <details>
+                    <summary className="cursor-pointer font-medium">
+                      Avtaler og tilbud ({quotes(c).length}) ·{" "}
+                      {active.supplier || "Se detaljer"}
+                    </summary>
+                    {quotes(c)
+                      .slice()
+                      .sort((a, b) => price(a, n) - price(b, n))
+                      .map((q) => (
+                        <div
+                          key={q.id}
+                          className="grid gap-3 border-t border-stone-200 pt-4 sm:grid-cols-[1fr_auto]"
+                        >
+                          <div>
+                            <span className="rounded-full bg-gold-100 px-3 py-1 text-xs">
+                              {q.status === "booked" && !priced(q)
+                                ? "Pris mangler · bruker anslag"
+                                : stages[q.status]}
+                            </span>
+                            <h4 className="mt-2 font-semibold">{q.name}</h4>
+                            <p className="text-sm">
+                              {q.email} {q.phone}
+                            </p>
+                            <p className="text-sm text-stone-600">{q.notes}</p>
+                            {q.validUntil &&
+                              !q.verified &&
+                              !expired(q) &&
+                              q.status === "quoted" && (
+                                <p className="text-sm text-gold-700">
+                                  Velg «Rediger leverandør» og bekreft vilkår og
+                                  tillegg under «Sammenlign tilbud» før dere
+                                  vurderer besparelsen.
+                                </p>
+                              )}
+                            <div className="mt-2 flex flex-wrap gap-4">
+                              <button
+                                className="minor"
+                                onClick={() =>
+                                  start({ mode: "quote", index: i, q })
+                                }
+                              >
+                                Rediger leverandør
+                              </button>
+                              {!demo &&
+                                w.event_date &&
+                                q.email &&
+                                /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(
+                                  q.email,
+                                ) && (
+                                  <a
+                                    className="minor"
+                                    href={
+                                      "mailto:" +
+                                      encodeURIComponent(q.email) +
+                                      "?subject=" +
+                                      encodeURIComponent(
+                                        "Tilbud til bryllup " + w.event_date,
+                                      ) +
+                                      "&body=" +
+                                      encodeURIComponent(
+                                        "Hei! Kan dere sende oss et spesifisert tilbud på " +
+                                          c.name +
+                                          " for " +
+                                          forecast +
+                                          " gjester den " +
+                                          formatDate(w.event_date) +
+                                          "? Ta gjerne med reise, tillegg og avbestillingsvilkår.",
+                                      )
+                                    }
+                                  >
+                                    Be om tilbud i e-postappen →
+                                  </a>
+                                )}
+                            </div>
+                          </div>
+                          <div className="text-sm sm:text-right">
+                            <b>
+                              {priced(q) ? nok(price(q, n)) : "Pris mangler"}
+                            </b>
+                            <p>Inkl. {nok(q.extra)} i tillegg</p>
+                            {expired(q) && q.status === "quoted" && (
+                              <p>Tilbudet er utløpt</p>
+                            )}
+                            {q.status === "quoted" &&
+                              !expired(q) &&
+                              (!q.validUntil || q.verified) &&
+                              (![
+                                "food",
+                                "venue",
+                                "drinks",
+                                "catering",
+                              ].includes(category(c)) ||
+                                q.verified) &&
+                              (!q.capacity || n <= q.capacity) &&
+                              price(q, n) > 0 && (
+                                <>
+                                  <p>
+                                    {nok(Math.abs(base - price(q, n)))}{" "}
+                                    {price(q, n) > base ? "dyrere" : "lavere"}{" "}
+                                    enn {active.booked ? "avtalen" : "anslaget"}
+                                  </p>
+                                  <button
+                                    className="minor mt-2"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      if (
+                                        confirm(
+                                          "Registrere " +
+                                            q.name +
+                                            " som bestilt og bruke prisen i budsjettet? Dette erstatter eventuelt tidligere valg. Ingen leverandør kontaktes.",
+                                        )
+                                      )
+                                        void store(
+                                          costs.map((v, j) =>
+                                            j === i
+                                              ? updateQuote(v, {
+                                                  ...q,
+                                                  status: "booked",
+                                                })
+                                              : v,
+                                          ),
+                                        );
+                                    }}
+                                  >
+                                    Marker som bestilt
+                                  </button>
+                                </>
+                              )}
+                          </div>
+                        </div>
+                      ))}
+                  </details>
+                )}
+                {w.event_date &&
+                  ["venue", "dj", "photographer"].includes(category(c)) &&
+                  base > 0 && (
+                    <details>
+                      <summary className="cursor-pointer font-medium text-gold-800">
+                        Sammenlign markedspriser og forhandle
+                      </summary>
+                      <Savings
+                        key={active.supplier + ":" + base}
+                        cost={{ ...active, kind: category(c) }}
+                        w={w}
+                        guests={n}
+                        demo={demo}
+                      />
+                    </details>
+                  )}
+              </section>
+            );
+          })}
+        </>
+      )}
     </>
   );
 }

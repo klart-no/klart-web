@@ -9,6 +9,7 @@ export function formatPriceRange(min: number, max: number): string {
 }
 
 export function formatDate(iso: string): string {
+  if (!iso) return "Dato ikke bestemt";
   return new Date(`${iso}T12:00:00`).toLocaleDateString("nb-NO", {
     day: "numeric",
     month: "long",

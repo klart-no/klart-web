@@ -12,7 +12,12 @@ import {
 } from "@/lib/wedding";
 import { Team, type TeamRow } from "./Team";
 import Board from "./Board";
-import Settings from "./Settings";
+import Welcome from "./Welcome";
+
+// Date inputs use an empty string while Postgres stores an undecided date as null.
+function fromRow(row: Wedding) {
+  return { ...row, event_date: row.event_date ?? "" };
+}
 
 // A reply registered by hand gets a timestamp, just like one sent through the QR code.
 function clearDrafts() {
@@ -170,7 +175,7 @@ function Session({
         // Never replace an in-progress form with another tab's newly created plan.
         if (initial) {
           last.current = a.data?.revision;
-          setPlan(a.data ? { wedding: a.data, guests: b.data } : null);
+          setPlan(a.data ? { wedding: fromRow(a.data), guests: b.data } : null);
         } else if (!a.data) {
           last.current = undefined;
           setPlan(null);
@@ -251,7 +256,11 @@ function Session({
               .single()
           : await db
               .from("no_weddings")
-              .insert({ ...wedding, owner_id: target })
+              .insert({
+                ...wedding,
+                event_date: wedding.event_date || null,
+                owner_id: target,
+              })
               .select("*")
               .single();
         if (error)
@@ -261,7 +270,7 @@ function Session({
               : "failed",
           );
         last.current = data.revision;
-        wedding = data;
+        wedding = fromRow(data);
       }
       if (demo)
         localStorage.setItem(
@@ -575,7 +584,7 @@ function Session({
     <section className="planner space-y-6">
       {(busy || saved) && (
         <p
-          className="fixed bottom-5 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-xl bg-navy-900 px-5 py-3 text-center text-sm text-white shadow-lg"
+          className="fixed bottom-24 lg:bottom-5 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-xl bg-navy-900 px-5 py-3 text-center text-sm text-white shadow-lg"
           role="status"
         >
           {busy ? "Lagrer …" : saved}
@@ -718,7 +727,7 @@ function Session({
           demo={demo}
         />
       ) : (
-        <Settings busy={busy} save={save} />
+        <Welcome busy={busy} save={save} />
       )}
     </section>
   );

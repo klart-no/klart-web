@@ -55,54 +55,67 @@ export default function InviteCard({
       <p className="mt-2 text-sm">
         {formatDate(w.event_date)} · {g.guest_name}
       </p>
-      <QRCodeCanvas
-        ref={canvas}
-        size={900}
-        marginSize={4}
-        level="M"
-        value={url}
-        title={"Invitasjon til " + g.guest_name}
-        style={{
-          width: "min(100%,210px)",
-          height: "auto",
-          margin: "16px auto",
-        }}
-      />
-      <p className="mx-auto max-w-md text-sm">
-        {demo
-          ? "Testlenken virker bare i denne nettleseren."
-          : "Del kun med denne husstanden. Personer med lenken kan endre svaret. I forhåndsvisningen kreves også nettstedets passord."}
-      </p>
-      <div className="my-4 flex flex-wrap justify-center gap-3">
-        <a href={url} target="_blank" rel="noreferrer" className="primary">
-          Åpne invitasjon
-        </a>
-        <button className="minor" onClick={download}>
-          Last ned PNG
-        </button>
-        <button
-          className="minor"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              setCopied("Lenken er kopiert");
-            } catch {
-              setCopied("Åpne invitasjonen og kopier adressen.");
-            }
-          }}
-        >
-          Kopier lenke
-        </button>
-      </div>
-      <p role="status">{copied}</p>
-      <Share g={g} w={w} busy={busy} demo={demo} change={change} url={url} />
+      {!w.event_date ? (
+        <p>Velg bryllupsdato i Innstillinger for å dele invitasjonen.</p>
+      ) : (
+        <>
+          <QRCodeCanvas
+            ref={canvas}
+            size={900}
+            marginSize={4}
+            level="M"
+            value={url}
+            title={"Invitasjon til " + g.guest_name}
+            style={{
+              width: "min(100%,210px)",
+              height: "auto",
+              margin: "16px auto",
+            }}
+          />
+          <p className="mx-auto max-w-md text-sm">
+            {demo
+              ? "Testlenken virker bare i denne nettleseren."
+              : "Del kun med denne husstanden. Personer med lenken kan endre svaret. I forhåndsvisningen kreves også nettstedets passord."}
+          </p>
+          <div className="my-4 flex flex-wrap justify-center gap-3">
+            <a href={url} target="_blank" rel="noreferrer" className="primary">
+              Åpne invitasjon
+            </a>
+            <button className="minor" onClick={download}>
+              Last ned PNG
+            </button>
+            <button
+              className="minor"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setCopied("Lenken er kopiert");
+                } catch {
+                  setCopied("Åpne invitasjonen og kopier adressen.");
+                }
+              }}
+            >
+              Kopier lenke
+            </button>
+          </div>
+          <p role="status">{copied}</p>
+          <Share
+            g={g}
+            w={w}
+            busy={busy}
+            demo={demo}
+            change={change}
+            url={url}
+          />
+        </>
+      )}
       {g.message && <p>Hilsen · {g.message}</p>}
       {g.note && (
         <p className="mb-4 whitespace-pre-wrap text-sm">Internt · {g.note}</p>
       )}
       <div className="flex flex-wrap justify-center gap-4 text-xs">
         <button
-          disabled={busy}
+          disabled={busy || !w.event_date}
           onClick={() => {
             if (
               confirm(
@@ -124,7 +137,7 @@ export default function InviteCard({
         </button>
         <button
           className="text-red-800"
-          disabled={busy}
+          disabled={busy || !w.event_date}
           onClick={() => {
             if (
               confirm("Slette invitasjonen og svaret til " + g.guest_name + "?")

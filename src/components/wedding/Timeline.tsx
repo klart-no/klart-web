@@ -119,7 +119,8 @@ export default function Timeline({
                   due: field("due"),
                   note: field("note"),
                   priority: f.has("priority"),
-                  relative: !!current?.relative && current.due === field("due"),
+                  relative:
+                    !!current?.relative && (current.due || "") === field("due"),
                   done: current?.done || false,
                 };
                 if (t.name)

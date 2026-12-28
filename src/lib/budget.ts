@@ -10,6 +10,8 @@ export type Quote = {
   per: number;
   extra: number;
   source?: string;
+  arrival?: string;
+  departure?: string;
   confirmedFree?: boolean;
   validUntil?: string;
   excluded?: string;

@@ -1,0 +1,183 @@
+import { useState } from "react";
+// Keep the original indices so saved #plan links and checklist shortcuts still work.
+export const pages = [
+  "Oversikt",
+  "Gjesteliste",
+  "Budsjett",
+  "Sjekkliste",
+  "Innstillinger",
+  "Utform invitasjon",
+  "Bordplan",
+  "Fotoalbum",
+  "Mat og allergier",
+  "Program for gjestene",
+  "Mine leverandører",
+  "Privat kjøreplan",
+  "Send og følg opp",
+  "Mine tilbud",
+  "Finn leverandør",
+];
+const groups = [
+  { label: "Oversikt", ids: [0], path: "M3 11 12 3l9 8v10h-6v-7H9v7H3Z" },
+  {
+    label: "Sjekkliste",
+    ids: [3],
+    path: "M4 6l2 2 3-4 M12 6h9 M4 13l2 2 3-4 M12 13h9 M4 20h5 M12 20h9",
+  },
+  {
+    label: "Gjester",
+    ids: [1, 6, 8],
+    path: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-2a7 6 0 0 1 14 0v2 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
+  },
+  { label: "Invitasjoner", ids: [5, 12], path: "M2 5h20v14H2Z M2 5l10 8 10-8" },
+  { label: "Budsjett", ids: [2], path: "M3 6h17v15H3V6l14-3v3 M21 11h-6v5h6Z" },
+  {
+    label: "Leverandører",
+    ids: [10, 14, 13],
+    path: "M3 8h18v13H3Z M8 8V4h8v4 M3 12q9 4 18 0 M12 13v3",
+  },
+  {
+    label: "Bryllupsdagen",
+    ids: [9, 11, 7],
+    path: "M3 5h18v16H3Z M8 3v4 M16 3v4 M3 10h18 M8 15l3 3 5-5",
+  },
+  {
+    label: "Innstillinger",
+    ids: [4],
+    path: "M3 6h7m4 0h7M10 4v4M3 12h12m4 0h2M15 10v4M3 18h3m4 0h11M6 16v4",
+  },
+];
+type Props = {
+  tab: string;
+  go: (i: number) => void;
+  due: number;
+  offers: number;
+};
+export function Navigation({ tab, go, due, offers }: Props) {
+  const [open, toggle] = useState(false);
+  const compact = [0, 2, 1, 4];
+  const button = (i: number, small = false) => {
+    const { label, ids, path } = groups[i],
+      current = ids.includes(pages.indexOf(tab)),
+      badge = i === 1 ? due : i === 5 ? offers : 0;
+    return (
+      <button
+        key={i}
+        type="button"
+        aria-current={current ? "page" : undefined}
+        onClick={() => {
+          toggle(false);
+          if (!current) go(ids[0]);
+          else if (!small) go(ids[0]);
+        }}
+        className={
+          "flex items-center rounded-xl font-medium transition " +
+          (small
+            ? "flex-col justify-center gap-1 px-1 py-2 text-[11px]"
+            : "w-full gap-3 px-3 py-3 text-left text-sm ") +
+          (current ? " bg-navy-900 text-white" : " hover:bg-gold-50")
+        }
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="19"
+          height="19"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d={path} />
+        </svg>
+        {small && i === 1 ? "Oppgaver" : label}
+        {!small && badge > 0 && (
+          <span className="ml-auto rounded-full bg-gold-100 px-2 py-0.5 text-xs text-navy-900">
+            {badge}
+          </span>
+        )}
+      </button>
+    );
+  };
+  return (
+    <nav
+      aria-label="Bryllupsplan"
+      className="print:hidden lg:sticky lg:top-6 lg:max-h-[85vh] lg:overflow-auto lg:rounded-3xl lg:bg-white lg:p-3"
+    >
+      <div className="hidden space-y-1 lg:block">
+        <p className="eyebrow px-3 py-4 text-gold-700">Vår plan</p>
+        {groups.slice(0, 7).map((_, i) => button(i))}
+        <div className="mt-4 border-t border-stone-100 pt-3">{button(7)}</div>
+      </div>
+      <div
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") toggle(false);
+        }}
+      >
+        {open && (
+          <>
+            <button
+              className="fixed inset-0 -z-10 bg-navy-950/25"
+              aria-label="Lukk meny"
+              onClick={() => toggle(false)}
+            />
+            <div
+              id="more-pages"
+              className="max-h-[55vh] overflow-auto rounded-2xl bg-white p-2"
+            >
+              {[3, 5, 6, 7].map((i) => button(i))}
+            </div>
+          </>
+        )}
+        <div className="grid grid-cols-5 rounded-xl bg-white">
+          {compact.map((i) => button(i, true))}
+          <button
+            className={
+              "flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium " +
+              (!compact.some((i) => groups[i].ids.includes(pages.indexOf(tab)))
+                ? "bg-navy-900 text-white"
+                : "")
+            }
+            aria-expanded={open}
+            onClick={() => toggle(!open)}
+          >
+            <span className="text-lg leading-[19px]" aria-hidden="true">
+              {open ? "×" : "•••"}
+            </span>
+            Mer
+          </button>
+        </div>
+      </div>
+    </nav>
+  );
+}
+export function Subnav({ tab, go, offers }: Props) {
+  const group = groups.find((g) => g.ids.includes(pages.indexOf(tab)))!;
+  return (
+    <header className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-4xl">{group.label}</h1>
+        <button className="minor" onClick={() => go(0)}>
+          ← Oversikt
+        </button>
+      </div>
+      {group.ids.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {group.ids.map((i) => (
+            <button
+              className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
+              key={i}
+              aria-pressed={pages[i] === tab}
+              onClick={() => go(i)}
+            >
+              {pages[i]}
+              {i === 13 && offers > 0 ? " (" + offers + ")" : ""}
+            </button>
+          ))}
+        </div>
+      )}
+    </header>
+  );
+}
