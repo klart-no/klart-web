@@ -1,3 +1,4 @@
+import { guestView } from "@/lib/guestAccess";
 /** Validate household replies and pass them to no_rsvp. The token identifies the household. */
 import { failureResponse } from "@/lib/diagnostics";
 import { validMembers } from "@/lib/wedding";
@@ -38,12 +39,12 @@ export async function POST(req: Request) {
       greeting_text: body.count === undefined ? "" : body.note,
     });
     if (error) return failureResponse(code, 503, "database");
-    if (!data?.event_date)
+    const view = guestView(data);
+    if (!view)
       return NextResponse.json(null, {
         status: body.count !== undefined ? 409 : 404,
       });
-    return NextResponse.json(data, {
-      status: data ? 200 : body.count !== undefined ? 409 : 404,
+    return NextResponse.json(view, {
       headers: { "Cache-Control": "private,no-store" },
     });
   } catch {

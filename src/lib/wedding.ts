@@ -77,6 +77,8 @@ export type Wedding = {
   kitchen_token?: string | null;
   kitchen_until?: string | null;
   invitation?: Design;
+  album_until?: string | null;
+  album_closed?: boolean;
   album_token?: string | null;
   seating?: import("./floor").Room | null;
   couple: string;

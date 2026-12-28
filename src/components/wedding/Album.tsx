@@ -9,7 +9,9 @@ import {
 } from "@/lib/diagnostics";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { QRCodeCanvas } from "qrcode.react";
-import { demoKey, type Plan, type Wedding } from "@/lib/wedding";
+import { albumOpen } from "@/lib/guestAccess";
+import { formatDate } from "@/lib/format";
+import { today, demoKey, type Plan, type Wedding } from "@/lib/wedding";
 type Photo = { name: string; pending: boolean; url: string };
 type Gallery = { couple: string; photos: Photo[] };
 type Action = "list" | "prepare" | "upload" | "approve" | "delete";
@@ -58,6 +60,8 @@ async function request(
       throw new DisplayError(
         "Demokoden virker kun i nettleseren der den ble laget.",
       );
+    if (!owner && !albumOpen(plan.wedding))
+      throw new DisplayError("Albumlenken er ikke lenger gyldig.");
     const key = "nordic-album-demo";
     let photos: Photo[] = JSON.parse(localStorage.getItem(key) || "[]");
     if (action === "upload" && file) {
@@ -130,9 +134,11 @@ async function request(
 export function Gallery({
   token,
   owner = false,
+  sharing = true,
 }: {
   token: string;
   owner?: boolean;
+  sharing?: boolean;
 }) {
   const [data, show] = useState<Gallery | null>(null),
     [error, fail] = useState(""),
@@ -148,6 +154,7 @@ export function Gallery({
       show(result);
       fail("");
     } catch (e) {
+      view(null);
       show(null);
       fail(explain(e, "PHOTO-002"));
     }
@@ -186,7 +193,12 @@ export function Gallery({
           <div className="max-w-xl space-y-4">
             <p className="eyebrow">Felles fotoalbum</p>
             <h2 className="text-3xl">{data.couple}</h2>
-            {owner ? (
+            {owner && !sharing ? (
+              <p>
+                Gjestetilgangen er stengt. Dere kan fortsatt administrere
+                bildene.
+              </p>
+            ) : owner ? (
               <p>
                 Alle med albumlenken kan laste opp og se godkjente bilder. Skriv
                 ut koden til bordene. I forhåndsvisningen trengs også
@@ -236,7 +248,7 @@ export function Gallery({
               />
             </label>
           </div>
-          {owner && (
+          {owner && sharing && (
             <div className="mx-auto text-center">
               <div className="print-sheet text-center">
                 <p className="font-serif text-2xl">Del dine bilder</p>
@@ -420,10 +432,95 @@ export default function Album({
   busy: boolean;
 }) {
   const token = w.album_token;
+  const [day, setDay] = useState(today);
+  useEffect(() => {
+    const timer = setInterval(() => setDay(today()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const open = albumOpen(w, day);
   return (
     <div className="space-y-5">
       {token ? (
-        <Gallery key={token} token={(demo ? "demo-" : "") + token} owner />
+        <>
+          <section className="panel space-y-3">
+            <h2 className="text-2xl">Gjestetilgang</h2>
+            <p role="status">
+              {open
+                ? w.album_until
+                  ? "Åpent til og med " +
+                    formatDate(w.album_until) +
+                    " (norsk tid)."
+                  : "Åpent uten sluttdato."
+                : w.album_closed
+                  ? "Deling er stoppet."
+                  : "Lenken har utløpt."}
+            </p>
+            <form
+              key={token + w.album_until}
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const until = String(
+                  new FormData(e.currentTarget).get("until") || "",
+                );
+                if (until && until < today()) return;
+                void save({
+                  ...w,
+                  album_closed: false,
+                  album_until: until || null,
+                  album_token: albumOpen(w) ? token : crypto.randomUUID(),
+                });
+              }}
+            >
+              <label>
+                Siste dag for gjester (valgfritt)
+                <input
+                  type="date"
+                  name="until"
+                  min={day}
+                  max="9999-12-31"
+                  defaultValue={open ? w.album_until || "" : ""}
+                  disabled={busy}
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                {open ? "Lagre sluttdato" : "Åpne med ny QR-kode"}
+              </button>
+              {open && (
+                <button
+                  type="button"
+                  className="minor"
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Stopp visning og opplasting for gjester? Bildene beholdes. Ved ny deling får dere en ny QR-kode.",
+                      )
+                    )
+                      void save({
+                        ...w,
+                        album_closed: true,
+                        album_token: crypto.randomUUID(),
+                      });
+                  }}
+                >
+                  Stopp deling nå
+                </button>
+              )}
+            </form>
+            <p className="text-sm">
+              Tomt datofelt gir tilgang uten tidsgrense. Når delingen stopper,
+              beholder dere bildene. Allerede utstedte bildelenker kan virke i
+              inntil 10 minutter.
+            </p>
+          </section>
+          <Gallery
+            key={token}
+            token={(demo ? "demo-" : "") + token}
+            owner
+            sharing={open}
+          />
+        </>
       ) : (
         <div className="panel space-y-4">
           <h2 className="text-3xl">Samle gjestenes bilder</h2>
@@ -440,7 +537,7 @@ export default function Album({
           </button>
         </div>
       )}
-      {token && (
+      {token && open && (
         <button
           className="minor"
           disabled={busy}

@@ -171,7 +171,68 @@ test("demo saves, guest imports, replies and removals survive local persistence"
   await writes().change({ ...guest, attending: 1 }, "edit");
   assert.equal(saved?.guests.length, before + 1);
   assert.equal(saved?.guests.at(-1)?.attending, 1);
+  const original = plan.guests[0].token;
+  await writes().change(
+    { ...guest, attending: 1, token: "replacement" },
+    "renew",
+  );
+  assert.equal(saved?.guests.at(-1)?.attending, 1);
+  assert.equal(saved?.guests.at(-1)?.token, "replacement");
+  assert.equal(saved?.guests[0].token, original);
   await writes().change(guest, "remove");
   assert.equal(saved?.guests.length, before);
   assert.equal(saved?.wedding.budget, 125000);
+});
+
+import { guestView, albumOpen } from "../src/lib/guestAccess.ts";
+import type { Invite } from "../src/lib/wedding.ts";
+const response: Invite = {
+  ...demoPlan().wedding,
+  event_date: "2027-07-10",
+  deadline: "2027-06-10",
+  guest_name: "Private household",
+  seats: 2,
+  attending: 1,
+  note: "Private message",
+  members: [
+    {
+      name: "Private guest",
+      allergy: "Private allergy",
+      diet: "Private diet",
+      consent: true,
+    },
+  ],
+  chairs: [{ table: "B", seat: 3, person: 0 }],
+  closed: false,
+};
+test("RSVP stays editable through the deadline and the link expires after the wedding", () => {
+  assert.equal(guestView(response, response.deadline), response);
+  assert.equal(guestView(response, "2027-07-11"), null);
+  assert.equal(guestView({ ...response, event_date: "" }, "2027-05-01"), null);
+  assert.equal(guestView(null, "2027-05-01"), null);
+});
+test("closed RSVP retains numbered places without replies, identities or new database fields", () => {
+  const data = { ...response, privateField: "Private extra" };
+  for (const view of [
+    guestView(data, response.event_date),
+    guestView({ ...data, closed: true }, response.deadline),
+  ]) {
+    assert.ok(view?.closed);
+    assert.deepEqual(view.chairs, response.chairs);
+    assert.deepEqual(view.program, response.program);
+    assert.equal(view.members, undefined);
+    assert.equal(view.attending, null);
+    assert.doesNotMatch(JSON.stringify(view), /Private/);
+  }
+  assert.equal(response.members?.[0].allergy, "Private allergy");
+});
+test("album access includes its last day and preserves undated albums", () => {
+  assert.equal(albumOpen({}), true);
+  assert.equal(albumOpen({ album_until: null, album_closed: false }), true);
+  assert.equal(albumOpen({ album_until: "2027-07-10" }, "2027-07-10"), true);
+  assert.equal(albumOpen({ album_until: "2027-07-10" }, "2027-07-11"), false);
+  assert.equal(
+    albumOpen({ album_closed: true, album_until: "2027-07-10" }, "2027-07-01"),
+    false,
+  );
 });
