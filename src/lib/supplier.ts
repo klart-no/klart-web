@@ -12,6 +12,38 @@ export const types: Record<string, string> = {
   "video/webm": "webm",
 };
 export type Kind = "dj" | "photographer";
+/**
+ * The only free-text form fields that are stored in a profile's `details`.
+ * A field must be listed here to be saved; anything else in the form is dropped.
+ * Add a name here when you add an input to a wizard step.
+ */
+export const detailKeys = [
+  "travel",
+  "service",
+  "languages",
+  "education",
+  "awards",
+  "published",
+  "yearsExperience",
+  "weddingsShot",
+  "deliveryTime",
+  "memberships",
+  "instagram",
+  "website",
+  "equipment",
+  "secondShooter",
+  "filmLink",
+  "albumLink",
+  "videoLink",
+] as const;
+export function pickDetails(data: FormData) {
+  return Object.fromEntries(
+    detailKeys.flatMap((key) => {
+      const v = data.get(key);
+      return typeof v === "string" ? [[key, v]] : [];
+    }),
+  );
+}
 export function media(form: HTMLFormElement, kind: Kind, kept: string[] = []) {
   const limits = kind === "dj" ? [1, 10, 3] : [1, 150, 6];
   return Array.from(
@@ -64,27 +96,7 @@ export function profile(form: HTMLFormElement, kind: Kind) {
     prices.some((p) => !p || !Number.isInteger(+p) || +p < 0 || +p > 2147483647)
   )
     throw new DisplayError("Oppgi priser i hele kroner.");
-  const details = Object.fromEntries(
-    [...data].filter(
-      ([key, v]) =>
-        typeof v === "string" &&
-        !key.startsWith("package-") &&
-        ![
-          "name",
-          "region",
-          "priceMin",
-          "priceMax",
-          "about",
-          "included",
-          "consent",
-          "password",
-          "email",
-          "calendarUrl",
-          "keep",
-          "tags",
-        ].includes(key),
-    ),
-  );
+  const details = pickDetails(data);
   const tags = Array.from(
     form.querySelectorAll("button[aria-pressed=true]"),
     (b) => b.textContent,
