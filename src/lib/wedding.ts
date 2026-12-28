@@ -213,17 +213,35 @@ export function validMembers(value: unknown, count: number): value is Member[] {
     )
   );
 }
-export function chairsFor(w: Wedding, g: Guest): Chair[] {
+/** Build once per room. Slot IDs survive a household changing RSVP order. */
+export function chairIndex(seating: Wedding["seating"]) {
+  const index = new Map<
+    string,
+    { table: string; seat: number; order: number }
+  >();
+  let order = 0;
+  for (const table of seating?.items ?? []) {
+    table.places.forEach((id, i) => {
+      if (id && !index.has(id))
+        index.set(id, { table: table.label, seat: i + 1, order: order++ });
+    });
+  }
+  return index;
+}
+export function chairsFor(
+  w: Wedding,
+  g: Guest,
+  index = chairIndex(w.seating),
+): Chair[] {
   if (!w.show_seats) return [];
-  return (w.seating?.items || []).flatMap((t) =>
-    t.places.flatMap((pid, i) => {
-      const person = Array.from(
-        { length: g.attending || 0 },
-        (_, j) => g.id + "-" + (g.members?.[j]?.slot ?? j),
-      ).indexOf(pid);
-      return person >= 0 ? [{ person, table: t.label, seat: i + 1 }] : [];
-    }),
-  );
+  const found = [];
+  for (let person = 0; person < (g.attending ?? 0); person++) {
+    const place = index.get(g.id + "-" + (g.members?.[person]?.slot ?? person));
+    if (place) found.push({ ...place, person });
+  }
+  return found
+    .sort((a, b) => a.order - b.order)
+    .map(({ person, table, seat }) => ({ person, table, seat }));
 }
 export function meals(rows: Guest[], seating: Wedding["seating"]) {
   const positions = new Map<string, { place: string; spot: string }>();

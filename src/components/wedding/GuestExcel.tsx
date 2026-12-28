@@ -41,7 +41,23 @@ export default function GuestExcel({
         header,
         width: [34, 15, 14, 20, 45, 46, 22, 34, 22][i],
       }));
-      const owners = people(guests, room?.includePending);
+      // Export each seat once, in table order, including pending guests when enabled.
+      const household = new Map(
+        people(guests, room?.includePending).map((person) => [
+          person.id,
+          person.house,
+        ]),
+      );
+      const places = new Map<string, string[]>();
+      for (const table of room?.items ?? []) {
+        table.places.forEach((id, i) => {
+          const owner = household.get(id);
+          if (!owner) return;
+          const positions = places.get(owner) ?? [];
+          positions.push(table.label + " · " + (i + 1));
+          places.set(owner, positions);
+        });
+      }
       if (!template)
         for (const g of guests)
           ws.addRow([
@@ -54,16 +70,7 @@ export default function GuestExcel({
                 ? "Kommer"
                 : "Kommer ikke",
             g.message || "",
-            room?.items
-              .flatMap((t) =>
-                t.places.map((id, i) =>
-                  owners.some((p) => p.id === id && p.house === g.id)
-                    ? t.label + " · " + (i + 1)
-                    : "",
-                ),
-              )
-              .filter(Boolean)
-              .join(", ") || "",
+            places.get(g.id)?.join(", ") || "",
             g.phone || "",
             g.email || "",
             g.circle || "",
@@ -76,7 +83,7 @@ export default function GuestExcel({
           fgColor: { argb: "FF13213A" },
         };
       });
-      ws.autoFilter = "A1:H1";
+      ws.autoFilter = "A1:I1";
       const file = new Blob([await wb.xlsx.writeBuffer()], {
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       });

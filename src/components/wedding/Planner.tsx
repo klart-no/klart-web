@@ -1,16 +1,27 @@
 /** Own the authenticated session, active plan and write lock. Mount a fresh Session when the account changes. */
 "use client";
+import dynamic from "next/dynamic";
 import { issue, type Code } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { demoKey } from "@/lib/wedding";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Board from "./Board";
+
 import PlannerAuth from "./PlannerAuth";
 import Privacy from "./Privacy";
 import { Team } from "./Team";
 import { useWeddingSync } from "./useWeddingSync";
 import { weddingWrites } from "./weddingWrites";
 import Welcome from "./Welcome";
+// Load the selected workspace only when it is opened.
+function Loading() {
+  return (
+    <p role="status" className="py-4">
+      Laster inn …
+    </p>
+  );
+}
+const Board = dynamic(() => import("./Board"), { loading: Loading });
+
 function clearDrafts() {
   try {
     for (const key of Object.keys(sessionStorage))

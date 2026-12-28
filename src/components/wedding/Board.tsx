@@ -1,11 +1,8 @@
 import { Sharing } from "./Privacy";
 /** Mount one workspace at a time. Save operations stay in the account session above this component. */
+import dynamic from "next/dynamic";
 import { issue } from "@/lib/diagnostics";
-import Couple from "@/components/market/Couple";
-import Budget from "./Budget";
-import Day from "./Day";
-import Kitchen from "./Kitchen";
-import RunSheet from "./RunSheet";
+
 import Timeline from "./Timeline";
 
 import { pageHash, type PlannerPage } from "@/lib/plannerPages";
@@ -17,15 +14,36 @@ import {
   type Wedding,
 } from "@/lib/wedding";
 import { useEffect, useState } from "react";
-import Album from "./Album";
-import Batch from "./Batch";
+
 import Dashboard from "./Dashboard";
-import FloorPlanner from "./floor/FloorPlanner";
+
 import GuestList, { useGuestFilters } from "./GuestList";
 import { Navigation, Subnav } from "./Navigation";
-import Settings from "./Settings";
+
 import { useWeddingNavigation } from "./useWeddingNavigation";
 import { weddingProgress } from "./weddingProgress";
+
+// Load the selected workspace only when it is opened.
+function Loading() {
+  return (
+    <p role="status" className="py-4">
+      Laster inn …
+    </p>
+  );
+}
+const Couple = dynamic(() => import("@/components/market/Couple"), {
+  loading: Loading,
+});
+const Budget = dynamic(() => import("./Budget"), { loading: Loading });
+const Batch = dynamic(() => import("./Batch"), { loading: Loading });
+const Album = dynamic(() => import("./Album"), { loading: Loading });
+const FloorPlanner = dynamic(() => import("./floor/FloorPlanner"), {
+  loading: Loading,
+});
+const Kitchen = dynamic(() => import("./Kitchen"), { loading: Loading });
+const RunSheet = dynamic(() => import("./RunSheet"), { loading: Loading });
+const Day = dynamic(() => import("./Day"), { loading: Loading });
+const Settings = dynamic(() => import("./Settings"), { loading: Loading });
 
 type Props = {
   actor: string;

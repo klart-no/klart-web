@@ -34,14 +34,22 @@ export default function CanvasControls({
           <button
             className="secondary"
             aria-label="Zoom ut"
+            disabled={zoom === 1}
             onClick={() => onZoom(Math.max(1, zoom - 0.5))}
           >
             −
           </button>
-          {zoom * 100}%
+          <button
+            className="minor"
+            aria-label="Tilpass kartet til skjermen"
+            onClick={() => onZoom(1)}
+          >
+            {zoom === 1 ? "Hele kartet" : zoom * 100 + "% · Tilpass"}
+          </button>
           <button
             className="secondary"
             aria-label="Zoom inn"
+            disabled={zoom === 4}
             onClick={() => onZoom(Math.min(4, zoom + 0.5))}
           >
             +

@@ -76,6 +76,14 @@ summary {
 body {
   overflow-x: clip;
 }
+:root {
+  --fjord-image: url("/fjord.webp");
+}
+@media screen and (max-width: 767px) {
+  :root {
+    --fjord-image: url("/fjord-mobile.webp");
+  }
+}
 .fjord-hero {
   margin-top: -2rem;
   margin-inline: calc(50% - 50vw);
@@ -87,14 +95,14 @@ body {
       transparent 85%
     ),
     linear-gradient(0deg, rgba(5, 11, 23, 0.76), transparent 46%),
-    url("/fjord.webp") center 52% / cover no-repeat #0b1526;
+    var(--fjord-image) center 52% / cover no-repeat #0b1526;
 }
 @media (max-width: 767px) {
   .fjord-hero {
     background:
       linear-gradient(90deg, #050b17db, #050b1740),
       linear-gradient(0deg, #050b17, transparent 75%),
-      url("/fjord.webp") 68% center/cover no-repeat #0b1526;
+      var(--fjord-image) 68% center/cover no-repeat #0b1526;
   }
 }
 .planner {
@@ -176,7 +184,7 @@ body {
 .wedding-photo {
   background:
     linear-gradient(90deg, #050b17e8, #050b1788),
-    url("/fjord.webp") center 52% / cover #0b1526;
+    var(--fjord-image) center 52% / cover #0b1526;
 }
 .stationery {
   padding: 14px;
@@ -189,7 +197,7 @@ body {
 .design0 {
   background:
     linear-gradient(#050b1780, #050b17e6),
-    url("/fjord.webp") center/cover #0b1526;
+    var(--fjord-image) center/cover #0b1526;
   color: #fff;
 }
 .design1 {

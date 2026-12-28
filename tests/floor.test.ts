@@ -324,3 +324,47 @@ test("moving a group preserves spacing at a wall, rugs may sit below tables", ()
   );
   assert.equal(floor.collides(r.items[2], r.items[1]), false);
 });
+
+import { chairIndex } from "../src/lib/wedding.ts";
+test("300 guests retain unique chairs after save, reload and lookup", () => {
+  const guests = Array.from({ length: 300 }, (_, i) => ({
+    id: "g" + i,
+    token: "fixture-" + i,
+    guest_name: "Gjest " + i,
+    attending: 1,
+    seats: 1,
+    note: "",
+    circle: "Gruppe " + (i % 10),
+  }));
+  const room: floor.Room = {
+    width: 36,
+    height: 30,
+    items: Array.from({ length: 30 }, (_, i) => ({
+      id: "t" + i,
+      kind: "round",
+      x: 3 + 6 * (i % 6),
+      y: 3 + 6 * Math.floor(i / 6),
+      width: 3,
+      height: 3,
+      angle: 0,
+      label: "Bord " + (i + 1),
+      places: Array(10).fill(""),
+    })),
+  };
+  const roster = floor.people(guests);
+  const saved: floor.Room = JSON.parse(
+    JSON.stringify(floor.autoSeat(room, roster)),
+  );
+  const positions = chairIndex(saved);
+  assert.equal(positions.size, 300);
+  const wedding = { ...demoPlan().wedding, seating: saved, show_seats: true };
+  const chairs = guests.flatMap((g) => chairsFor(wedding, g, positions));
+  assert.equal(chairs.length, 300);
+  assert.equal(new Set(chairs.map((c) => c.table + ":" + c.seat)).size, 300);
+  assert.deepEqual(floor.autoSeat(saved, roster), saved);
+  assert.deepEqual(
+    chairsFor({ ...wedding, show_seats: false }, guests[0], positions),
+    [],
+  );
+  assert.equal(chairIndex(room).size, 0);
+});

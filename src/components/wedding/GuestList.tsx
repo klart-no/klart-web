@@ -3,12 +3,13 @@
 import { formatDate } from "@/lib/format";
 import {
   chairsFor,
+  chairIndex,
   totals,
   type Guest,
   type GuestAction,
   type Wedding,
 } from "@/lib/wedding";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import GuestExcel from "./GuestExcel";
 import NewGuestForm from "./guests/NewGuestForm";
 import InviteCard from "./InviteCard";
@@ -64,6 +65,7 @@ export default function GuestList({
     filter,
     filterBy,
   } = filters;
+  const positions = useMemo(() => chairIndex(w.seating), [w.seating]);
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter((c): c is string => !!c)),
   ].sort();
@@ -159,7 +161,7 @@ export default function GuestList({
       </div>
       <ul className="divide-y divide-stone-100">
         {visible.map((g) => {
-          const seats = chairsFor({ ...w, show_seats: true }, g);
+          const seats = chairsFor({ ...w, show_seats: true }, g, positions);
           return (
             <li key={g.id}>
               <button
@@ -308,17 +310,14 @@ export default function GuestList({
               }}
             />
           </details>
-          <details className="flex-auto rounded-xl bg-white p-4">
-            <summary className="cursor-pointer font-medium">
-              Importer eller eksporter Excel
-            </summary>
+          <div className="min-w-0 flex-auto">
             <GuestExcel
               guests={guests}
               room={w.seating}
               busy={busy}
               add={importGuests}
             />
-          </details>
+          </div>
           <button className="secondary" onClick={() => invite()}>
             Inviter gjester →
           </button>

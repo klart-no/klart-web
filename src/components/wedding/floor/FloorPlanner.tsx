@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import * as plan from "@/lib/floor";
 import type { Room, Piece } from "@/lib/floor";
 import type { Wedding, Guest } from "@/lib/wedding";
@@ -34,9 +34,13 @@ export default function FloorPlanner(props: Props) {
   const [status, setStatus] = useState("");
   const [history, setHistory] = useState<Room[]>([]);
 
-  const roster = plan.people(guests, room.includePending);
-  const names = new Map(roster.map((p) => [p.id, p.name]));
-  const waiting = new Set(roster.filter((p) => p.pending).map((p) => p.id));
+  const drawing = useRef<HTMLDivElement>(null);
+  const { roster, names, waiting } = useMemo(() => {
+    const roster = plan.people(guests, room.includePending);
+    const names = new Map(roster.map((p) => [p.id, p.name]));
+    const waiting = new Set(roster.filter((p) => p.pending).map((p) => p.id));
+    return { roster, names, waiting };
+  }, [guests, room.includePending]);
   const seated = new Set(room.items.flatMap((t) => t.places));
   const unseated = roster.filter((p) => !seated.has(p.id));
   const selected = room.items.find((t) => t.id === selectedId);
@@ -132,7 +136,21 @@ export default function FloorPlanner(props: Props) {
             onAdd={add}
             onZoom={setZoom}
           />
-          <div className="print-sheet">
+          <div className="print-sheet scroll-mt-4" ref={drawing}>
+            {chosenPerson && names.has(chosenPerson) && (
+              <p
+                className="mb-2 rounded-lg bg-gold-100 p-3 text-sm print:hidden"
+                role="status"
+              >
+                Velg stol til {names.get(chosenPerson)}.{" "}
+                <button
+                  className="underline"
+                  onClick={() => setChosenPerson("")}
+                >
+                  Avbryt
+                </button>
+              </p>
+            )}
             <RoomCanvas
               room={room}
               zoom={zoom}
@@ -183,7 +201,11 @@ export default function FloorPlanner(props: Props) {
             total={roster.length}
             chosen={chosenPerson}
             includePending={!!room.includePending}
-            onChoose={setChosenPerson}
+            onChoose={(id) => {
+              setChosenPerson(id);
+              if (id && window.innerWidth < 1280)
+                drawing.current?.scrollIntoView({ block: "start" });
+            }}
             onTogglePending={(on) => apply({ ...room, includePending: on })}
             onSeatEveryone={seatEveryone}
           />
