@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import Onboarding, { type Summary } from "./Onboarding";
 import { Metrics } from "./Metrics";
 import { Threads } from "./Inbox";
 import { useInbox } from "./useInbox";
@@ -47,10 +48,12 @@ function visible(page: Section, r: Thread) {
 }
 export default function SupplierDesk({
   children,
+  summary,
   calendar,
   opportunities,
 }: {
   children: ReactNode;
+  summary: Summary;
   calendar: ReactNode;
   opportunities: number;
 }) {
@@ -105,9 +108,12 @@ export default function SupplierDesk({
           </button>
         </div>
         <p className="text-sm text-stone-600">
-          Privat test · Varsler i innboksen. Ingen bindende avtaler, betaling
-          eller utsending.
+          Privat test · Varsler i innboksen. Ingen bindende avtaler eller
+          betaling.
         </p>
+        {page === "Oversikt" && (
+          <Onboarding summary={summary} open={() => select("Min profil")} />
+        )}
         {error && <p role="alert">{error}</p>}
         {(page === "Oversikt" || page === "Statistikk") && loaded && (
           <Metrics rows={rows} />
@@ -147,8 +153,8 @@ export default function SupplierDesk({
               disabled={!loaded}
               onChange={(e) => preference(e.target.checked)}
             />
-            Jeg ønsker e-post om bookinger når funksjonen aktiveres. Ingen
-            e-post sendes nå.
+            Jeg ønsker e-post om forespørsler, meldinger og bookinger når
+            varsling er aktivert.
           </label>
         )}
         {page === "Anmeldelser" && (

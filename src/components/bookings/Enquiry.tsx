@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { saveBooking } from "./actions";
 import BookingCalendar from "@/components/venue-page/BookingCalendar";
-import { inboxUrl, problem } from "./model";
+import { inboxUrl } from "./model";
 import { formatDate } from "@/lib/format";
 
 type Props = {
@@ -54,16 +54,8 @@ export default function Enquiry({
           set(true);
           report("");
           try {
-            const db = createClient();
-            const { data } = await db.auth.getUser();
-            if (!data.user) {
-              report("Logg inn og opprett et bryllup med dato først.");
-              return;
-            }
-            const { error } = await db.rpc("no_booking_begin", {
-              payload: { listing, bid, day, brief },
-            });
-            if (error) report(problem(error));
+            const error = await saveBooking({ listing, bid, day, brief });
+            if (error) report(error);
             else {
               delete form.dataset.draft;
               finish(true);
@@ -77,7 +69,7 @@ export default function Enquiry({
       >
         <p>
           Test · Uforpliktende. Leverandøren får datoen og teksten i innboksen.
-          Ingen e-post eller SMS sendes. Utelat personlige gjesteopplysninger.
+          E-postvarsler er valgfrie. Utelat personlige gjesteopplysninger.
         </p>
         {!bid && (
           <div className="max-w-sm">
