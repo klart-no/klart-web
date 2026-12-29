@@ -29,22 +29,30 @@ export function Profiles({
   rows,
   events: log,
   viewer,
+  drafts = [],
 }: {
   admin: boolean;
   rows: Listing[];
   events: EventRow[];
   viewer: string;
+  drafts?: string[];
 }) {
   return (
     <>
       {!admin && (
         <nav className="flex flex-wrap gap-5 underline">
-          <Link href="/dj/registrer">Ny DJ-profil</Link>
-          <Link href="/fotograf/registrer">Ny fotografprofil</Link>
+          <Link href="/dj/registrer">
+            {drafts.includes("dj") ? "Fortsett DJ-utkast" : "Ny DJ-profil"}
+          </Link>
+          <Link href="/fotograf/registrer">
+            {drafts.includes("photographer")
+              ? "Fortsett fotografutkast"
+              : "Ny fotografprofil"}
+          </Link>
         </nav>
       )}
 
-      {!rows.length && (
+      {!rows.length && !drafts.length && (
         <p>
           {admin
             ? "Ingen leverandørprofiler å vise."

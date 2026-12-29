@@ -1,6 +1,7 @@
 "use client";
 
 // Steg 5 for fotografer: pakker og priser. Prisestimatet i listen regnes ut fra pakkene.
+import { useDraftDefaults } from "@/components/signup/Draft";
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 
@@ -11,7 +12,15 @@ const EXAMPLES = [
 ];
 
 export default function PackagesStep() {
-  const [count, setCount] = useState(2);
+  const defaults = useDraftDefaults();
+  const [count, setCount] = useState(() =>
+    Math.max(
+      2,
+      ...Array.from({ length: MAX_PACKAGES }, (_, i) =>
+        defaults["package-" + i + "-name"] ? i + 1 : 0,
+      ),
+    ),
+  );
 
   return (
     <>

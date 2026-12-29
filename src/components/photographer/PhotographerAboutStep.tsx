@@ -1,6 +1,7 @@
 "use client";
 
 // Steg 2 for fotografer: navn, sted, tjeneste, språk, stil (opptil 3) og om meg.
+import { useDraftDefaults } from "@/components/signup/Draft";
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { regions } from "@/data/regions";
@@ -9,7 +10,10 @@ import { STYLES } from "@/lib/photographers";
 const MAX_STYLES = 3;
 
 export default function PhotographerAboutStep() {
-  const [styles, setStyles] = useState<string[]>([]);
+  const defaults = useDraftDefaults();
+  const [styles, setStyles] = useState<string[]>(() =>
+    STYLES.filter((tag) => defaults.tags?.includes(tag)).slice(0, MAX_STYLES),
+  );
   const toggle = (s: string) => {
     if (styles.includes(s)) setStyles(styles.filter((x) => x !== s));
     else if (styles.length < MAX_STYLES) setStyles([...styles, s]);
