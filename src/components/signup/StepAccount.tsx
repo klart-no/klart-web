@@ -9,16 +9,27 @@ export default function StepAccount({
   const [signup, toggle] = useState(!loginFirst),
     [busy, setBusy] = useState(false),
     [notice, show] = useState("");
+  const [forgot, setForgot] = useState(false);
+  const [email, setEmail] = useState("");
   return (
     <section className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
       <p className="text-sm font-medium text-gold-700">
         Leverandør · NordicOccasions
       </p>
-      <h2 className="text-3xl">{signup ? "Opprett konto" : "Logg inn"}</h2>
-      <p>
-        Bruk samme konto som i Mitt bryllup hvis du allerede er registrert.
-        E-postadressen brukes som kontaktadresse for profilen.
-      </p>
+      <h2 className="text-3xl">
+        {forgot ? "Glemt passord?" : signup ? "Opprett konto" : "Logg inn"}
+      </h2>
+      {forgot ? (
+        <p>
+          Skriv inn e-postadressen til leverandørkontoen din. Du kan åpne lenken
+          på mobilen eller datamaskinen.
+        </p>
+      ) : (
+        <p>
+          Bruk samme konto som i Mitt bryllup hvis du allerede er registrert.
+          E-postadressen brukes som kontaktadresse for profilen.
+        </p>
+      )}
       <form
         className="space-y-4"
         onSubmit={async (e) => {
@@ -32,6 +43,28 @@ export default function StepAccount({
           show("");
           try {
             const db = createClient();
+            if (forgot) {
+              // The shared Supabase recovery template opens the isolated reset page.
+              const { error } = await db.auth.resetPasswordForEmail(
+                credentials.email,
+              );
+              if (error) {
+                show(
+                  issue(
+                    "AUTH-003",
+                    reasonFor(error.status ?? 0),
+                    error.status === 429
+                      ? "For mange forsøk. Vent litt og prøv igjen."
+                      : "Kunne ikke sende lenken. Prøv igjen senere.",
+                  ),
+                );
+              } else {
+                show(
+                  "Hvis kontoen finnes, får du en lenke på e-post. Etter at du har valgt nytt passord, velg «Min bedrift».",
+                );
+              }
+              return;
+            }
             const result = signup
               ? await db.auth.signUp({
                   ...credentials,
@@ -61,7 +94,7 @@ export default function StepAccount({
           } catch {
             show(
               issue(
-                signup ? "AUTH-001" : "AUTH-002",
+                forgot ? "AUTH-003" : signup ? "AUTH-001" : "AUTH-002",
                 "network",
                 "Kunne ikke koble til. Prøv igjen.",
               ),
@@ -76,40 +109,67 @@ export default function StepAccount({
           <input
             className={fieldClass}
             name="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            readOnly={busy}
             type="email"
             autoComplete="email"
             required
           />
         </label>
-        <label className={labelClass}>
-          {signup ? "Passord (minst 8 tegn)" : "Passord"}
-          <input
-            className={fieldClass}
-            name="password"
-            type="password"
-            minLength={signup ? 8 : 1}
-            autoComplete={signup ? "new-password" : "current-password"}
-            required
-          />
-        </label>
+        {!forgot && (
+          <label className={labelClass}>
+            {signup ? "Passord (minst 8 tegn)" : "Passord"}
+            <input
+              className={fieldClass}
+              name="password"
+              type="password"
+              minLength={signup ? 8 : 1}
+              autoComplete={signup ? "new-password" : "current-password"}
+              required
+            />
+          </label>
+        )}
         <p role="status">{notice}</p>
         <button
           disabled={busy}
           className="rounded-lg bg-navy-900 px-5 py-3 text-white"
         >
-          {busy ? "Vent litt …" : signup ? "Opprett konto" : "Logg inn"}
+          {busy
+            ? "Vent litt …"
+            : forgot
+              ? "Send lenke"
+              : signup
+                ? "Opprett konto"
+                : "Logg inn"}
         </button>
       </form>
-      <button
-        disabled={busy}
-        className="underline"
-        onClick={() => {
-          toggle(!signup);
-          show("");
-        }}
-      >
-        {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
-      </button>
+      {!signup && (
+        <button
+          type="button"
+          disabled={busy}
+          className="block underline"
+          onClick={() => {
+            setForgot(!forgot);
+            show("");
+          }}
+        >
+          {forgot ? "Tilbake til innlogging" : "Glemt passord?"}
+        </button>
+      )}
+      {!forgot && (
+        <button
+          type="button"
+          disabled={busy}
+          className="underline"
+          onClick={() => {
+            toggle(!signup);
+            show("");
+          }}
+        >
+          {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
+        </button>
+      )}
     </section>
   );
 }
