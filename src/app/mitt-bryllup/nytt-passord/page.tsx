@@ -1,24 +1,9 @@
 "use client";
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isolatedClient } from "@/lib/supabase/isolated";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-
-// Keep recovery separate from any planner account already open in this browser.
-function recoveryClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      auth: {
-        storageKey: "no-password-recovery",
-        persistSession: false,
-        autoRefreshToken: false,
-        detectSessionInUrl: false,
-      },
-    },
-  );
-}
 
 export default function ResetPassword() {
   const token = useRef<string | null>(null);
@@ -60,7 +45,7 @@ export default function ResetPassword() {
     try {
       // Only consume the one-time link on submission. Reuse this session for password retries.
       if (!verified.current) {
-        const client = recoveryClient();
+        const client = isolatedClient("recovery");
         const { data, error } = await client.auth.verifyOtp({
           type: "recovery",
           token_hash: token.current!,

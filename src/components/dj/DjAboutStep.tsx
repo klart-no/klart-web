@@ -1,6 +1,7 @@
 "use client";
 
 // Steg 2 for DJ-er: artistnavn, sted, pris, sjangre, hva som er inkludert, om deg.
+import { useDraftDefaults } from "@/components/signup/Draft";
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { regions } from "@/data/regions";
@@ -23,7 +24,13 @@ const INCLUDED = [
 ];
 
 export default function DjAboutStep() {
-  const [genres, setGenres] = useState<string[]>([]);
+  const defaults = useDraftDefaults();
+  const [genres, setGenres] = useState<string[]>(() =>
+    GENRES.filter((tag) => defaults.tags?.includes(tag)).slice(
+      0,
+      GENRES.length,
+    ),
+  );
   const toggle = (g: string) =>
     setGenres(
       genres.includes(g) ? genres.filter((x) => x !== g) : [...genres, g],

@@ -91,12 +91,19 @@ export async function Hub({
       if (count !== null) stats.push([name, count]);
     }
   }
+  const drafts = admin
+    ? null
+    : await client
+        .from("no_supplier_registration_drafts")
+        .select("kind")
+        .eq("owner_id", user.id);
   const profiles = (
     <Profiles
       admin={admin}
       rows={rows}
       events={history.data as EventRow[]}
       viewer={user.id}
+      drafts={drafts?.data?.map((d) => d.kind) ?? []}
     />
   );
   return (
@@ -132,6 +139,25 @@ export async function Hub({
         </p>
       )}
       {result === "saved" && <p role="status">Endringen er lagret.</p>}
+      {admin && result === "mail-off" && (
+        <p role="status">Endringen er lagret. E-postvarsling er slått av.</p>
+      )}
+      {admin && result === "mail-failed" && (
+        <p role="alert">
+          Endringen er lagret. Kunne ikke bekrefte sending av e-post. Sjekk
+          Resend før du kontakter leverandøren.
+        </p>
+      )}
+      {admin && result === "mail-accepted" && (
+        <p role="status">
+          Endringen er lagret. Resend har mottatt e-posten for sending.
+        </p>
+      )}
+      {drafts?.error && (
+        <p role="alert">
+          Kunne ikke hente utkast. Åpne registreringen for å prøve igjen.
+        </p>
+      )}
       {feed?.error && <p role="alert">{issue("OFFER-003", "database")}</p>}
       {admin ? (
         profiles

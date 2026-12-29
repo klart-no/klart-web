@@ -1,3 +1,4 @@
+import { notifyDecision } from "./notify";
 /** Supplier moderation goes through the existing server-only decision RPC. */
 import { recordFailure } from "@/lib/diagnostics";
 import { redirect } from "next/navigation";
@@ -22,10 +23,14 @@ async function decide(form: FormData) {
   const ref = error
     ? recordFailure("SUP-005", "database").reference
     : undefined;
-  redirect(
-    (decision === "edit" ? home : "/admin") +
-      (error ? "?result=error" + (ref ? "-" + ref : "") : "?result=saved"),
-  );
+  const result = error
+    ? "error" + (ref ? "-" + ref : "")
+    : await notifyDecision(
+        String(form.get("id")),
+        decision,
+        String(form.get("version")),
+      );
+  redirect((decision === "edit" ? home : "/admin") + "?result=" + result);
 }
 export function Review({ row: r, admin }: { row: Listing; admin: boolean }) {
   if (r.status === "draft" || (!admin && r.status === "rejected")) return null;

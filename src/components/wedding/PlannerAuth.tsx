@@ -148,7 +148,7 @@ export default function PlannerAuth({
                     );
                     if (error) throw error;
                     setInfo(
-                      "Hvis kontoen finnes, får du en lenke på e-post. Åpne den i samme nettleser.",
+                      "Hvis kontoen finnes, får du en lenke på e-post. Du kan åpne den på mobil eller datamaskin.",
                     );
                     return;
                   }

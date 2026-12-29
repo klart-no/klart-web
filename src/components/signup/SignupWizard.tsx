@@ -5,6 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import ProgressBar from "./ProgressBar";
 import { createClient } from "@/lib/supabase/client";
 import { type Kind, media, profile } from "@/lib/supplier";
+import { DraftDefaults, useRegistrationDraft } from "./Draft";
 import StepAccount from "./StepAccount";
 import { submit } from "./submit";
 type WizardStep = { title: string; intro: string; content: React.ReactNode };
@@ -17,10 +18,6 @@ export default function SignupWizard({
 }) {
   const [owner, setOwner] = useState<string | null>(null);
   const [email, setEmail] = useState("");
-  const [progress, report] = useState("");
-  const [problem, fail] = useState("");
-  const [sent, finish] = useState(false);
-  const submission = useRef("");
   const configured = !!(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -33,14 +30,50 @@ export default function SignupWizard({
     });
     return () => data.subscription.unsubscribe();
   }, [configured]);
-  useEffect(() => {
-    submission.current = crypto.randomUUID();
-    setIndex(0);
-    setPreview([]);
-    finish(false);
-    fail("");
-  }, [owner]);
-
+  if (!configured) return <p>Registreringen er midlertidig utilgjengelig.</p>;
+  if (owner === null) return <p>Åpner registreringen …</p>;
+  if (!owner)
+    return (
+      <>
+        <h1 className="mb-6 text-4xl">
+          {kind === "dj" ? "DJ-profil" : "Fotografprofil"}
+        </h1>
+        <StepAccount />
+      </>
+    );
+  return (
+    <Registration
+      key={owner + kind}
+      owner={owner}
+      email={email}
+      steps={steps}
+      kind={kind}
+    />
+  );
+}
+function Registration({
+  owner,
+  email,
+  steps,
+  kind,
+}: {
+  owner: string;
+  email: string;
+  steps: WizardStep[];
+  kind: Kind;
+}) {
+  const working = useRegistrationDraft(owner, kind);
+  async function save() {
+    report("Lagrer utkast …");
+    try {
+      return await working.save();
+    } finally {
+      report("");
+    }
+  }
+  const [progress, report] = useState("");
+  const [problem, fail] = useState("");
+  const [sent, finish] = useState(false);
   const [index, setIndex] = useState(0);
   const [preview, setPreview] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -52,7 +85,7 @@ export default function SignupWizard({
   }
   async function advance(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (progress || !owner) return;
+    if (progress || !working.draft) return;
     const form = event.currentTarget;
     fail("");
     if (last) {
@@ -62,9 +95,12 @@ export default function SignupWizard({
           ?.reportValidity()
       )
         return;
+      if (!(await save())) return;
       report("Lagrer profil …");
       try {
-        await submit(form, kind, owner, submission.current, report);
+        await submit(form, kind, owner, working.draft.submission_id, report);
+        if (!(await working.remove()))
+          fail("Profilen er sendt, men utkastet kunne ikke fjernes.");
         finish(true);
       } catch (err) {
         fail(explain(err, "SUP-001"));
@@ -133,19 +169,18 @@ export default function SignupWizard({
         });
       setPreview(rows);
     }
-    move(index + 1);
+    if (await save()) move(index + 1);
   }
-  if (!configured) return <p>Registreringen er midlertidig utilgjengelig.</p>;
-  if (owner === null) return <p>Åpner registreringen …</p>;
-  if (!owner)
+  if (working.failed)
     return (
-      <>
-        <h1 className="mb-6 text-4xl">
-          {kind === "dj" ? "DJ-profil" : "Fotografprofil"}
-        </h1>
-        <StepAccount />
-      </>
+      <p role="alert">
+        Kunne ikke hente utkastet.{" "}
+        <button className="underline" onClick={() => location.reload()}>
+          Prøv igjen
+        </button>
+      </p>
     );
+  if (!working.draft) return <p role="status">Henter utkast …</p>;
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -179,7 +214,21 @@ export default function SignupWizard({
           </a>
         </section>
       ) : (
-        <form key={owner} onSubmit={advance} noValidate className="space-y-6">
+        <form
+          ref={working.form}
+          onChange={working.dirty}
+          onClick={(e) => {
+            if (
+              e.target instanceof Element &&
+              e.target.closest("button[aria-pressed]")
+            )
+              working.dirty();
+          }}
+          key={owner}
+          onSubmit={advance}
+          noValidate
+          className="space-y-6"
+        >
           <div>
             <p className="text-sm font-medium text-gold-700">
               Leverandør · Steg {index + 1} av {steps.length}
@@ -191,17 +240,19 @@ export default function SignupWizard({
           </div>
           <ProgressBar current={index} total={steps.length} />
           <div className="rounded-2xl bg-white p-6 shadow-sm">
-            <fieldset disabled={!!progress} className="min-w-0">
-              {steps.map((step, i) => (
-                <div
-                  key={step.title}
-                  hidden={index !== i}
-                  data-active={index === i}
-                  className="space-y-4"
-                >
-                  {step.content}
-                </div>
-              ))}
+            <fieldset inert={!!progress} className="min-w-0">
+              <DraftDefaults fields={working.draft.fields}>
+                {steps.map((step, i) => (
+                  <div
+                    key={step.title}
+                    hidden={index !== i}
+                    data-active={index === i}
+                    className="space-y-4"
+                  >
+                    {step.content}
+                  </div>
+                ))}
+              </DraftDefaults>
             </fieldset>
             {index === 1 && (
               <p className="mt-4 text-sm">
@@ -230,7 +281,21 @@ export default function SignupWizard({
               {problem}
             </p>
           )}
-          <p role="status">{progress}</p>
+          <aside className="text-sm space-y-2">
+            <button
+              type="button"
+              className="underline"
+              disabled={!!progress}
+              onClick={() => void save()}
+            >
+              Lagre utkast
+            </button>
+            <p>
+              Lagres også når du går videre. Du finner utkastet i Min bedrift.
+              Bilder, video og samtykke må velges på nytt når du kommer tilbake.
+            </p>
+            <p role="status">{progress || working.message}</p>
+          </aside>
           <div className="flex flex-wrap justify-between gap-3">
             <button
               type="button"
