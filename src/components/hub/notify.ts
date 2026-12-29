@@ -30,10 +30,10 @@ export async function notifyDecision(
       {
         subject,
         body: approved
-          ? "Profilen din er publisert. Du kan oppdatere kalenderen og følge med på nye forespørsler i Min bedrift."
-          : "Åpne Min profil i Min bedrift og velg Historikk for å lese begrunnelsen.",
+          ? "Profilen din er nå synlig. I Min bedrift kan du oppdatere kalenderen og svare på forespørsler."
+          : "Du finner begrunnelsen under Min profil → Historikk.",
         path: "/leverandor/min-bedrift",
-        label: "Åpne Min bedrift",
+        label: "Gå til Min bedrift",
       },
     );
   } catch {

@@ -63,15 +63,15 @@ export async function sendSamples() {
     label,
     path,
     subject: "Test · " + subject,
-    body: "Dette er en test av e-postvarsler fra NordicOccasions. Ingen booking eller profil er endret.",
-    footer: "Denne e-posten er sendt som en test fra administrasjonssiden.",
+    body: "Slik vil et varsel fra NordicOccasions se ut.",
+    footer: "Testmelding · Ingen profiler eller bookinger er endret.",
   });
   const first = await send(
     "booking",
     couple,
     "sample/" + day,
     sample(
-      "Åpne Mitt bryllup",
+      "Gå til Mitt bryllup",
       "/mitt-bryllup?vis=booking#plan-13",
       "Nytt tilbud",
     ),
@@ -80,7 +80,7 @@ export async function sendSamples() {
     "supplier",
     supplier,
     "sample/" + day,
-    sample("Åpne Min bedrift", "/leverandor/min-bedrift", "Profilvurdering"),
+    sample("Gå til Min bedrift", "/leverandor/min-bedrift", "Profilvurdering"),
   );
   return first === "mail-accepted" && second === "mail-accepted";
 }
