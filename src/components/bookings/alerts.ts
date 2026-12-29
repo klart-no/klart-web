@@ -43,8 +43,8 @@ export async function alertParticipant(
     const seller = data.to_supplier;
     const result = await deliver("booking", data.recipient_id, data.event_key, {
       subject: titles[data.event_type],
-      body: "Åpne samtalen for å se detaljene. Dette er en test. Ingen bindende avtale er inngått, og ingen betaling er gjennomført.",
-      label: seller ? "Åpne Min bedrift" : "Åpne Mitt bryllup",
+      body: "Åpne samtalen for å se detaljene. Dette er en test uten binding eller betaling.",
+      label: seller ? "Gå til Min bedrift" : "Gå til Mitt bryllup",
       path: seller
         ? "/leverandor/min-bedrift"
         : "/mitt-bryllup?vis=booking#plan-13",
