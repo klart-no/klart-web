@@ -1,5 +1,6 @@
 /** Fetch published DJ and photographer listings for public search and detail views. */
 /* eslint-disable @next/next/no-img-element -- Private, expiring Supabase URLs must not be cached by the image optimizer. */
+import Enquiry from "../bookings/Enquiry";
 import { issue } from "@/lib/diagnostics";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -262,6 +263,11 @@ export async function Detail({
     <div className="mx-auto max-w-4xl space-y-5">
       <a href={section(kind)}>← Tilbake til oversikten</a>
       <Profile row={row} />
+      <Enquiry
+        listing={row.id}
+        date={date}
+        blocked={row.listing_busy_dates.map((d) => d.date)}
+      />
       <form className="planner flex flex-wrap items-end gap-4">
         <label>
           Sjekk dato

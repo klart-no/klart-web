@@ -1,4 +1,5 @@
 /** Manage opt-in requests and compare incoming bids. Importing an offer does not book it. */
+import Enquiry from "../bookings/Enquiry";
 import { issue } from "@/lib/diagnostics";
 import RequestWizard from "./RequestWizard";
 import { Comparison } from "./Breakdown";
@@ -18,6 +19,7 @@ import {
 
 type RequestRow = Brief & {
   active: boolean;
+  closed?: boolean;
   bids: (Bid & { email: string })[];
 };
 type Props = {
@@ -338,6 +340,26 @@ export default function Couple({
                   className="rounded-2xl bg-stone-50 p-4 space-y-3"
                 >
                   <Terms bid={b} guests={r.guests} />
+                  {!demo &&
+                    !r.closed &&
+                    r.kind !== "venue" &&
+                    b.valid_until >= today() &&
+                    r.day === w.event_date && (
+                      <Enquiry
+                        bid={b.id}
+                        date={r.day}
+                        suggestion={[
+                          r.area,
+                          r.guests + " gjester",
+                          r.hours + " timer",
+                          r.needs,
+                          "Ønsker endelig totalpris for " + b.included,
+                          ...(choices[b.id] || []),
+                        ]
+                          .join(" · ")
+                          .slice(0, 1500)}
+                      />
+                    )}
                   {b.email && (
                     <a
                       className="minor block"

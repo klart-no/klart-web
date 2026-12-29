@@ -1,6 +1,7 @@
 "use client";
 import { issue, explain } from "@/lib/diagnostics";
 import { useEffect, useState } from "react";
+import BookingCalendar from "../venue-page/BookingCalendar";
 import StepAccount from "@/components/signup/StepAccount";
 import { createClient } from "@/lib/supabase/client";
 import { submit } from "@/components/signup/submit";
@@ -52,6 +53,7 @@ export function Logout() {
 export function Calendar({ row }: { row: Listing }) {
   const [error, show] = useState(""),
     [busy, set] = useState(false);
+  const [selected, pick] = useState("");
   async function save(date: string, remove = false) {
     set(true);
     try {
@@ -74,11 +76,18 @@ export function Calendar({ row }: { row: Listing }) {
     }
   }
   return (
-    <details className="space-y-4">
+    <details open className="space-y-4">
       <summary className="cursor-pointer text-xl">
         Kalender · {row.listing_busy_dates.length} opptatte datoer
       </summary>
       <p>Opptatte dager filtreres bort i søk og kommende bryllup.</p>
+      <div className="max-w-sm">
+        <BookingCalendar
+          unavailable={row.listing_busy_dates.map((d) => d.date)}
+          selected={selected}
+          onSelect={pick}
+        />
+      </div>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
@@ -88,7 +97,13 @@ export function Calendar({ row }: { row: Listing }) {
       >
         <label>
           Opptatt dato
-          <input required type="date" name="date" />
+          <input
+            required
+            type="date"
+            name="date"
+            value={selected}
+            onChange={(e) => pick(e.target.value)}
+          />
         </label>
         <button className="secondary" disabled={busy}>
           Marker opptatt
@@ -108,6 +123,8 @@ export function Calendar({ row }: { row: Listing }) {
               >
                 Fjern
               </button>
+            ) : d.source === "booking" ? (
+              "Bekreftet testbooking"
             ) : (
               "iCal"
             )}

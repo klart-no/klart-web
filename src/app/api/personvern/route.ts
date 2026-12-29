@@ -64,10 +64,22 @@ export async function POST(req: Request) {
     };
     if (input.action === "export") {
       const data = await read();
+      // Use the caller's projection so the export contains only their own conversations.
+      const [customer, supplier] = await Promise.all(
+        [false, true].map((as_supplier) =>
+          client.rpc("no_booking_inbox", { as_supplier }),
+        ),
+      );
+      if (customer.error || supplier.error) throw Error();
       return reply(200, {
         exported_at: new Date().toISOString(),
         account: { email: user.email, created_at: user.created_at },
         ...data,
+        bookings: {
+          customer: customer.data.rows,
+          supplier: supplier.data.rows,
+          email_updates: customer.data.email,
+        },
       });
     }
     if (user.factors?.some((f) => f.status === "verified")) return reply(423);
