@@ -1,5 +1,6 @@
 /** Server-side supplier workspace and review actions. Check user identity and role before an admin decision. */
 import { issue } from "@/lib/diagnostics";
+import { TestMail } from "./TestMail";
 import SupplierDesk from "../bookings/SupplierDesk";
 
 import { createClient } from "@/lib/supabase/server";
@@ -159,6 +160,7 @@ export async function Hub({
         </p>
       )}
       {feed?.error && <p role="alert">{issue("OFFER-003", "database")}</p>}
+      {admin && <TestMail result={result} />}
       {admin ? (
         profiles
       ) : (
