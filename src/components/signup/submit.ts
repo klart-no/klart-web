@@ -3,6 +3,17 @@ import { DisplayError, issue, responseIssue } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { media, profile, bucket, types, type Kind } from "@/lib/supplier";
 
+/** Plain-language text for each way the database can refuse an incomplete profile. */
+function incomplete(message: string, kind: Kind) {
+  if (message.endsWith("consent"))
+    return "Du må godta vilkårene før profilen kan sendes inn. Kryss av for samtykke og prøv igjen.";
+  if (message.endsWith("media count"))
+    return kind === "photographer"
+      ? "Antall filer stemmer ikke. Du trenger minst 20 og høyst 150 porteføljebilder. Du kan i tillegg velge ett profilbilde og opptil 6 videoer."
+      : "Antall filer stemmer ikke. Du kan velge ett profilbilde, opptil 10 bilder og opptil 3 videoer.";
+  return "Noen av filene ble ikke lagret riktig. Prøv å sende inn på nytt. Hvis det feiler igjen, velg filene på nytt.";
+}
+
 export async function submit(
   form: HTMLFormElement,
   kind: Kind,
@@ -131,6 +142,11 @@ export async function submit(
     if (check.data?.status === "pending") return;
     if (check.data?.status === "draft" && uploaded.length)
       await storage.remove(uploaded);
+    // The database refuses profiles that are not complete (see no_supplier_guard).
+    const reason = result.error.message.startsWith("incomplete submission")
+      ? incomplete(result.error.message, kind)
+      : "";
+    if (reason) throw new DisplayError(issue("SUP-001", "database", reason));
     throw new DisplayError(issue("SUP-001", "database"));
   }
 }
