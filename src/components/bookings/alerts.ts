@@ -32,12 +32,17 @@ export async function alertParticipant(
         sender_id: sender,
         expected_revision: revision,
       })
-      .maybeSingle();
+      .maybeSingle<{
+        event_key: string;
+        recipient_id: string;
+        event_type: keyof typeof titles;
+        to_supplier: boolean;
+      }>();
     if (error) throw error;
     if (!data || !Object.hasOwn(titles, data.event_type)) return;
     const seller = data.to_supplier;
     const result = await deliver("booking", data.recipient_id, data.event_key, {
-      subject: titles[data.event_type as keyof typeof titles],
+      subject: titles[data.event_type],
       body: "Åpne samtalen for å se detaljene. Dette er en test. Ingen bindende avtale er inngått, og ingen betaling er gjennomført.",
       label: seller ? "Åpne Min bedrift" : "Åpne Mitt bryllup",
       path: seller
