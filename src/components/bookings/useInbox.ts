@@ -8,6 +8,7 @@ export function useInbox(seller: boolean) {
     [email, pref] = useState(false),
     [error, show] = useState(""),
     [loaded, done] = useState(false);
+  const saving = useRef(false);
   const generation = useRef(0);
   const refresh = useCallback(async () => {
     const version = ++generation.current;
@@ -43,11 +44,19 @@ export function useInbox(seller: boolean) {
     };
   }, [refresh]);
   async function preference(enabled: boolean) {
-    const { error } = await createClient().rpc("no_booking_preference", {
-      enabled,
-    });
-    if (error) show("Kunne ikke lagre innstilling.");
-    else await refresh();
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      const { error } = await createClient().rpc("no_booking_preference", {
+        enabled,
+      });
+      if (error) throw error;
+      await refresh();
+    } catch {
+      show("Kunne ikke lagre innstillingen. Prøv igjen.");
+    } finally {
+      saving.current = false;
+    }
   }
   return { rows, email, loaded, error, refresh, preference };
 }

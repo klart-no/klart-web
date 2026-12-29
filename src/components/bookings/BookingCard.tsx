@@ -1,15 +1,8 @@
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { saveBooking } from "./actions";
 import { formatDate } from "@/lib/format";
 import { today } from "@/lib/wedding";
-import {
-  changed,
-  stages,
-  unread,
-  problem,
-  type Thread,
-  type Act,
-} from "./model";
+import { changed, stages, unread, type Thread, type Act } from "./model";
 import { Conversation, Note } from "./Conversation";
 import { Quote, Summary } from "./Quote";
 
@@ -36,14 +29,14 @@ export default function BookingCard({
     set(true);
     report("");
     try {
-      const { error } = await createClient().rpc("no_booking_act", {
+      const error = await saveBooking({
         thread: r.id,
         version: r.revision,
         action,
         payload,
       });
       if (error) {
-        report(problem(error));
+        report(error);
         return false;
       }
       if (!seller && ["confirm", "release"].includes(action)) {

@@ -35,8 +35,8 @@ export function CoupleInbox({ compact = false }: { compact?: boolean }) {
     <section className="panel mb-5 space-y-3">
       <h2 className="text-2xl">Forespørsler og bookinger</h2>
       <p>
-        Test · Ingen bindende avtale, betaling eller utsending. Du får svar her.
-        Åpne en samtale for å svare.
+        Test · Ingen bindende avtale eller betaling. Du får svar her. Åpne en
+        samtale for å svare.
       </p>
       {error && <p role="alert">{error}</p>}
       {loaded && <Threads rows={rows} seller={false} refresh={refresh} />}
@@ -49,7 +49,8 @@ export function CoupleInbox({ compact = false }: { compact?: boolean }) {
               checked={email}
               onChange={(e) => preference(e.target.checked)}
             />
-            Jeg ønsker e-post om bookinger når funksjonen aktiveres.
+            Jeg ønsker e-post om forespørsler, meldinger og bookinger når
+            varsling er aktivert.
           </label>
         </details>
       )}

@@ -1,3 +1,4 @@
+import { deliver, enabled } from "@/lib/mail/deliver";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -9,13 +10,7 @@ export async function notifyDecision(
   version: string,
 ) {
   if (decision !== "approve" && decision !== "reject") return "saved";
-  if (
-    process.env.SUPPLIER_EMAIL_ENABLED !== "true" ||
-    process.env.VERCEL_ENV !== "production"
-  )
-    return "mail-off";
-  const key = process.env.SUPPLIER_RESEND_API_KEY;
-  if (!key) return "mail-failed";
+  if (!enabled("supplier")) return "mail-off";
   try {
     const db = createAdminClient();
     const approved = decision === "approve";
@@ -26,42 +21,21 @@ export async function notifyDecision(
       .eq("status", approved ? "published" : "rejected")
       .single();
     if (error || !listing?.owner_user_id) return "mail-failed";
-    const {
-      data: { user },
-    } = await db.auth.admin.getUserById(listing.owner_user_id);
-    if (!user?.email_confirmed_at || !user.email) return "mail-failed";
     const kind = listing.kind === "dj" ? "DJ-profilen" : "Fotografprofilen";
     const subject = kind + (approved ? " din er godkjent" : " din er avslått");
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(6000),
-      redirect: "error",
-      headers: {
-        Authorization: "Bearer " + key,
-        "Content-Type": "application/json",
-        "Idempotency-Key":
-          "supplier/" +
-          id +
-          "/" +
-          decision +
-          "/" +
-          new Date(version).toISOString(),
-      },
-      body: JSON.stringify({
-        from: "NordicOccasions <noreply@mail.nordicoccasions.no>",
-        to: [user.email],
+    return await deliver(
+      "supplier",
+      listing.owner_user_id,
+      id + "/" + decision + "/" + new Date(version).toISOString(),
+      {
         subject,
-        text: [
-          subject + ".",
-          approved
-            ? "Profilen er publisert. Du kan se og administrere den i Min bedrift."
-            : "Logg inn på Min bedrift og åpne Historikk for å lese begrunnelsen.",
-          "https://nordicoccasions.no/leverandor/min-bedrift",
-          "NordicOccasions",
-        ].join("\n\n"),
-      }),
-    });
-    return response.ok ? "mail-accepted" : "mail-failed";
+        body: approved
+          ? "Profilen din er publisert. Du kan oppdatere kalenderen og følge med på nye forespørsler i Min bedrift."
+          : "Åpne Min profil i Min bedrift og velg Historikk for å lese begrunnelsen.",
+        path: "/leverandor/min-bedrift",
+        label: "Åpne Min bedrift",
+      },
+    );
   } catch {
     return "mail-failed";
   }

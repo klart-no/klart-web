@@ -163,6 +163,10 @@ export async function Hub({
         profiles
       ) : (
         <SupplierDesk
+          summary={{
+            drafts: drafts?.data?.map((d) => d.kind) ?? [],
+            statuses: rows.map((r) => r.status),
+          }}
           opportunities={feed?.data?.requests?.length ?? 0}
           calendar={
             <>
