@@ -29,7 +29,11 @@ type Feed = {
     closed: boolean;
   })[];
 };
-export default function Marketplace() {
+export default function Marketplace({
+  initiallySent = false,
+}: {
+  initiallySent?: boolean;
+}) {
   const db = useMemo(() => createClient(), []);
   const [account, login] = useState<string | null>(null);
   useEffect(() => {
@@ -48,14 +52,22 @@ export default function Marketplace() {
         </Link>
       </div>
     );
-  return <Dashboard key={account} account={account} />;
+  return (
+    <Dashboard key={account} account={account} initiallySent={initiallySent} />
+  );
 }
-function Dashboard({ account }: { account: string }) {
+function Dashboard({
+  account,
+  initiallySent,
+}: {
+  account: string;
+  initiallySent: boolean;
+}) {
   const db = useMemo(() => createClient(), []);
   const [feed, set] = useState<Feed>(),
     [error, show] = useState(""),
     [refresh, load] = useState(0),
-    [sent, history] = useState(false),
+    [sent, history] = useState(initiallySent),
     [area, search] = useState(""),
     [from, start] = useState(""),
     [until, end] = useState(""),

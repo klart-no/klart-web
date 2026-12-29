@@ -31,6 +31,10 @@ function Loading() {
     </p>
   );
 }
+const CoupleInbox = dynamic(
+  () => import("../bookings/Inbox").then((m) => m.CoupleInbox),
+  { ssr: false },
+);
 const Couple = dynamic(() => import("@/components/market/Couple"), {
   loading: Loading,
 });
@@ -165,6 +169,9 @@ export default function Board({
               </button>
             </p>
           )}
+        {!demo && canPublish && (tab === "overview" || tab === "offers") && (
+          <CoupleInbox compact={tab === "overview"} />
+        )}
         {tab === "overview" ? (
           <Dashboard
             {...{ w, guests, offers, canPublish, summaryData }}

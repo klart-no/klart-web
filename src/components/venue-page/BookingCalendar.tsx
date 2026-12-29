@@ -1,7 +1,6 @@
 "use client";
 
-// Månedskalender for å velge dag for befaring.
-// Opptatte dager kommer fra eier (nå: eksempeldata, senere: eiers kalender).
+// Shared date picker for venue visits, enquiries and supplier availability.
 import { useState } from "react";
 import { WEEKDAYS, monthGrid, monthLabel, todayIso } from "@/lib/dates";
 
@@ -17,9 +16,13 @@ export default function BookingCalendar({
   onSelect,
 }: Props) {
   const now = new Date();
+  const initial =
+    selected && /^\d{4}-\d{2}-\d{2}$/.test(selected) && selected >= todayIso()
+      ? new Date(selected + "T12:00:00")
+      : now;
   const [view, setView] = useState({
-    year: now.getFullYear(),
-    month: now.getMonth(),
+    year: initial.getFullYear(),
+    month: initial.getMonth(),
   });
   const today = todayIso();
 
@@ -109,6 +112,8 @@ function DayButton({
   return (
     <button
       type="button"
+      aria-label={iso + (booked ? " · opptatt" : "")}
+      aria-pressed={selected}
       disabled={disabled}
       onClick={() => onSelect(iso)}
       className={`${base} ${style}`}
