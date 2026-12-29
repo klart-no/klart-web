@@ -140,10 +140,15 @@ export default function ResetPassword() {
           </button>
         </form>
       )}
+      <Link className="block underline" href="/leverandor/min-bedrift">
+        {state === "done"
+          ? "Logg inn på Min bedrift"
+          : "Tilbake til Min bedrift"}
+      </Link>
       <Link className="block underline" href="/mitt-bryllup">
         {state === "done"
-          ? "Logg inn med nytt passord"
-          : "Tilbake til innlogging"}
+          ? "Logg inn på Mitt bryllup"
+          : "Tilbake til Mitt bryllup"}
       </Link>
     </section>
   );
