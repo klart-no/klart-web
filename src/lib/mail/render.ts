@@ -16,8 +16,7 @@ function escapeHtml(value: string) {
 
 // Keep the wordmark readable when the inbox blocks external images.
 const serif = "Georgia, 'Times New Roman', serif";
-const sans =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const sans = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 const brand = `<tr><td align="center" bgcolor="#050b17" style="background-color:#050b17;padding:22px 12px 20px;border-bottom:1px solid #b3945a">
   <div style="font-family:${serif};font-size:24px;line-height:28px;letter-spacing:4px;color:#e8d8b0">NORDIC</div>
   <div style="font-family:${sans};font-size:10px;line-height:18px;letter-spacing:4px;color:#e8d8b0">OCCASIONS</div>
@@ -27,7 +26,7 @@ const brand = `<tr><td align="center" bgcolor="#050b17" style="background-color:
 function button(url: string, label: string) {
   return `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto">
   <tr><td align="center" valign="middle" bgcolor="#0b1526" style="background-color:#0b1526;border-radius:13px;mso-padding-alt:14px 24px">
-    <a href="${escapeHtml(url)}" style="display:block;padding:14px 24px;font-family:${sans};font-size:15px;line-height:20px;font-weight:600;text-align:center;text-decoration:none;color:#ffffff;border-radius:13px"><span style="color:#ffffff">${escapeHtml(label)}</span></a>
+    <a href="${escapeHtml(url)}" style="display:block;padding:14px 24px;font-family:${sans};font-size:15px;line-height:20px;font-weight:400;text-align:center;text-decoration:none;color:#ffffff;border-radius:13px"><span style="color:#ffffff">${escapeHtml(label)}</span></a>
   </td></tr></table>`;
 }
 
@@ -44,7 +43,7 @@ export function render(notice: Notice) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:520px;background-color:#ffffff">
 ${brand}
 <tr><td align="center" style="padding:36px 7% 32px">
-  <h1 style="margin:0 0 14px;font-family:${serif};font-size:27px;line-height:34px;font-weight:400;letter-spacing:-0.3px;color:#050b17">${escapeHtml(notice.subject)}</h1>
+  <h1 style="margin:0 0 14px;font-family:${sans};font-size:24px;line-height:34px;font-weight:400;letter-spacing:-0.35px;color:#050b17">${escapeHtml(notice.subject)}</h1>
   <p style="margin:0 auto 26px;max-width:380px;font-family:${sans};font-size:16px;line-height:25px;color:#374354">${escapeHtml(notice.body)}</p>
   ${button(url, notice.label)}
 </td></tr>
