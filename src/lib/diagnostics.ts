@@ -1,5 +1,7 @@
 /** Shared support codes. Only this allowlist, a coarse reason and a random reference enter logs.
  * Never pass request bodies, URLs, account identifiers, exceptions or form values to the logger.
+ * Failures that happen in the browser are also sent to /api/diagnostics (see failureReport.ts) so
+ * the reference a person quotes can be found in the server log.
  */
 export const messages = {
   "PRIV-001":
@@ -58,7 +60,7 @@ export const messages = {
   "APP-001": "Kunne ikke vise siden. Prøv igjen.",
 } as const;
 export type Code = keyof typeof messages;
-const reasons = [
+export const reasons = [
   "unavailable",
   "conflict",
   "access",
@@ -104,7 +106,31 @@ export function recordFailure(code: Code, reason: Reason = "unknown") {
     reference,
   };
   console.warn("NordicOccasions", event);
+  report(event);
   return event;
+}
+// A browser failure never reaches a server log by itself. Send the same three allowed fields so the
+// reference shown to the person can be found by support. Server-side failures are logged where they happen.
+let reported = 0;
+function report(event: { code: string; reason: string; reference?: string }) {
+  if (typeof window === "undefined" || !event.reference || reported >= 10)
+    return;
+  reported++;
+  try {
+    const body = JSON.stringify({
+      code: event.code,
+      reason: event.reason,
+      reference: event.reference,
+    });
+    const blob = new Blob([body], { type: "application/json" });
+    if (!navigator.sendBeacon?.("/api/diagnostics", blob))
+      void fetch("/api/diagnostics", {
+        method: "POST",
+        body,
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+      }).catch(() => {});
+  } catch {}
 }
 function format(code: Code, reference?: string, detail?: string) {
   return (

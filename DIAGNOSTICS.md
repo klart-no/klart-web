@@ -6,7 +6,7 @@ Be om feilkoden, eventuell kort referanse, tidspunkt med tidssone og handlingen 
 
 1. Finn funksjonen i tabellen. Alle stier er relative til `src/`.
 2. For feil fra en API-rute eller serverkomponent, søk etter referansen i Vercel-loggen for riktig miljø og tidspunkt. Se etter `NordicOccasions`, `code`, `reference` og `reason`. Referansen gjelder én hendelse. Den er ikke en bruker-ID.
-3. Feil som oppstår i nettleseren, inkludert direkte kall fra nettleseren til Supabase, logges i den lokale konsollen. Disse referansene sendes ikke automatisk til Vercel. Bruk kode og tidspunkt for å gjenskape feilen med testdata. Unngå å kopiere hele konsollen eller nettverksloggen.
+3. Feil som oppstår i nettleseren, inkludert direkte kall fra nettleseren til Supabase, logges i den lokale konsollen. I tillegg sendes bare kode, årsak og referanse til `/api/diagnostics`, som skriver samme logglinje i Vercel med `source: 'browser'`. Søk etter referansen på samme måte som i punkt 2. Meldingen inneholder verken adresse, bruker, skjemaverdier eller feilmelding, og høyst 10 meldinger sendes per sidevisning og 120 i minuttet per serverinstans. Rapporten kommer fra nettleseren, så den mangler når personen er frakoblet eller blokkerer forespørselen. Bruk kode og tidspunkt for å gjenskape feilen med testdata. Unngå å kopiere hele konsollen eller nettverksloggen.
 4. Sjekk om en endring faktisk ble lagret før du prøver igjen. Hvis en invitasjon har ukjent status, kontroller leverandør og utsendingslogg før en eventuell ny utsending.
 
 ## Oppslag
