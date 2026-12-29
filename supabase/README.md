@@ -47,8 +47,10 @@ Compare the target's applied migrations with the SQL files before upgrading. App
 10. 20261228113214 allows an undecided wedding date and records skipped supplier categories.
 
 11. 20261228165653 and 20261228171635 install album expiration, privacy controls and restricted server grants.
+12. 20261229130856, 20261229130900 and 20261229130919 add private test bookings (see [bookings.md](bookings.md)).
+13. 20261229192336 makes the database refuse a DJ or photographer profile that is sent for review without consent or with missing, misplaced or too few media files (photographers need at least 20 gallery images). Run `tests/supplier_submit.sql` after it.
 
-Use all seven scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
+Use all scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
 
 After installation run tests/member_slots.sql on the disposable project. It creates synthetic records inside a transaction, checks same-name reordering and attendance changes, then rolls back. Confirm no_identity exists on public.no_guests and the test finishes without an exception. Use two test accounts for the access checks below. Keep invitation sending disabled. A successful isolated SQL test does not check email redirects, Storage or the real marketplace baseline.
 
