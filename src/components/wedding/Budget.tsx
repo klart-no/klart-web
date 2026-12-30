@@ -20,16 +20,30 @@ export default function Budget(props: BudgetProps) {
       )}
       {edit && <CostEditor {...model} busy={busy} edit={edit} />}
       {!suppliers ? (
-        <div className="flex items-center gap-4">
-          {props.offers && (
-            <button className="secondary" onClick={props.offers}>
-              Mine tilbud →
+        <>
+          <BudgetCategories {...props} {...model} />
+          <details
+            className="space-y-3"
+            onToggle={(e) => {
+              if (!e.currentTarget.open) model.setSimulatedCount(null);
+            }}
+          >
+            <summary className="cursor-pointer font-medium py-2">
+              Analyse, sparing og Excel
+            </summary>
+            <BudgetAnalysis {...props} {...model} />
+          </details>
+          <div className="flex items-center gap-4">
+            {props.offers && (
+              <button className="secondary" onClick={props.offers}>
+                Mine tilbud →
+              </button>
+            )}
+            <button className="minor" onClick={go}>
+              Mine leverandører →
             </button>
-          )}
-          <button className="minor" onClick={go}>
-            Mine leverandører →
-          </button>
-        </div>
+          </div>
+        </>
       ) : !finding ? (
         <SupplierList
           {...{ w, n: guestCount, busy, save, market, findPage, go }}
@@ -38,12 +52,6 @@ export default function Budget(props: BudgetProps) {
         />
       ) : (
         <SupplierSearch {...props} {...model} />
-      )}
-      {!suppliers && (
-        <>
-          <BudgetCategories {...props} {...model} />
-          <BudgetAnalysis {...props} {...model} />
-        </>
       )}
     </>
   );

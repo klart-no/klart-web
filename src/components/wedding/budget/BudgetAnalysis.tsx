@@ -55,8 +55,8 @@ export default function BudgetAnalysis({
 
         {!possible && (
           <p>
-            Ingen rimeligere, sammenlignbare tilbud registrert. Åpne en kategori
-            for å legge til tilbud.
+            Ingen rimeligere, sammenlignbare tilbud registrert. Åpne «Tilbud og
+            detaljer» på en utgift for å legge til tilbud.
           </p>
         )}
         {costs.map(

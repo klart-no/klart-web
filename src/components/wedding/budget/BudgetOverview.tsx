@@ -12,7 +12,6 @@ type Props = Pick<
     | "guestCount"
     | "setSimulatedCount"
     | "forecast"
-    | "openEditor"
     | "incomplete"
     | "total"
     | "setNotice"
@@ -28,80 +27,81 @@ export default function BudgetOverview({
   guestCount,
   setSimulatedCount,
   forecast,
-  openEditor,
+
   incomplete,
   total,
   setNotice,
 }: Props) {
+  const remaining = w.budget - total;
+  const over = remaining < 0 && w.budget > 0;
   return (
     <>
-      <section className="rounded-3xl bg-navy-900 p-6 text-white sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-2xl">
-            {simulatedCount === null ? "Budsjett" : "Simulering"} · {guestCount}{" "}
-            gjester
-          </h2>
-          {simulatedCount !== null && (
+      <section className="rounded-3xl bg-navy-900 p-5 text-white sm:p-7">
+        <div className="flex flex-wrap justify-between gap-2 text-sm text-gold-200">
+          <span>
+            {!w.budget
+              ? "Planlagte utgifter"
+              : over
+                ? "Over budsjett"
+                : "Igjen av budsjettet"}
+          </span>
+          {simulatedCount !== null ? (
             <button
               className="underline"
               onClick={() => setSimulatedCount(null)}
             >
-              Tilbake til {forecast} gjester
+              Simulering · Tilbake til {forecast} gjester
             </button>
+          ) : (
+            <span>
+              {guestCount} {guestCount === 1 ? "gjest" : "gjester"}
+            </span>
           )}
-          <button
-            className="rounded-full bg-gold-200 px-5 py-3 font-medium text-navy-950"
-            onClick={() => openEditor({ mode: "cost", index: -1 })}
-          >
-            + Ny kostnad
-          </button>
         </div>
-        {incomplete.length > 0 && (
-          <p className="mt-4 rounded-xl bg-gold-100 p-3 text-sm text-navy-900">
-            Pris mangler for {incomplete.map((c) => c.name).join(", ")}. Summen
-            bruker eventuelle anslag.{" "}
-            <button className="underline" onClick={go}>
-              Fyll inn avtalepris
-            </button>
-          </p>
-        )}
-        <div
-          hidden={!w.budget}
-          className="my-5 h-2 overflow-hidden rounded-full bg-white/20"
+        <h2
+          className={
+            "mt-1 text-3xl sm:text-4xl wrap-anywhere " +
+            (over ? "text-orange-200" : "")
+          }
         >
-          <div
-            className={
-              "h-full " + (total > w.budget ? "bg-orange-300" : "bg-gold-300")
-            }
-            style={{
-              width: Math.min(100, (total * 100) / (w.budget || 1)) + "%",
-            }}
-          />
-        </div>
-        <div className="grid gap-4 text-sm grid-cols-2 xl:grid-cols-4 mt-4">
-          {[
-            ["Totalbudsjett", w.budget ? nok(w.budget) : "Ikke satt"],
-            ["Beregnet kostnad", nok(total)],
-            [
-              w.budget && total > w.budget ? "Over budsjett" : "Disponibelt",
-              w.budget ? nok(Math.abs(w.budget - total)) : "—",
-            ],
-            [
-              "Per gjest",
-              guestCount ? nok(Math.round(total / guestCount)) : "—",
-            ],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <p className="text-stone-300">{label}</p>
-              <strong className="text-lg wrap-anywhere">{value}</strong>
+          {nok(Math.abs(remaining))}
+        </h2>
+        {w.budget > 0 && (
+          <>
+            <div className="my-4 h-2 overflow-hidden rounded-full bg-white/20">
+              <div
+                className={"h-full " + (over ? "bg-orange-300" : "bg-gold-300")}
+                style={{ width: Math.min(100, (total * 100) / w.budget) + "%" }}
+              />
             </div>
-          ))}
-        </div>
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              <span>
+                Planlagt <b>{nok(total)}</b>
+              </span>
+              <span>
+                Budsjett <b>{nok(w.budget)}</b>
+              </span>
+            </div>
+          </>
+        )}
       </section>
-      <details className="panel space-y-3">
-        <summary className="cursor-pointer font-medium">
-          Endre totalbudsjett og forventet gjesteantall
-        </summary>{" "}
+      {incomplete.length > 0 && (
+        <p role="alert">
+          Mangler avtalepris for {incomplete.map((c) => c.name).join(", ")}.
+          Bruker anslag.{" "}
+          <button className="underline" onClick={go}>
+            Legg inn pris
+          </button>
+        </p>
+      )}
+      <details
+        key={w.budget + "-" + w.estimate}
+        open={!w.budget}
+        className="space-y-3"
+      >
+        <summary className="cursor-pointer text-sm font-medium py-1">
+          {w.budget ? "Endre budsjett eller gjesteantall" : "Sett budsjett"}
+        </summary>
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={async (e) => {
@@ -116,25 +116,29 @@ export default function BudgetOverview({
                 estimate: Number(f.get("estimate")) || null,
               })
             ) {
-              if (form.dataset.draft === version) delete form.dataset.draft;
+              if (form.dataset.draft === version) {
+                delete form.dataset.draft;
+                form.closest("details")?.removeAttribute("open");
+              }
               setSimulatedCount(null);
               setNotice("Budsjettet er oppdatert.");
             }
           }}
         >
           <label className="min-w-28 flex-1">
-            Totalramme (kr)
+            Totalbudsjett (kr)
             <input
               name="budget"
               type="number"
               required
               min={0}
               max={2147483647}
-              defaultValue={w.budget}
+              placeholder="F.eks. 180000"
+              defaultValue={w.budget || ""}
             />
           </label>
           <label className="min-w-28 flex-1">
-            Forventet antall
+            Antall gjester
             <input
               name="estimate"
               type="number"
@@ -145,12 +149,12 @@ export default function BudgetOverview({
             />
           </label>
           <button className="secondary" disabled={busy}>
-            Oppdater
+            Lagre budsjett
           </button>
         </form>
         <p className="text-xs text-stone-600">
-          Uten eget anslag bruker vi bekreftede og ubesvarte plasser. Prognosen
-          inkluderer alltid alle bekreftede.
+          La gjestefeltet stå tomt for å følge gjestelisten ({yes} bekreftet +{" "}
+          {pending} uten svar). Bekreftede gjester teller alltid med.
         </p>
       </details>
     </>
