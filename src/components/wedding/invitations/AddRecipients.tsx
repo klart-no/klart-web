@@ -1,4 +1,4 @@
-/** Validate pasted rows and select the best initial channel after a successful import. */
+/** Validate pasted rows and select SMS recipients after a successful import. */
 import { batchLimit, recipient } from "@/lib/invitations";
 import ContactGrid, { blank } from "../ContactGrid";
 import type { InvitationFlow, InvitationProps } from "./useInvitationFlow";
@@ -71,11 +71,7 @@ export default function AddRecipients({ flow, guests, add, busy }: Props) {
             note: "",
           }));
           if (await add(next)) {
-            const use =
-              next.filter((g) => g.phone).length >=
-              next.filter((g) => g.email).length
-                ? "sms"
-                : "email";
+            const use = "sms";
             setGroup(groupName.trim());
             setGroupName("");
             setChannel(use);

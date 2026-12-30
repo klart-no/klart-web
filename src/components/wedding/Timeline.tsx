@@ -338,7 +338,41 @@ export default function Timeline({
                               : "")
                           }
                         >
-                          {t.due ? formatDate(t.due) : "—"}
+                          <input
+                            type="date"
+                            aria-label={"Dato for " + t.name}
+                            className="min-w-36 cursor-pointer"
+                            value={t.due || ""}
+                            disabled={busy || edit !== null}
+                            onClick={(e) => {
+                              try {
+                                e.currentTarget.showPicker?.();
+                              } catch {
+                                /* Native input remains keyboard accessible. */
+                              }
+                            }}
+                            onChange={(e) => {
+                              const due = e.currentTarget.value;
+                              if (
+                                due === (t.due || "") ||
+                                !e.currentTarget.validity.valid
+                              )
+                                return;
+                              // An explicit date (including clearing it) must survive a wedding date change.
+                              void commit(
+                                w.tasks.map((v, i) =>
+                                  i === index
+                                    ? {
+                                        ...v,
+                                        id: taskId(v),
+                                        due,
+                                        relative: false,
+                                      }
+                                    : v,
+                                ),
+                              );
+                            }}
+                          />
                         </td>
                         <td className="p-3">{t.responsible || "—"}</td>
                       </tr>

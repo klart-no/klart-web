@@ -7,6 +7,7 @@ import {
   type Contact,
   recipient,
   invitationText,
+  smsDraft,
   canInvite,
 } from "../src/lib/invitations.ts";
 import { deliver, channels } from "../src/app/api/utsending/provider.ts";
@@ -252,4 +253,21 @@ test("contact conflicts include different groups and prior recipients", () => {
     destinationOwners(guests, "email").get("a@example.no")?.length,
     2,
   );
+});
+
+test("phone handoff preserves Norwegian text and a private fragment for one recipient", () => {
+  const message = "Hei Åse & Øystein!\nhttps://example.invalid/invitasjon#123";
+  const phone = recipient({ phone: "90 00 00 01" }, "sms");
+  for (const apple of [true, false]) {
+    const draft = smsDraft(phone, message, apple);
+    assert.equal(
+      draft,
+      "sms:+4790000001" +
+        (apple ? "&" : "?") +
+        "body=" +
+        encodeURIComponent(message),
+    );
+    assert.equal(decodeURIComponent(draft.split("body=")[1]), message);
+  }
+  assert.throws(() => smsDraft("+4790000001,+4790000002", message, false));
 });

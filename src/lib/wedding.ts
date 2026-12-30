@@ -58,6 +58,7 @@ export type Task = {
 };
 export type Design = {
   photo?: string;
+  frame?: string;
   theme?: string;
   heading?: string;
   time?: string;

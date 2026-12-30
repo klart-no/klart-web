@@ -1,23 +1,24 @@
-/** Select only eligible unique contacts. Switching channel or message type clears the selection. */
-import { batchLimit, recipient, type Channel } from "@/lib/invitations";
+/** The wedding's guest list is the only address book. A search only narrows the visible rows. */
+import { useState } from "react";
+import { recipient } from "@/lib/invitations";
 import type { InvitationFlow, InvitationProps } from "./useInvitationFlow";
-type Props = Pick<InvitationProps, "guests"> & {
+type Props = Pick<InvitationProps, "guests" | "openGuests"> & {
   flow: InvitationFlow;
 };
-export default function RecipientSelection({ flow, guests }: Props) {
+export default function RecipientSelection({
+  flow,
+  guests,
+  openGuests,
+}: Props) {
+  const [query, search] = useState("");
   const {
-    channel,
     reset,
-    setChannel,
     reminder,
     setReminder,
     groups,
     group,
     setGroup,
     setSelected,
-    custom,
-    setMessage,
-    ready,
     eligible,
     chosen,
     capacity,
@@ -29,142 +30,135 @@ export default function RecipientSelection({ flow, guests }: Props) {
     setNotice,
     setResults,
   } = flow;
+  const term = query.trim().toLowerCase().replace(/\s/g, "");
+  const visible = eligible.filter((g) =>
+    (g.guest_name + " " + (g.phone || "") + " " + recipient(g, "sms"))
+      .toLowerCase()
+      .replace(/\s/g, "")
+      .includes(term),
+  );
+  const available = visible
+    .filter((g) => allowed(g) && !selected.includes(g.id))
+    .slice(0, Math.max(0, capacity - chosen.length));
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label>
-          Kanal
-          <select
-            value={channel}
-            onChange={(e) => {
-              reset();
-              setChannel(e.target.value as Channel);
-            }}
-          >
-            <option value="sms">SMS</option>
-            <option value="email">E-post</option>
-          </select>
-        </label>
-        <label>
-          Type melding
-          <select
-            value={reminder ? "remind" : "invite"}
-            onChange={(e) => {
-              reset();
-              setReminder(e.target.value === "remind");
-            }}
-          >
-            <option value="invite">Invitasjon · ikke sendt</option>
-            <option value="remind">Påminnelse · sendt uten svar</option>
-          </select>
-        </label>
+      <div className="rounded-xl bg-stone-50 p-4 text-sm">
+        <p>
+          Navn og mobilnummer hentes automatisk fra gjestelisten. Kryss av for
+          én eller flere husstander. Hver husstand får sin egen svarlenke.
+        </p>
+        <button className="minor mt-2" onClick={openGuests}>
+          {guests.length
+            ? "Endre gjester eller mobilnummer"
+            : "Legg til gjester i gjestelisten"}{" "}
+          →
+        </button>
       </div>
-      {!!groups.length && (
-        <label>
-          Velg gruppe
-          <select
-            value={group}
-            onChange={(e) => {
-              setGroup(e.target.value);
-              setSelected([]);
+      <div className="flex flex-wrap gap-2">
+        {["Ny invitasjon", "Påminnelse"].map((label, i) => (
+          <button
+            key={label}
+            className="rounded-full border border-stone-200 px-4 py-2 text-sm aria-pressed:bg-navy-900 aria-pressed:text-white"
+            aria-pressed={reminder === !!i}
+            onClick={() => {
+              reset();
+              setReminder(!!i);
+              search("");
             }}
           >
-            <option value="">Alle grupper</option>
-            {groups.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label>
-        Personlig melding (valgfritt)
-        <textarea
-          rows={3}
-          maxLength={600}
-          value={custom}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder="Bruk standardmeldingen eller skriv din egen tekst"
-        />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        {["navn", "fornavn", "dato", "svarfrist", "brudepar", "lenke"].map(
-          (tag) => (
-            <button
-              className="rounded-full bg-gold-100 px-3 py-1 text-sm"
-              key={tag}
-              onClick={() =>
-                setMessage((custom + " {" + tag + "}").trim().slice(0, 600))
-              }
-            >
-              {"{" + tag + "}"}
-            </button>
-          ),
-        )}
+            {label}
+          </button>
+        ))}
       </div>
       <p className="text-sm text-stone-600">
-        Hver gjest får en personlig svarlenke. Vi legger den til hvis den
-        mangler. {ready.length} klare · {eligible.length - ready.length} mangler
-        gyldig eller unik kontaktinfo for valgt kanal.
+        {reminder
+          ? "Viser inviterte som ikke har svart eller fått en påminnelse."
+          : "Viser gjester uten registrert svar eller utsendt invitasjon."}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong>
-          {chosen.length} av {batchLimit} valgt
-        </strong>
+      <div className="flex flex-wrap gap-3">
+        <label className="min-w-0 flex-1">
+          Søk i listen
+          <input
+            type="search"
+            placeholder="Navn eller mobilnummer"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        {!!groups.length && (
+          <label>
+            Gruppe
+            <select
+              value={group}
+              onChange={(e) => {
+                setGroup(e.target.value);
+                reset();
+              }}
+            >
+              <option value="">Alle grupper</option>
+              {groups.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <strong>{chosen.length} valgt totalt</strong>
         <button
           className="minor"
-          onClick={() => setSelected(ready.slice(0, capacity).map((g) => g.id))}
+          disabled={!available.length}
+          onClick={() =>
+            setSelected([...selected, ...available.map((g) => g.id)])
+          }
         >
-          Velg opptil {batchLimit}
+          Velg {available.length} tilgjengelige i listen
         </button>
-        <button className="minor" onClick={() => setSelected([])}>
-          Fjern valg
-        </button>
+        {!!selected.length && (
+          <button className="minor" onClick={reset}>
+            Fjern alle valg
+          </button>
+        )}
       </div>
-      <div className="max-h-64 divide-y divide-stone-200 overflow-auto">
-        <div className="hidden sm:grid sm:grid-cols-[1.2fr_1fr_1.6fr] gap-2 text-xs font-semibold text-stone-600 pl-7 py-2 sticky top-0 bg-white">
-          <span>Fullt navn</span>
-          <span>Telefonnummer</span>
-          <span>E-post</span>
-        </div>
-        {!eligible.length && <p>Ingen mottakere i denne gruppen.</p>}
-        {eligible.map((g) => {
-          const dest = recipient(g, channel),
-            ok = allowed(g);
+      <div className="max-h-72 divide-y divide-stone-200 overflow-auto rounded-xl border border-stone-200">
+        {!visible.length && (
+          <p className="p-4">
+            {term
+              ? "Ingen treff."
+              : reminder
+                ? "Ingen å minne på i dette utvalget."
+                : "Ingen nye mottakere i dette utvalget."}
+          </p>
+        )}
+        {visible.map((g) => {
+          const phone = recipient(g, "sms"),
+            ok = allowed(g),
+            checked = ok && selected.includes(g.id);
           return (
-            <label key={g.id} className="choice py-2">
+            <label
+              key={g.id}
+              className="choice cursor-pointer p-3 has-checked:bg-gold-50"
+            >
               <input
                 type="checkbox"
-                disabled={
-                  !ok || (!selected.includes(g.id) && chosen.length >= capacity)
-                }
-                checked={ok && selected.includes(g.id)}
-                onChange={(e) =>
+                checked={checked}
+                disabled={!ok || (!checked && chosen.length >= capacity)}
+                onChange={() =>
                   setSelected(
-                    e.target.checked
-                      ? [...selected, g.id]
-                      : selected.filter((id) => id !== g.id),
+                    checked
+                      ? selected.filter((id) => id !== g.id)
+                      : [...selected, g.id],
                   )
                 }
               />
-              <span className="grid flex-1 min-w-0 gap-2 sm:grid-cols-[1.2fr_1fr_1.6fr]">
-                <span className="wrap-anywhere">{g.guest_name}</span>
-                <span>{g.phone || "—"}</span>
-                <span className="break-all">{g.email || "—"}</span>
+              <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4 wrap-anywhere">
+                <span>{g.guest_name}</span>
+                <span className="text-sm">{phone || g.phone}</span>
                 {!ok && (
-                  <small className="sm:col-span-3 text-amber-800">
-                    {!dest
-                      ? "Mangler gyldig " +
-                        (channel === "sms" ? "mobilnummer" : "e-post")
-                      : "Delt kontakt med " +
-                        guests
-                          .filter(
-                            (other) =>
-                              other.id !== g.id &&
-                              recipient(other, channel) === dest,
-                          )
-                          .map((other) => other.guest_name)
-                          .join(", ") +
-                        ". Rett kontaktinfo eller bruk en annen kanal."}
+                  <small className="w-full text-amber-900">
+                    {phone
+                      ? "Nummeret brukes av flere husstander. Rett det i gjestelisten."
+                      : "Legg inn et gyldig mobilnummer i gjestelisten."}
                   </small>
                 )}
               </span>
@@ -180,9 +174,10 @@ export default function RecipientSelection({ flow, guests }: Props) {
           setStep("preview");
           setNotice("");
           setResults([]);
+          document.getElementById("invitation-flow")?.scrollIntoView();
         }}
       >
-        Forhåndsvis {chosen.length} meldinger
+        Skriv og se SMS {chosen.length ? "(" + chosen.length + ")" : ""} →
       </button>
     </div>
   );
