@@ -1,7 +1,14 @@
 /** Create or resume the supplier draft, upload its media, then submit the matching version for review. */
 import { DisplayError, issue, responseIssue } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
-import { media, profile, bucket, types, type Kind } from "@/lib/supplier";
+import {
+  media,
+  minPortfolio,
+  profile,
+  bucket,
+  types,
+  type Kind,
+} from "@/lib/supplier";
 
 /** Plain-language text for each way the database can refuse an incomplete profile. */
 function incomplete(message: string, kind: Kind) {
@@ -9,7 +16,7 @@ function incomplete(message: string, kind: Kind) {
     return "Du må godta vilkårene før profilen kan sendes inn. Kryss av for samtykke og prøv igjen.";
   if (message.endsWith("media count"))
     return kind === "photographer"
-      ? "Antall filer stemmer ikke. Du trenger minst 20 og høyst 150 porteføljebilder. Du kan i tillegg velge ett profilbilde og opptil 6 videoer."
+      ? `Antall filer stemmer ikke. Du trenger minst ${minPortfolio} og høyst 150 porteføljebilder. Du kan i tillegg velge ett profilbilde og opptil 6 videoer.`
       : "Antall filer stemmer ikke. Du kan velge ett profilbilde, opptil 10 bilder og opptil 3 videoer.";
   return "Noen av filene ble ikke lagret riktig. Prøv å sende inn på nytt. Hvis det feiler igjen, velg filene på nytt.";
 }
