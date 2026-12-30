@@ -1,6 +1,5 @@
 /** Coordinate invitation steps, reminders and delivery feedback. Provider calls live in useInvitationFlow. */
 import ManualPreview from "./invitations/ManualPreview";
-import MessageEditor from "./invitations/MessageEditor";
 import AddRecipients from "./invitations/AddRecipients";
 import InvitationPreview from "./invitations/InvitationPreview";
 import RecipientSelection from "./invitations/RecipientSelection";
@@ -40,13 +39,14 @@ export default function Batch(props: InvitationProps) {
     summary,
     remaining,
     live,
+    bulk,
     results,
   } = flow;
   return (
     <div className="space-y-4" id="invitation-flow">
       <nav aria-label="Steg i invitasjonen" className="flex flex-wrap gap-2">
         {(["design", "select", "preview", "send", "follow"] as const)
-          .filter((step) => live || step !== "send")
+          .filter((step) => bulk || step !== "send")
           .map((step, i) => (
             <button
               key={step}
@@ -81,8 +81,8 @@ export default function Batch(props: InvitationProps) {
                 {
                   design: "Utform",
                   select: "Velg gjester",
-                  preview: live ? "Forhåndsvis" : "Skriv og del SMS",
-                  send: "Send",
+                  preview: bulk ? "Se SMS" : "Skriv og del SMS",
+                  send: live ? "Send" : "Prøvevisning",
                   follow: "Følg opp",
                 }[step]
               }
@@ -230,16 +230,17 @@ export default function Batch(props: InvitationProps) {
                 guests={guests}
                 openGuests={props.openGuests}
               />
-              {live && <MessageEditor flow={flow} />}
             </>
           )}
           {(panel === "preview" || panel === "select" || panel === "send") && (
             <p className="rounded-xl bg-gold-100 p-3 text-sm">
               {live
-                ? "Automatisk utsending er aktivert. Kontroller mottakerne før du sender."
-                : demo
-                  ? "Demo · prøv svarlenken i denne nettleseren. Ingen SMS sendes."
-                  : "Du sender selv fra telefonen. Gjestene trenger nettstedets passord i testperioden."}
+                ? "Hver gjest får en egen SMS. Gjestene trenger nettstedets passord i testperioden."
+                : bulk
+                  ? "Prøvevisning · Ingen SMS sendes. Svar via ekte invitasjonslenker lagres i gjestelisten."
+                  : demo
+                    ? "Demo · prøv svarlenken i denne nettleseren. Ingen SMS sendes."
+                    : "Du sender selv fra telefonen. Gjestene trenger nettstedets passord i testperioden."}
             </p>
           )}
           {notice && (
@@ -257,14 +258,14 @@ export default function Batch(props: InvitationProps) {
               ))}
             </ul>
           )}
-          {!live && (panel === "preview" || panel === "send") && (
+          {!bulk && (panel === "preview" || panel === "send") && (
             <ManualPreview
               flow={flow}
               {...{ w, busy, demo }}
               markSent={props.markSent}
             />
           )}
-          {live && (panel === "preview" || panel === "send") && (
+          {bulk && (panel === "preview" || panel === "send") && (
             <InvitationPreview flow={flow} {...{ w, busy }} />
           )}
         </section>

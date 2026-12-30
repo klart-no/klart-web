@@ -33,12 +33,21 @@ export default function ManualPreview({
         </button>
       </div>
     );
+  const next = chosen[(chosen.indexOf(g) + 1) % chosen.length];
   const url = link(g);
   const text = invitationText(w, g, reminder, url, custom);
   const phone = recipient(g, "sms");
   return (
     <div className="space-y-4">
-      <h2 className="text-2xl">Skriv og del SMS</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl">Skriv og del SMS</h2>
+        <span
+          role="status"
+          className="rounded-full bg-gold-100 px-3 py-1 text-sm"
+        >
+          {chosen.length} igjen i utvalget
+        </span>
+      </div>
       <MessageEditor flow={flow} />
       <div className="space-y-3 rounded-xl border border-stone-200 p-4">
         <label>
@@ -51,7 +60,17 @@ export default function ManualPreview({
             ))}
           </select>
         </label>
-        <p className="rounded-xl bg-sky-50 p-4 whitespace-pre-line wrap-anywhere text-navy-900">
+        {chosen.length > 1 && (
+          <button
+            type="button"
+            disabled={busy}
+            className="minor"
+            onClick={() => setSample(next.id)}
+          >
+            Hopp til neste uten å merke som sendt →
+          </button>
+        )}
+        <p className="rounded-xl bg-stone-50 p-4 whitespace-pre-line wrap-anywhere text-navy-900">
           {text}
         </p>
         <details>
@@ -84,6 +103,7 @@ export default function ManualPreview({
               if (!(await markSent(g, reminder))) return false;
               setNotice(g.guest_name + " er merket som sendt.");
               if (chosen.length === 1) setStep("follow");
+              else setSample(next.id);
               return true;
             }}
           />
