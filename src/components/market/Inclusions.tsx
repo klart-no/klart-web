@@ -25,21 +25,27 @@ export default function Inclusions({
   kind,
   name = "included",
   initial = "",
+  max,
 }: {
   kind: string;
   name?: string;
   initial?: string;
+  max?: number;
 }) {
   const options = defaults[kind] || ["Utstyr", "Transport", "Rigging", "Reise"];
-  const [checked, choose] = useState<string[]>([]);
-  const [other, toggle] = useState(!!initial);
-  const [text, edit] = useState(initial);
+  const parts = initial.split(", ");
+  const rest = parts.filter((part) => !options.includes(part)).join(", ");
+  const [checked, choose] = useState<string[]>(() =>
+    parts.filter((part) => options.includes(part)),
+  );
+  const [other, toggle] = useState(!!rest);
+  const [text, edit] = useState(rest);
   const value = [
     ...checked,
     ...(other && text.trim() ? [text.trim()] : []),
   ].join(", ");
   const required = name === "included";
-  const limit = required ? 600 : 800;
+  const limit = max ?? (required ? 600 : 800);
   return (
     <fieldset className="min-w-0 space-y-2 sm:col-span-2">
       <legend className="font-medium">Hva er inkludert?</legend>
@@ -67,6 +73,7 @@ export default function Inclusions({
           <input
             type="checkbox"
             checked={other}
+            required={required && !checked.length}
             onChange={(e) => toggle(e.target.checked)}
           />
           Annet

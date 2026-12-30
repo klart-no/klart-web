@@ -96,6 +96,7 @@ export default function BookingCard({
         )}
         {seller && (negotiating || active) && r.day >= today() && (
           <Quote
+            kind={r.kind}
             key={JSON.stringify(r.proposal)}
             previous={r.proposal}
             day={r.day}

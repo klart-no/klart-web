@@ -3,7 +3,7 @@ begin;
 do $test$
 declare
  owner_id_test uuid:=gen_random_uuid(); vendor uuid; winner uuid; profile_id uuid; chosen uuid;
- req uuid; offer jsonb; receipt uuid; result jsonb; d date:=current_date+60;
+ req uuid; legacy uuid; offer jsonb; receipt uuid; result jsonb; d date:=current_date+60;
 begin
  insert into auth.users(id,email,email_confirmed_at) values(owner_id_test,owner_id_test||'@example.invalid',now());
  insert into public.no_weddings(owner_id,couple,event_date) values(owner_id_test,'Test & Test',d);
@@ -27,9 +27,12 @@ begin
    select id into strict chosen from public.no_bids where request_id=req and supplier_id=winner;
   end if;
  end loop;
+ select id into strict legacy from public.no_bids where request_id=req and supplier_id=vendor;
+ if has_function_privilege('anon','public.no_market_accept(uuid,text[],integer,integer)','execute') or has_table_privilege('anon','public.no_offer_notices','select') then raise exception 'anon access';end if;
  set local role authenticated;
  begin perform public.no_market_accept(chosen,array['Lys'],12500,0);raise exception 'wrong owner';exception when no_data_found then null; end;
  perform set_config('request.jwt.claim.sub',owner_id_test::text,true);
+ begin perform public.no_market_accept(legacy,'{}',12000,0);raise exception 'old bid accepted';exception when others then if sqlerrm<>'unavailable' then raise;end if;end;
  begin perform public.no_market_accept(chosen,array['Lys'],12000,0);raise exception 'incorrect price';exception when others then if sqlerrm<>'price' then raise;end if;end;
  reset role;
  insert into public.listing_busy_dates(listing_id,date,source) select listing_id,d,'manual' from public.no_bids where id=chosen;
@@ -42,6 +45,7 @@ begin
  perform set_config('request.jwt.claim.sub',winner::text,true);
  if (select count(bid) from public.no_offer_notices)<>1 or not exists(select bid from public.no_offer_notices where accepted and message like 'Test & Test%') then raise exception 'acceptance notice';end if;
  update public.no_offer_notices set seen=true where bid=chosen;
+ if not exists(select bid from public.no_offer_notices where seen and bid=chosen) then raise exception 'mark seen';end if;
  perform set_config('request.jwt.claim.sub',vendor::text,true);
  if (select count(bid) from public.no_offer_notices)<>1 or exists(select bid from public.no_offer_notices where accepted or message like '%Test & Test%') then raise exception 'rejection privacy'; end if;
  reset role;

@@ -1,3 +1,5 @@
+import Inclusions from "../market/Inclusions";
+import { useState } from "react";
 import type { Act, Terms } from "./model";
 import { formatDate, formatNok } from "@/lib/format";
 import { today } from "@/lib/wedding";
@@ -26,16 +28,19 @@ export function Summary({ terms: q }: { terms: Terms }) {
   );
 }
 export function Quote({
+  kind,
   act,
   day,
   previous,
   revision,
 }: {
   act: Act;
+  kind: string;
   day: string;
   previous: Terms | null;
   revision: boolean;
 }) {
+  const [error, report] = useState("");
   return (
     <details>
       <summary className="cursor-pointer font-semibold underline">
@@ -49,6 +54,12 @@ export function Quote({
         className="mt-3 grid gap-3 sm:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault();
+          const included = String(
+            new FormData(e.currentTarget).get("included") || "",
+          ).trim();
+          if (included.length < 3 || included.length > 800)
+            return report("Velg hva som er inkludert eller skriv 3–800 tegn.");
+          report("");
           void act(
             revision ? "revise" : "quote",
             Object.fromEntries(new FormData(e.currentTarget)) as Record<
@@ -98,16 +109,8 @@ export function Quote({
             defaultValue={previous?.finish}
           />
         </label>
-        <label>
-          Inkludert
-          <textarea
-            name="included"
-            required
-            minLength={3}
-            maxLength={800}
-            defaultValue={previous?.included}
-          />
-        </label>
+        <Inclusions kind={kind} max={800} initial={previous?.included} />
+        {error && <p role="alert">{error}</p>}
         <label>
           Ikke inkludert
           <textarea
