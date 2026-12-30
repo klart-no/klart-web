@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Line, Requirement } from "@/lib/market";
 import { evaluateOffer } from "@/lib/market";
 import { today } from "@/lib/wedding";
-import { formatNok as nok } from "@/lib/format";
+import { formatDate, formatNok as nok } from "@/lib/format";
 import type { Brief, Bid } from "./shared";
 
 export const answers = {
@@ -164,9 +164,8 @@ export function Comparison({
     <div className="space-y-3">
       <h3 className="text-2xl">Sammenlign tilbud</h3>
       <p className="text-sm">
-        Velg tillegg for å se ny pris for {r.guests} gjester. Sammenligningen
-        bruker leverandørenes egne svar. Laveste pris gjelder gyldige tilbud som
-        dekker alle valgte krav. Sjekk øvrige kostnader før bestilling.
+        Pris for {r.guests} gjester. Velg tillegg for å oppdatere summen.
+        Laveste pris gjelder gyldige tilbud som dekker alle krav.
       </p>
       <div className="overflow-x-auto rounded-xl border border-stone-200">
         <table className="w-full text-left text-sm">
@@ -189,6 +188,24 @@ export function Comparison({
                 </td>
               ))}
             </tr>
+            {[
+              ["Inkludert", "included"],
+              ["Ikke inkludert", "excluded"],
+              ["Gyldig til", "valid_until"],
+            ].map(([label, key]) => (
+              <tr key={key} className="border-t border-stone-100">
+                <th className="p-3">{label}</th>
+                {rows.map(({ b }) => (
+                  <td key={b.id} className="p-3 align-top wrap-anywhere">
+                    {key === "valid_until"
+                      ? formatDate(b.valid_until)
+                      : key === "included"
+                        ? b.included
+                        : b.excluded || "Ikke oppgitt"}
+                  </td>
+                ))}
+              </tr>
+            ))}
             {[
               ...requirements,
               ...optional.map((name) => ({ name, level: "other" })),
@@ -247,6 +264,11 @@ export function Comparison({
               {rows.map(({ b, total, live, complete, wish }) => (
                 <td className="p-3" key={b.id}>
                   <strong className="text-lg">{nok(total)}</strong>
+                  {total > b.fixed + r.guests * b.per && (
+                    <small className="block">
+                      Herav tillegg {nok(total - b.fixed - r.guests * b.per)}
+                    </small>
+                  )}
                   <div>
                     {!live
                       ? "Utløpt"
@@ -271,13 +293,32 @@ export function Comparison({
                 </td>
               ))}
             </tr>
+            <tr>
+              <th className="p-3">Detaljer</th>
+              {rows.map(({ b }) => (
+                <td key={b.id} className="p-3">
+                  <button
+                    className="minor"
+                    onClick={() => {
+                      const card = document.getElementById("bid-" + b.id);
+                      card?.focus();
+                      card?.scrollIntoView({ block: "center" });
+                    }}
+                  >
+                    Se {b.name} ↓
+                  </button>
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-stone-600">
-        Valg her endrer ikke tidligere importerte tilbud. Importer på nytt for å
-        lagre endrede tillegg.
-      </p>
+      {rows.some(({ b }) => !b.booking_terms) && (
+        <p className="text-xs text-stone-600">
+          Valg her endrer ikke tidligere importerte tilbud. Importer på nytt for
+          å lagre endrede tillegg.
+        </p>
+      )}
     </div>
   );
 }

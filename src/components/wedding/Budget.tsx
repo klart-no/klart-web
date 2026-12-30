@@ -46,6 +46,7 @@ export default function Budget(props: BudgetProps) {
         </>
       ) : !finding ? (
         <SupplierList
+          requests={props.requests}
           {...{ w, n: guestCount, busy, save, market, findPage, go }}
           edit={(index, q) => openEditor({ mode: "quote", index, q })}
           add={(kind) => add({ name: "", kind })}

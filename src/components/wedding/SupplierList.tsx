@@ -21,6 +21,7 @@ export default function SupplierList({
   edit,
   add,
   market,
+  requests,
   findPage,
   go,
 }: {
@@ -30,6 +31,7 @@ export default function SupplierList({
   save: (w: Wedding) => Promise<boolean>;
   edit: (index: number, q?: Quote) => void;
   add: (kind: string) => void;
+  requests: Record<string, number>;
   market?: (kind: Service) => void;
   findPage: () => void;
   go: () => void;
@@ -51,63 +53,98 @@ export default function SupplierList({
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl">Mine leverandører</h2>
           <p className="mt-1 text-sm text-stone-600">
             {included.filter((r) => r.booked.length).length} av{" "}
-            {included.length} kategorier bestilt · {n} gjester
+            {included.length} kategorier bestilt ·{" "}
+            {Object.keys(requests).length} aktive forespørsler
           </p>
         </div>
         <button className="primary" onClick={findPage}>
-          + Finn eller legg til
+          Finn leverandør →
         </button>
       </div>
       <div className="divide-y divide-stone-100 overflow-hidden rounded-3xl border border-stone-200 bg-white">
-        <div className="hidden grid-cols-[1.25fr_1.4fr_1fr_1fr_16px] gap-3 bg-stone-50 px-5 py-3 text-sm text-stone-600 md:grid">
-          <span>Kategori</span>
-          <span>Leverandør</span>
-          <span>Status</span>
-          <span className="text-right">Avtalt pris</span>
+        <div className="hidden grid-cols-[minmax(0,1fr)_9rem] gap-3 bg-stone-50 px-5 py-3 text-sm text-stone-600 md:grid">
+          <div className="grid grid-cols-[1.25fr_1.4fr_1fr_1fr_16px] gap-3">
+            <span>Kategori</span>
+            <span>Leverandør</span>
+            <span>Status</span>
+            <span className="text-right">Avtalt pris</span>
+          </div>
+          <span className="text-right">Handling</span>
         </div>
         {included.map((row) => {
           const { kind, list, booked, total, status } = row,
             chosen = booked.length ? booked : list;
           const expanded = active === kind;
+          const requestCount = requests[kind];
+          const marketplace =
+            market && Object.hasOwn(services, kind) && !booked.length;
+          const label = booked.length
+            ? "Se avtale"
+            : requestCount !== undefined
+              ? requestCount
+                ? "Se tilbud"
+                : "Se forespørsel"
+              : marketplace
+                ? "Be om tilbud"
+                : list.length
+                  ? "Se detaljer"
+                  : "Legg til";
           return (
             <div key={kind}>
-              <button
-                onClick={() => open(expanded ? "" : kind)}
-                aria-expanded={expanded}
-                className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-4 text-left hover:bg-gold-50 md:grid-cols-[1.25fr_1.4fr_1fr_1fr_16px] md:gap-3 md:p-5"
-              >
-                <strong className="font-medium">
-                  {categories[kind] || kind}
-                </strong>
-                <span className="row-start-2 truncate text-sm text-stone-600 md:row-auto">
-                  {chosen.map((x) => x.q.name).join(", ") || "—"}
-                </span>
-                <span
-                  className={
-                    "w-fit rounded-full px-3 py-1 text-xs " +
-                    (booked.length
-                      ? "bg-emerald-50 text-emerald-800"
-                      : list.length
-                        ? "bg-gold-100 text-gold-800"
-                        : "bg-stone-100")
-                  }
+              <div className="grid items-center md:grid-cols-[minmax(0,1fr)_9rem]">
+                <button
+                  onClick={() => open(expanded ? "" : kind)}
+                  aria-expanded={expanded}
+                  className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-4 text-left hover:bg-gold-50 md:grid-cols-[1.25fr_1.4fr_1fr_1fr_16px] md:gap-3 md:px-5 md:py-4"
                 >
-                  {status}
-                </span>
-                <span className="text-right text-sm">
-                  {total !== null
-                    ? formatNok(total)
-                    : booked.length
-                      ? "Pris mangler"
-                      : "—"}
-                </span>
-                <span className="hidden md:block" aria-hidden="true">
-                  {expanded ? "−" : "+"}
-                </span>
-              </button>
+                  <strong className="font-medium">
+                    {categories[kind] || kind}
+                  </strong>
+                  <span className="row-start-2 truncate text-sm text-stone-600 md:row-auto">
+                    {chosen.map((x) => x.q.name).join(", ") || "—"}
+                  </span>
+                  <span
+                    className={
+                      "w-fit rounded-full px-3 py-1 text-xs " +
+                      (booked.length
+                        ? "bg-emerald-50 text-emerald-800"
+                        : list.length
+                          ? "bg-gold-100 text-gold-800"
+                          : "bg-stone-100")
+                    }
+                  >
+                    {requestCount !== undefined && !booked.length
+                      ? requestCount
+                        ? requestCount + " tilbud"
+                        : "Venter på tilbud"
+                      : status}
+                  </span>
+                  <span className="text-right text-sm">
+                    {total !== null
+                      ? formatNok(total)
+                      : booked.length
+                        ? "Pris mangler"
+                        : "—"}
+                  </span>
+                  <span className="hidden md:block" aria-hidden="true">
+                    {expanded ? "−" : "+"}
+                  </span>
+                </button>
+                <button
+                  className="minor mr-5 mb-3 text-right md:mb-0"
+                  disabled={busy}
+                  aria-label={label + " · " + categories[kind]}
+                  onClick={() => {
+                    if (marketplace) market(kind as Service);
+                    else if (list.length) open(expanded ? "" : kind);
+                    else add(kind);
+                  }}
+                >
+                  {expanded && !marketplace && list.length ? "Lukk" : label}
+                </button>
+              </div>
               {expanded && (
                 <div className="space-y-4 bg-stone-50 p-5">
                   {list.map(({ q, index }) => (
@@ -165,14 +202,16 @@ export default function SupplierList({
                         <button className="secondary" onClick={findPage}>
                           Finn leverandør
                         </button>
-                        {market && (
-                          <button
-                            className="secondary"
-                            onClick={() => market(kind as Service)}
-                          >
-                            Be om tilbud
-                          </button>
-                        )}
+                        {market &&
+                          requestCount === undefined &&
+                          !booked.length && (
+                            <button
+                              className="secondary"
+                              onClick={() => market(kind as Service)}
+                            >
+                              Be om tilbud
+                            </button>
+                          )}
                       </>
                     )}
                     <button className="minor" onClick={() => add(kind)}>

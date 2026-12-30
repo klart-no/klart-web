@@ -3,6 +3,7 @@ import { useState } from "react";
 import { today, type Wedding } from "@/lib/wedding";
 import {
   duration,
+  requestBudget,
   equipment,
   levels,
   options,
@@ -13,7 +14,7 @@ import {
 } from "@/lib/market";
 import { Summary, services, type Service } from "./shared";
 
-const steps = ["Tjeneste", "Tid og sted", "Ønsker", "Budsjett", "Se gjennom"];
+const steps = ["Tid og sted", "Ønsker og pris", "Bekreft"];
 const unknown = "Ikke bestemt";
 const neutral = "Åpen for forslag";
 type Props = {
@@ -21,7 +22,7 @@ type Props = {
   demo: boolean;
   forecast: number;
   initial: Service;
-  preselected?: boolean;
+
   locked: boolean;
   active: Service[];
   publish: (
@@ -34,13 +35,13 @@ export default function RequestWizard({
   demo,
   forecast,
   initial,
-  preselected,
+
   locked,
   active,
   publish,
 }: Props) {
   const [kind, choose] = useState(initial);
-  const [step, move] = useState(preselected ? 1 : 0);
+  const [step, move] = useState(0);
   const [warning, warn] = useState("");
   const prefix =
     "no-request-v2-" + (demo ? "demo" : w.owner_id) + "-" + w.event_date + "-";
@@ -118,14 +119,15 @@ export default function RequestWizard({
       </label>
     );
   }
+  const budget = requestBudget(d.low, d.high);
   const values = {
     kind,
     day: w.event_date,
     area: d.area.trim(),
     guests: d.guests,
     hours: String(Math.ceil(timing.work / 60)),
-    low: d.low || "",
-    high: d.high || "",
+    low: budget?.low ?? "",
+    high: budget?.high ?? "",
     priority: d.priority,
     needs: d.needs?.trim() || "Se spesifikasjonene over.",
     expires: d.expires,
@@ -148,12 +150,12 @@ export default function RequestWizard({
       onSubmit={async (e) => {
         e.preventDefault();
         if (locked || blocked) return;
-        if (step === 1) {
+        if (step === 0) {
           if (d.area.trim().length < 2)
             return warn("Skriv inn by eller region.");
           if (timing.error) return warn(timing.error);
         }
-        if (step === 2) {
+        if (step === 1) {
           if (kind === "dj" && Number(d.play) * 60 > timing.work)
             return warn("Spilletiden må være innenfor arbeidstiden.");
           if (
@@ -169,14 +171,11 @@ export default function RequestWizard({
           if (values.needs.length < 3)
             return warn("Skriv minst tre tegn eller tøm tilleggsfeltet.");
         }
-        if (
-          step === 3 &&
-          (!!d.low !== !!d.high || (d.high && +d.low >= +d.high))
-        )
+        if (step === 1 && !budget)
           return warn(
-            "Fyll inn begge beløp med høyest pris sist, eller la begge stå tomme.",
+            "Maksprisen må være høyere enn minsteprisen. Du kan også fjerne minsteprisen.",
           );
-        if (step < 4) return go(step + 1);
+        if (step < 2) return go(step + 1);
         if (
           e.currentTarget.querySelector<HTMLInputElement>(
             'input[name="consent"]',
@@ -194,11 +193,11 @@ export default function RequestWizard({
     >
       <div className="flex flex-wrap justify-between gap-2">
         <span className="eyebrow text-gold-700">
-          Steg {step + 1} av 5 · {services[kind]}
+          Steg {step + 1} av 3 · {services[kind]}
         </span>
         <span className="text-xs text-stone-500">{saved}</span>
       </div>
-      <ol className="grid grid-cols-5 gap-2">
+      <ol className="grid grid-cols-3 gap-2">
         {steps.map((s, i) => (
           <li
             key={s}
@@ -218,10 +217,8 @@ export default function RequestWizard({
         <h3 className="text-2xl">
           {
             [
-              "Hva trenger dere?",
               "Når og hvor?",
               "Hva skal tilbudet dekke?",
-              "Pris og prioritering",
               "Dette ser leverandørene",
             ][step]
           }
@@ -257,12 +254,13 @@ export default function RequestWizard({
             </div>
             {blocked && (
               <p>
-                Lukk eksisterende forespørsel nedenfor før dere legger ut en ny.
+                Dere har allerede en forespørsel her. Velg «Tilbake til tilbud»
+                for å se den.
               </p>
             )}
           </>
         )}
-        {step === 1 && (
+        {step === 0 && !blocked && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <label>
@@ -326,138 +324,172 @@ export default function RequestWizard({
             </div>
           </>
         )}
-        {step === 2 && (
+        {step === 1 && (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {kind === "dj" ? (
-                <>
-                  {field("Aktiv spilletid (timer)", "play", "number", false, {
-                    step: 0.25,
-                    min: 0.25,
-                    max: 24,
-                    placeholder: "På stedet i " + duration(timing.work),
-                  })}
-                  {field("Tilgang for rigging fra", "setup", "time")}
-                  {select("Spilleøkter", "sets", [
-                    unknown,
-                    "Sammenhengende",
-                    "Flere økter",
-                  ])}
-                  {field("Musikk, sjangre og tradisjoner", "genres")}
-                  {field("Språk", "language")}
-                </>
-              ) : kind === "photographer" ? (
-                <>
-                  {select("Tjeneste", "media", [
-                    "Kun foto",
-                    "Kun video",
-                    "Foto og video",
-                  ])}
-                  {select("Antall fotografer", "staff", [
-                    neutral,
-                    "1",
-                    "2",
-                    "3 eller flere",
-                  ])}
-                  {field("Antall lokasjoner", "places", "number", false, {
-                    min: 1,
-                    max: 30,
-                  })}
-                  {select("Stil", "style", [
-                    neutral,
-                    "Klassisk",
-                    "Dokumentarisk",
-                    "Naturlig",
-                    "Editorial",
-                    "Filmaktig",
-                    "Lyst og romantisk",
-                    "Mørkt og dramatisk",
-                  ])}
-                  {d.media !== "Kun video" && (
-                    <>
-                      {select("Bildelevering", "prints", [
+            <div className="grid gap-4 sm:grid-cols-2">
+              {kind === "photographer" &&
+                select("Tjeneste", "media", [
+                  "Kun foto",
+                  "Kun video",
+                  "Foto og video",
+                ])}
+              {kind === "dj" &&
+                field("Musikk, sjangre og tradisjoner", "genres")}
+              {field("Makspris i kr (valgfritt)", "high", "number", false, {
+                min: 1,
+                max: 100000000,
+              })}
+              {field("Tilbudsfrist", "expires", "date", true, {
+                min: today(),
+                max: w.event_date,
+              })}
+            </div>
+            <details
+              open={!!d.low || undefined}
+              className="space-y-4 rounded-xl bg-stone-50 p-4"
+            >
+              <summary className="cursor-pointer font-medium">
+                Flere ønsker, utstyr og krav
+              </summary>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {kind === "dj" ? (
+                  <>
+                    {field("Aktiv spilletid (timer)", "play", "number", false, {
+                      step: 0.25,
+                      min: 0.25,
+                      max: 24,
+                      placeholder: "På stedet i " + duration(timing.work),
+                    })}
+                    {field("Tilgang for rigging fra", "setup", "time")}
+                    {select("Spilleøkter", "sets", [
+                      unknown,
+                      "Sammenhengende",
+                      "Flere økter",
+                    ])}
+
+                    {field("Språk", "language")}
+                  </>
+                ) : kind === "photographer" ? (
+                  <>
+                    {select("Antall fotografer", "staff", [
+                      neutral,
+                      "1",
+                      "2",
+                      "3 eller flere",
+                    ])}
+                    {field("Antall lokasjoner", "places", "number", false, {
+                      min: 1,
+                      max: 30,
+                    })}
+                    {select("Stil", "style", [
+                      neutral,
+                      "Klassisk",
+                      "Dokumentarisk",
+                      "Naturlig",
+                      "Editorial",
+                      "Filmaktig",
+                      "Lyst og romantisk",
+                      "Mørkt og dramatisk",
+                    ])}
+                    {d.media !== "Kun video" && (
+                      <>
+                        {select("Bildelevering", "prints", [
+                          unknown,
+                          "Digitalt",
+                          "Papirbilder",
+                          "Digitalt og papirbilder",
+                        ])}
+                        {select("Redigerte bilder", "images", [
+                          neutral,
+                          "100+",
+                          "300+",
+                          "500+",
+                          "800+",
+                        ])}
+                      </>
+                    )}
+                    {d.media !== "Kun foto" &&
+                      select("Videolevering", "video", [
                         unknown,
                         "Digitalt",
-                        "Papirbilder",
-                        "Digitalt og papirbilder",
+                        "USB",
+                        "Digitalt og USB",
                       ])}
-                      {select("Redigerte bilder", "images", [
-                        neutral,
-                        "100+",
-                        "300+",
-                        "500+",
-                        "800+",
-                      ])}
-                    </>
-                  )}
-                  {d.media !== "Kun foto" &&
-                    select("Videolevering", "video", [
-                      unknown,
-                      "Digitalt",
-                      "USB",
-                      "Digitalt og USB",
+                    {select("Leveringsfrist", "delivery", [
+                      neutral,
+                      "2 uker",
+                      "4 uker",
+                      "6 uker",
+                      "8 uker",
                     ])}
-                  {select("Leveringsfrist", "delivery", [
-                    neutral,
-                    "2 uker",
-                    "4 uker",
-                    "6 uker",
-                    "8 uker",
-                  ])}
-                </>
-              ) : (
-                <>
-                  {field("Sitteplasser", "seats", "number", false, {
-                    min: 1,
-                    max: 5000,
-                  })}
-                  {field("Ståplasser", "standing", "number", false, {
-                    min: 0,
-                    max: 5000,
-                  })}
-                  {field("Antall rom", "rooms", "number", false, {
-                    min: 0,
-                    max: 5000,
-                  })}
-                  {field(
-                    "Antall parkeringsplasser",
-                    "parking",
-                    "number",
-                    false,
-                    { min: 0, max: 5000 },
-                  )}
-                  {field("Størrelse på scene og dansegulv", "size")}
-                  {field("Ønsker for dekorasjoner", "decor")}
-                  {field("Åpent til", "closing", "time")}
-                </>
-              )}
-            </div>
-            <p className="text-sm text-stone-600">
-              Velg det som er relevant. Tid, valgt leveranse og konkrete
-              minstekrav regnes som «Må ha». Tomme valg tas ikke med.
-            </p>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {options(kind, d.media).map((name) => (
-                <label key={name} className="rounded-xl bg-stone-50 p-3">
-                  {name}
-                  <select
-                    value={d[name] || ""}
-                    onChange={(e) => change(name, e.target.value)}
-                  >
-                    <option value="">Ikke valgt</option>
-                    {Object.entries(levels)
-                      .filter(
-                        ([id]) => id !== "venue" || equipment.includes(name),
-                      )
-                      .map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ))}
-            </div>
+                  </>
+                ) : (
+                  <>
+                    {field("Sitteplasser", "seats", "number", false, {
+                      min: 1,
+                      max: 5000,
+                    })}
+                    {field("Ståplasser", "standing", "number", false, {
+                      min: 0,
+                      max: 5000,
+                    })}
+                    {field("Antall rom", "rooms", "number", false, {
+                      min: 0,
+                      max: 5000,
+                    })}
+                    {field(
+                      "Antall parkeringsplasser",
+                      "parking",
+                      "number",
+                      false,
+                      { min: 0, max: 5000 },
+                    )}
+                    {field("Størrelse på scene og dansegulv", "size")}
+                    {field("Ønsker for dekorasjoner", "decor")}
+                    {field("Åpent til", "closing", "time")}
+                  </>
+                )}
+              </div>
+              <p className="text-sm text-stone-600">
+                Velg det som er relevant. Tid, valgt leveranse og konkrete
+                minstekrav regnes som «Må ha». Tomme valg tas ikke med.
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {options(kind, d.media).map((name) => (
+                  <label key={name} className="rounded-xl bg-stone-50 p-3">
+                    {name}
+                    <select
+                      value={d[name] || ""}
+                      onChange={(e) => change(name, e.target.value)}
+                    >
+                      <option value="">Ikke valgt</option>
+                      {Object.entries(levels)
+                        .filter(
+                          ([id]) => id !== "venue" || equipment.includes(name),
+                        )
+                        .map(([id, label]) => (
+                          <option key={id} value={id}>
+                            {label}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {" "}
+                {select("Hva betyr mest?", "priority", [
+                  "Mest for pengene",
+                  "Kvalitet",
+                  "Pris",
+                  "Åpen for forslag",
+                ])}
+                {field("Minstepris i kr (valgfritt)", "low", "number", false, {
+                  min: 0,
+                  max: 99999999,
+                })}
+              </div>
+            </details>
             <label>
               Andre ønsker (valgfritt)
               <textarea
@@ -469,29 +501,7 @@ export default function RequestWizard({
             </label>
           </>
         )}
-        {step === 3 && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field("Fra kr (valgfritt)", "low", "number", false, {
-              min: 0,
-              max: 99999999,
-            })}
-            {field("Til kr (valgfritt)", "high", "number", false, {
-              min: 1,
-              max: 100000000,
-            })}
-            {select("Hva betyr mest?", "priority", [
-              "Mest for pengene",
-              "Kvalitet",
-              "Pris",
-              "Åpen for forslag",
-            ])}
-            {field("Tilbudsfrist", "expires", "date", true, {
-              min: today(),
-              max: w.event_date,
-            })}
-          </div>
-        )}
-        {step === 4 && (
+        {step === 2 && (
           <>
             <Summary
               r={{
@@ -546,7 +556,7 @@ export default function RequestWizard({
             </button>
           )}
           <button className="primary" disabled={blocked}>
-            {step === 4
+            {step === 2
               ? demo
                 ? "Prøv med eksempeltilbud"
                 : "Publiser forespørsel"

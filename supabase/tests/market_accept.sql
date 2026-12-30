@@ -27,6 +27,32 @@ begin
    select id into strict chosen from public.no_bids where request_id=req and supplier_id=winner;
   end if;
  end loop;
+ -- An unrelated supplier cannot pause intake.
+ begin
+  perform public.no_market_manage('pause',jsonb_build_object('id',req));
+  raise exception 'foreign pause';
+ exception when no_data_found then null; end;
+ perform set_config('request.jwt.claim.sub',owner_id_test::text,true);
+ perform public.no_market_manage('pause',jsonb_build_object('id',req));
+ vendor:=gen_random_uuid();profile_id:=gen_random_uuid();
+ insert into auth.users(id,email,email_confirmed_at) values(vendor,vendor||'@example.invalid',now());
+ insert into public.listings(id,owner_user_id,status,kind,name,region,slug,price_min,price_max,contact_email)
+ values(profile_id,vendor,'published','dj','Test','Rogaland',profile_id::text,10,100,'demo@example.invalid');
+ perform set_config('request.jwt.claim.sub',vendor::text,true);
+ if exists(select from jsonb_array_elements(public.no_market_feed()->'requests') x where x->>'id'=req::text) then raise exception 'paused request visible';end if;
+ begin
+  perform public.no_market_offer(offer||jsonb_build_object('listing',profile_id));
+  raise exception 'accepted late bid';
+ exception when others then if sqlerrm<>'unavailable' then raise;end if; end;
+ perform set_config('request.jwt.claim.sub',owner_id_test::text,true);
+ perform public.no_market_manage('resume',jsonb_build_object('id',req));
+ perform set_config('request.jwt.claim.sub',vendor::text,true);
+ if not exists(select from jsonb_array_elements(public.no_market_feed()->'requests') x where x->>'id'=req::text) then raise exception 'resume failed';end if;
+ perform set_config('request.jwt.claim.sub',owner_id_test::text,true);
+ result:=public.no_market_manage('pause',jsonb_build_object('id',req));
+ if not (result->0->>'paused')::boolean or (result->0->>'closed')::boolean then raise exception 'pause closed request';end if;
+ select supplier_id into strict vendor from public.no_bids where request_id=req and supplier_id<>winner;
+ perform set_config('request.jwt.claim.sub',vendor::text,true);
  select id into strict legacy from public.no_bids where request_id=req and supplier_id=vendor;
  if has_function_privilege('anon','public.no_market_accept(uuid,text[],integer,integer)','execute') or has_table_privilege('anon','public.no_offer_notices','select') then raise exception 'anon access';end if;
  set local role authenticated;

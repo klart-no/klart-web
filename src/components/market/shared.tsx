@@ -45,7 +45,7 @@ export function Summary({ r }: { r: Brief }) {
         </div>
         <span className="self-start rounded-full bg-gold-50 px-3 py-2 text-sm">
           {r.high
-            ? formatNok(r.low || 0) + " – " + formatNok(r.high)
+            ? (r.low ? formatNok(r.low) + " – " : "Maks ") + formatNok(r.high)
             : "Budsjett ikke delt"}
         </span>
       </div>

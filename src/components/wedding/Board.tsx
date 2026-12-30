@@ -78,6 +78,7 @@ export default function Board({
   const filters = useGuestFilters();
   const summaryData = weddingProgress(w, guests);
   const { forecast, yes, pending, entries, dueSoon } = summaryData;
+  const [requests, setRequests] = useState<Record<string, number>>({});
   const [offers, countOffers] = useState(0);
   const [offerError, setOfferError] = useState("");
   const [retryOffers, retry] = useState(0);
@@ -90,6 +91,7 @@ export default function Board({
     )
       return;
     let active = true;
+    setRequests({});
     async function load() {
       try {
         const result = demo
@@ -105,6 +107,13 @@ export default function Board({
         const rows = result.data;
         if (result.error || !Array.isArray(rows)) throw Error();
         setOfferError("");
+        setRequests(
+          Object.fromEntries(
+            rows
+              .filter((r) => r.active && r.day === w.event_date)
+              .map((r) => [r.kind, r.bids.length]),
+          ),
+        );
         countOffers(
           rows.reduce((n, r) => n + (r.active ? r.bids.length : 0), 0),
         );
@@ -270,6 +279,7 @@ export default function Board({
             save={save}
             offers={canPublish ? () => setTab("offers") : undefined}
             market={canPublish ? (kind) => setTab("offers", kind) : undefined}
+            requests={canPublish ? requests : {}}
             suppliers={tab !== "budget"}
             finding={tab === "findSupplier"}
             findPage={() => go("findSupplier")}
