@@ -1,6 +1,7 @@
 "use client";
 import { issue, explain } from "@/lib/diagnostics";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import CalendarLink from "./CalendarLink";
 import BookingCalendar from "../venue-page/BookingCalendar";
 import StepAccount from "@/components/signup/StepAccount";
@@ -53,6 +54,7 @@ export function Logout() {
   );
 }
 export function Calendar({ row }: { row: Listing }) {
+  const router = useRouter();
   const [error, show] = useState(""),
     [busy, set] = useState(false);
   const [selected, pick] = useState("");
@@ -68,7 +70,8 @@ export function Calendar({ row }: { row: Listing }) {
             .eq("date", date)
         : db.insert({ listing_id: row.id, date, source: "manual" }));
       if (!error) {
-        location.reload();
+        router.refresh();
+        set(false);
         return;
       }
       throw error;
@@ -113,26 +116,35 @@ export function Calendar({ row }: { row: Listing }) {
       </form>
       <CalendarLink listing={row.id} />
       {error && <p role="alert">{error}</p>}
-      {row.listing_busy_dates
-        .toSorted((a, b) => a.date.localeCompare(b.date))
-        .map((d) => (
-          <p key={d.date + d.source}>
-            {formatDate(d.date)}{" "}
-            {d.source === "manual" ? (
-              <button
-                disabled={busy}
-                className="secondary"
-                onClick={() => save(d.date, true)}
+      {row.listing_busy_dates.length > 0 && (
+        <ul className="divide-y divide-stone-200 rounded-xl border border-stone-200 bg-white">
+          {row.listing_busy_dates
+            .toSorted((a, b) => a.date.localeCompare(b.date))
+            .map((d) => (
+              <li
+                key={d.date + d.source}
+                className="flex items-center justify-between gap-3 px-4 py-2"
               >
-                Fjern
-              </button>
-            ) : d.source === "booking" ? (
-              "Bekreftet testbooking"
-            ) : (
-              "iCal"
-            )}
-          </p>
-        ))}
+                <span>{formatDate(d.date)}</span>
+                {d.source === "manual" ? (
+                  <button
+                    disabled={busy}
+                    className="rounded-lg border border-gold-500 px-3 py-1 text-sm"
+                    onClick={() => save(d.date, true)}
+                  >
+                    Fjern
+                  </button>
+                ) : (
+                  <span className="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700">
+                    {d.source === "booking"
+                      ? "Bekreftet testbooking"
+                      : "Fra kalenderen din"}
+                  </span>
+                )}
+              </li>
+            ))}
+        </ul>
+      )}
     </details>
   );
 }

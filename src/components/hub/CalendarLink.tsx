@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { issue } from "@/lib/diagnostics";
 import { syncAdvice } from "@/lib/ical/advice";
 import { createClient } from "@/lib/supabase/client";
@@ -25,6 +26,8 @@ export default function CalendarLink({ listing }: { listing: string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const router = useRouter();
 
   async function load() {
     const { data, error } = await createClient().rpc(
@@ -57,9 +60,12 @@ export default function CalendarLink({ listing }: { listing: string }) {
     }
     setMessage(result.ok ? done : result.message);
     await load();
-    // The busy days shown above come from the page, so refresh them too.
-    if (result.ok) location.reload();
-    else setBusy(false);
+    // Refresh the busy days from the server without leaving this page.
+    if (result.ok) {
+      setFormKey((k) => k + 1);
+      router.refresh();
+    }
+    setBusy(false);
   }
 
   const synced = status?.last_synced_at
@@ -92,6 +98,7 @@ export default function CalendarLink({ listing }: { listing: string }) {
       )}
       {status !== undefined && (
         <form
+          key={formKey}
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
