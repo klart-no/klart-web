@@ -193,6 +193,17 @@ export function readMembers(data: FormData, count: number): Member[] {
     };
   });
 }
+/** Only the public RSVP uses a shared confirmation. Keep the dietary flags per person. */
+export function readRsvpMembers(
+  data: FormData,
+  count: number,
+): Member[] | null {
+  if (count > 0 && data.get("householdConsent") !== "yes") return null;
+  return readMembers(data, count).map((member) => ({
+    ...member,
+    consent: Boolean(member.allergy || member.diet),
+  }));
+}
 export function validMembers(value: unknown, count: number): value is Member[] {
   return (
     Array.isArray(value) &&
