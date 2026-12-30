@@ -1,4 +1,5 @@
 /** The wedding's guest list is the only address book. A search only narrows the visible rows. */
+import MessageEditor from "./MessageEditor";
 import { useState } from "react";
 import { recipient } from "@/lib/invitations";
 import type { InvitationFlow, InvitationProps } from "./useInvitationFlow";
@@ -42,6 +43,36 @@ export default function RecipientSelection({
     .slice(0, Math.max(0, capacity - chosen.length));
   return (
     <div className="space-y-4">
+      <fieldset>
+        <legend className="mb-2 font-medium">Hvordan vil dere sende?</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {(["phone", flow.canBatch ? "batch" : "practice"] as const).map(
+            (method) => (
+              <button
+                type="button"
+                key={method}
+                aria-pressed={flow.method === method}
+                className="rounded-xl border border-stone-200 p-4 text-left text-sm aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
+                onClick={() => {
+                  setPreviewVersion("");
+                  setNotice("");
+                  setResults([]);
+                  flow.setMethod(method);
+                }}
+              >
+                <strong className="mb-1 block text-base">
+                  {method === "phone" ? "Fra egen mobil" : "Samlet utsending"}
+                </strong>
+                {method === "phone"
+                  ? "Én om gangen i Meldinger."
+                  : method === "batch"
+                    ? "NordicOccasions sender én privat SMS til hver husstand."
+                    : "Prøv med flere gjester. Ingen SMS sendes."}
+              </button>
+            ),
+          )}
+        </div>
+      </fieldset>
       <div className="rounded-xl bg-stone-50 p-4 text-sm">
         <p>
           Navn og mobilnummer hentes automatisk fra gjestelisten. Kryss av for
@@ -166,9 +197,15 @@ export default function RecipientSelection({
           );
         })}
       </div>
+      {flow.bulk && <MessageEditor flow={flow} />}
+      {flow.live && chosen.length > capacity && (
+        <p role="alert">
+          Velg færre mottakere. Dere har {capacity} forsøk igjen.
+        </p>
+      )}
       <button
         className="primary"
-        disabled={!chosen.length}
+        disabled={!chosen.length || chosen.length > capacity}
         onClick={() => {
           setPreviewVersion(version);
           setStep("preview");
@@ -177,7 +214,8 @@ export default function RecipientSelection({
           document.getElementById("invitation-flow")?.scrollIntoView();
         }}
       >
-        Skriv og se SMS {chosen.length ? "(" + chosen.length + ")" : ""} →
+        {flow.bulk ? "Se personlige SMS-er" : "Skriv og del SMS"}{" "}
+        {chosen.length ? "(" + chosen.length + ")" : ""} →
       </button>
     </div>
   );

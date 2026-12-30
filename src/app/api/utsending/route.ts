@@ -11,7 +11,7 @@ import {
   type Channel,
 } from "@/lib/invitations";
 import type { Guest } from "@/lib/wedding";
-import { channels, deliver, type Job } from "./provider";
+import { allowedDestinations, channels, deliver, type Job } from "./provider";
 export const maxDuration = 300;
 function reply(data: unknown, status = 200) {
   return Response.json(data, {
@@ -149,6 +149,8 @@ export async function POST(req: Request) {
       })
     )
       return reply(null, 422);
+    if (!allowedDestinations(rows.map((g) => recipient(g, channel))))
+      return reply(null, 412);
     const admin = createAdminClient();
     const { data, error } = await admin.rpc("no_dispatch_claim", {
       wid: owner,

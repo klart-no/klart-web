@@ -121,12 +121,14 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
           onClick={panel === "preview" ? () => setStep("send") : send}
         >
           {panel === "preview"
-            ? "Kontroller utsending →"
+            ? live
+              ? "Kontroller utsending →"
+              : "Se alle meldingene →"
             : working
               ? "Sender …"
               : live
                 ? "Send " + chosen.length + " meldinger"
-                : "Test " + chosen.length + " meldinger"}
+                : "Fullfør prøvevisning"}
         </button>
       </div>
     </div>

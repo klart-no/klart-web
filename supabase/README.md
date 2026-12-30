@@ -98,3 +98,19 @@ For live groups, configure production-only server variables in Vercel and redepl
 - Only when ready for real, potentially billable delivery, set INVITATION_DELIVERY to live. Leave unset for tests. Each channel also requires all its own variables and production mode.
 
 Test on a controlled recipient before broader use. Select up to 300 at once. Each wedding can reserve up to 300 attempts in a rolling 24 hours across both channels, including reminders and failed attempts. An accepted send records provider acceptance only. One accepted invitation and one reminder are allowed per guest row across both channels. Manual status changes do not reset that protection. The server-only no_dispatch table holds provider references. A definitive failure can be retried. Reserved or unknown attempts stay blocked pending reconciliation with the provider. Never retry an uncertain send without checking its status.
+
+### Restricted SMS rehearsal and pilot
+
+Keep `INVITATION_DELIVERY` unset for rehearsals. In Gjester → Invitasjoner → Velg gjester,
+choose Samlet utsending to review the individual messages without dispatching or marking them sent.
+Personal links for a signed-in wedding still accept real replies. Fra egen mobil opens one phone
+draft at a time and requires a separate manual confirmation. Use separate test households for the
+two real sending methods. A sent or answered invitation is excluded from new invitations.
+
+For an explicitly approved, billable Norwegian pilot only, configure the production Twilio settings
+above, restrict `INVITATION_SENDERS` to the confirmed pilot account, set
+`INVITATION_PILOT_NUMBERS` to 1–10 comma-separated consenting mobile numbers in +47 format
+(no internal spaces), and use `INVITATION_DELIVERY=sms-pilot`. Redeploy. Never commit these values.
+The server rejects the whole batch before reservation if any destination is outside the list.
+Email stays disabled. The list limits destinations, not cumulative spend or reminders.
+Check provider outcomes before retrying. Remove the pilot settings and redeploy after the test.

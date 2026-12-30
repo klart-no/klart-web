@@ -7,10 +7,33 @@ type Result = {
   reference?: string;
 };
 
+// Never return the pilot phone list to the browser. An invalid list disables delivery.
+function pilotNumbers() {
+  const numbers = (process.env.INVITATION_PILOT_NUMBERS || "")
+    .split(",")
+    .map((n) => n.trim());
+  return numbers.length <= 10 && numbers.every((n) => /^\+47[49]\d{7}$/.test(n))
+    ? new Set(numbers)
+    : new Set<string>();
+}
+
+export function allowedDestinations(numbers: string[]) {
+  if (process.env.INVITATION_DELIVERY !== "sms-pilot")
+    return process.env.INVITATION_DELIVERY === "live";
+  const allowed = pilotNumbers();
+  return (
+    numbers.length > 0 &&
+    numbers.length <= 10 &&
+    numbers.every((n) => allowed.has(n))
+  );
+}
+
 export function channels(actor: string) {
   const env = process.env;
+  const pilot = env.INVITATION_DELIVERY === "sms-pilot";
   const live =
-    env.INVITATION_DELIVERY === "live" &&
+    (pilot ? pilotNumbers().size > 0 : env.INVITATION_DELIVERY === "live") &&
+    !!actor &&
     env.VERCEL_ENV === "production" &&
     env.INVITATION_SENDERS?.split(",")
       .map((s) => s.trim())
@@ -22,7 +45,7 @@ export function channels(actor: string) {
       env.TWILIO_AUTH_TOKEN &&
       env.TWILIO_FROM
     ),
-    email: !!(live && env.RESEND_API_KEY && env.RESEND_FROM),
+    email: !!(!pilot && live && env.RESEND_API_KEY && env.RESEND_FROM),
   };
 }
 

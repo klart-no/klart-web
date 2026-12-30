@@ -158,7 +158,11 @@ export function useInvitationFlow({
     };
   }, [demo]);
   // Bind the preview to recipient revisions and provider mode. Any change requires a fresh review.
-  const live = !demo && enabled[channel];
+  // An asynchronous provider check must never turn a rehearsal into a real send.
+  const [method, setMethod] = useState<"phone" | "practice" | "batch">("phone");
+  const canBatch = !demo && enabled[channel];
+  const bulk = method !== "phone";
+  const live = method === "batch" && canBatch;
   const { rows, errors } = validateContacts(input, guests);
   const blocked = new Set(
     summary?.history
@@ -186,6 +190,7 @@ export function useInvitationFlow({
     custom,
     channel,
     reminder,
+    method,
     live,
     chosen.map((g) => [g.id, g.revision]),
   ]);
@@ -212,15 +217,18 @@ export function useInvitationFlow({
       working
     )
       return;
-    if (!live) {
+    if (method === "practice") {
       setNotice(
-        "Test fullført · " +
+        "Prøvevisning fullført · " +
           chosen.length +
-          " personlige meldinger. Ingen meldinger ble sendt. Åpne en invitasjon nedenfor for å prøve svarskjemaet.",
+          " personlige meldinger. Ingen SMS ble sendt. Gjestelisten er uendret.",
       );
       return;
     }
     if (
+      !live ||
+      !summary ||
+      chosen.length > capacity ||
       expired ||
       !confirm(
         "Send " +
@@ -248,6 +256,10 @@ export function useInvitationFlow({
           targets: chosen.map((g) => ({ id: g.id, revision: g.revision })),
         }),
       });
+      if (res.status === 412) {
+        setNotice("Ingen SMS sendt. Velg bare godkjente testnumre (maks 10).");
+        return;
+      }
       if (!res.ok) {
         setNotice(
           responseIssue(
@@ -295,6 +307,10 @@ export function useInvitationFlow({
     }
   }
   return {
+    method,
+    setMethod,
+    bulk,
+    canBatch,
     channelError,
     historyError,
     allowed,
