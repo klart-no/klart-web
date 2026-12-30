@@ -45,6 +45,7 @@ export function groupFor(t: Task) {
   return "Grunnleggende";
 }
 export type Task = {
+  skipped?: boolean;
   id?: TaskId | null;
   category?: string;
   name: string;
@@ -384,7 +385,7 @@ export function scheduleTasks(
   deadline: string | null,
   start = today(),
 ): Task[] {
-  return taskTemplates.map(({ id, offset, name, rule }) => {
+  const tasks: Task[] = taskTemplates.map(({ id, offset, name, rule }) => {
     if (!date)
       return {
         id,
@@ -415,10 +416,36 @@ export function scheduleTasks(
       category: groupFor({ name, rule, done: false }),
       done: false,
       rule,
-      due: due < start ? start : due,
+      due,
       relative: true,
     };
   });
+  // Spread missed milestones over the first three weeks of a new plan.
+  // Keep upcoming deadlines intact and finish before the next milestone.
+  const early = tasks
+    .filter((t) => t.due && t.due < start)
+    .sort((a, b) => a.due!.localeCompare(b.due!));
+  if (early.length) {
+    const next =
+      [date, deadline, ...tasks.map((t) => t.due)]
+        .filter((d): d is string => !!d && d >= start)
+        .sort()[0] || start;
+    const span = Math.max(
+      0,
+      Math.min(
+        21,
+        (early.length - 1) * 2,
+        (Date.parse(next) - Date.parse(start)) / 86400000 - 1,
+      ),
+    );
+    early.forEach((t, i) => {
+      const offset = Math.round((span * i) / Math.max(1, early.length - 1));
+      t.due = new Date(Date.parse(start) + offset * 86400000)
+        .toISOString()
+        .slice(0, 10);
+    });
+  }
+  return tasks;
 }
 export function taskDone(
   t: Task,
