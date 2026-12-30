@@ -10,7 +10,7 @@ import { getAllVenues } from "@/lib/venues";
 import { useState } from "react";
 
 import type { BudgetModel, BudgetProps, SupplierCandidate } from "./useBudget";
-type Props = Pick<BudgetProps, "demo" | "w" | "market"> &
+type Props = Pick<BudgetProps, "demo" | "w" | "market" | "requests"> &
   Pick<
     BudgetModel,
     "setNotice" | "guestCount" | "openEditor" | "forecast" | "add"
@@ -19,6 +19,7 @@ export default function SupplierSearch({
   demo,
   w,
   market,
+  requests,
   setNotice,
   guestCount,
   openEditor,
@@ -83,7 +84,10 @@ export default function SupplierSearch({
     <>
       <section className="panel space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl">Finn leverandør</h2>
+          <p className="text-sm">
+            {w.region || "Alle regioner"} · {formatDate(w.event_date)} ·{" "}
+            {forecast} gjester
+          </p>
           <button
             className="secondary"
             onClick={() => openEditor({ mode: "quote", index: -1 })}
@@ -91,16 +95,39 @@ export default function SupplierSearch({
             + Legg til egen leverandør
           </button>
         </div>
-        <p className="text-sm">
-          {w.region || "Alle regioner"} · {formatDate(w.event_date)} ·{" "}
-          {forecast} gjester
-        </p>
+        {market && (
+          <section className="rounded-2xl bg-navy-900 p-6 text-white space-y-4">
+            <h2 className="text-3xl">Motta tilbud</h2>
+            <p>
+              Én forespørsel gir opptil fem private tilbud. Velg tjeneste for å
+              starte.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {(Object.keys(services) as Service[]).map((k) => (
+                <button
+                  key={k}
+                  className="rounded-xl bg-gold-100 px-5 py-3 text-navy-950 font-semibold"
+                  onClick={() => market(k)}
+                >
+                  {services[k]}
+                  {requests[k] !== undefined
+                    ? requests[k]
+                      ? " · Se tilbud"
+                      : " · Se forespørsel"
+                    : ""}{" "}
+                  →
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <h2 className="text-2xl">Finn selv</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {(Object.keys(services) as Service[]).map((k) => (
             <section key={k} className="space-y-3 rounded-2xl bg-stone-50 p-4">
               <h3 className="text-2xl">{services[k]}</h3>
               <button className="minor block" onClick={() => find(k)}>
-                Se treff i planen
+                Vis treff her
               </button>
               <a
                 className="minor block"
@@ -121,11 +148,6 @@ export default function SupplierSearch({
               >
                 Utforsk profiler ↗
               </a>
-              {market && (
-                <button className="minor block" onClick={() => market(k)}>
-                  Be om tilbud →
-                </button>
-              )}
               <button
                 className="minor block"
                 onClick={() => add({ name: "", kind: k })}

@@ -27,6 +27,7 @@ type Feed = {
     area: string;
     day: string;
     guests: number;
+    paused?: boolean;
     closed: boolean;
   })[];
 };
@@ -177,7 +178,11 @@ function Dashboard({
                 <article key={b.id} className="panel space-y-3">
                   <p>
                     {b.area} · {formatDate(b.day)} · #{b.request.slice(0, 8)} ·{" "}
-                    {b.closed ? "Lukket" : "Sendt"}
+                    {b.closed
+                      ? "Lukket"
+                      : b.paused
+                        ? "Stengt for nye tilbud"
+                        : "Sendt"}
                   </p>
                   <Terms bid={b} guests={b.guests} />
                 </article>

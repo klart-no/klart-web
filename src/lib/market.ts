@@ -208,3 +208,18 @@ export function evaluateOffer(
     ),
   };
 }
+
+// The database stores either a complete interval or no budget. Zero encodes a ceiling only.
+export function requestBudget(low = "", high = "") {
+  if (!low && !high) return { low: "", high: "" };
+  if (
+    !high ||
+    !Number.isInteger(+high) ||
+    +high > 100000000 ||
+    !Number.isInteger(+low) ||
+    +low < 0 ||
+    +low >= +high
+  )
+    return null;
+  return { low: low || "0", high };
+}
