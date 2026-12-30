@@ -75,8 +75,8 @@ export default function RecipientSelection({
       </fieldset>
       <div className="rounded-xl bg-stone-50 p-4 text-sm">
         <p>
-          Navn og mobilnummer hentes automatisk fra gjestelisten. Kryss av for
-          én eller flere husstander. Hver husstand får sin egen svarlenke.
+          Velg mottakere fra gjestelisten. Hver husstand får én personlig
+          svarlenke.
         </p>
         <button className="minor mt-2" onClick={openGuests}>
           {guests.length
@@ -135,7 +135,14 @@ export default function RecipientSelection({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <strong>{chosen.length} valgt totalt</strong>
+        <strong role="status">
+          {chosen.length} {chosen.length === 1 ? "husstand" : "husstander"} ·{" "}
+          {chosen.reduce((n, g) => n + g.seats, 0)} personer · {chosen.length}{" "}
+          SMS
+        </strong>
+        {flow.completed > 0 && chosen.length > 0 && (
+          <p>Fortsett der dere slapp. {flow.completed} er merket sendt.</p>
+        )}
         <button
           className="minor"
           disabled={!available.length}
@@ -143,7 +150,9 @@ export default function RecipientSelection({
             setSelected([...selected, ...available.map((g) => g.id)])
           }
         >
-          Velg {available.length} tilgjengelige i listen
+          {available.length
+            ? "Velg " + available.length + " til"
+            : "Ingen flere tilgjengelige"}
         </button>
         {!!selected.length && (
           <button className="minor" onClick={reset}>

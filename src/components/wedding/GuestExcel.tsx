@@ -255,9 +255,9 @@ export default function GuestExcel({
         <p className="text-sm">
           Én rad per husstand. Telefon og e-post er valgfrie. Importerte
           hilsener blir interne notater. Skriv navn, antall inviterte (1–12) og
-          eventuelt antall som kommer. Tomt svar betyr «Venter». Bruk kolonnen
-          Gruppe for å samle husstander. Like navn godtas med ulik kontaktinfo.
-          Duplikater hoppes over.
+          eventuelt antall som kommer. Tomt svar betyr «Ikke sendt». Bruk
+          kolonnen Gruppe for å samle husstander. Like navn godtas med ulik
+          kontaktinfo. Duplikater hoppes over.
         </p>
         <label>
           Velg Excel-fil

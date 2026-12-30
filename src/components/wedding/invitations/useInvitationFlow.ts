@@ -14,6 +14,7 @@ import { today, type Guest, type Wedding } from "@/lib/wedding";
 import { useEffect, useState } from "react";
 import { blank } from "../ContactGrid";
 export type InvitationProps = {
+  initialGuest?: string;
   designFirst: boolean;
   openGuests: () => void;
   markSent: (guest: Guest, reminder: boolean) => Promise<boolean>;
@@ -34,9 +35,15 @@ export function useInvitationFlow({
   guests,
   demo,
   designFirst,
+  initialGuest,
   follow = false,
 }: InvitationProps) {
-  const key = "no-contacts-" + actor + "-" + (w.owner_id || "demo");
+  const key =
+    "no-contacts-" +
+    actor +
+    "-" +
+    (w.owner_id || "demo") +
+    (initialGuest ? "-single" : follow ? "-follow" : "");
   const [restored] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem(key) || "null");
@@ -44,38 +51,61 @@ export function useInvitationFlow({
       return null;
     }
   });
+  const target = guests.find((g) => g.id === initialGuest);
   const [groupName, setGroupName] = useState<string>(restored?.groupName || "");
   const [group, setGroup] = useState("");
-  const [custom, setMessage] = useState<string>(restored?.custom || "");
+  const [custom, setMessage] = useState<string>(
+    target ? "" : restored?.custom || "",
+  );
   const [input, setContacts] = useState<Contact[]>(
       () => restored?.input || Array.from({ length: 3 }, blank),
     ),
     [reading, setReading] = useState(false),
     [channel, setChannel] = useState<Channel>("sms"),
-    [reminder, setReminder] = useState(follow);
+    [reminder, setReminder] = useState(
+      target ? !!target.sent_at : follow || Boolean(restored?.reminder),
+    );
   const [channelError, setChannelError] = useState("");
   const [historyError, setHistoryError] = useState("");
   const [enabled, setEnabled] = useState({ sms: false, email: false }),
-    [selected, setSelected] = useState<string[]>([]),
+    [selected, setSelected] = useState<string[]>(() =>
+      target
+        ? [target.id]
+        : follow
+          ? []
+          : Array.isArray(restored?.selected)
+            ? restored.selected
+            : [],
+    ),
     [preview, setPreviewVersion] = useState(""),
     [notice, setNotice] = useState("");
   const [working, setWorking] = useState(false),
     [results, setResults] = useState<Result[]>([]);
+  const [sample, setSample] = useState<string>(
+    target?.id || restored?.sample || "",
+  );
   const dirty = input.some((row) => row.some(Boolean));
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     try {
-      if (dirty || custom || groupName)
+      if (dirty || custom || groupName || selected.length)
         sessionStorage.setItem(
           key,
-          JSON.stringify({ input, custom, groupName }),
+          JSON.stringify({
+            input,
+            custom,
+            groupName,
+            selected,
+            reminder,
+            sample,
+          }),
         );
       else sessionStorage.removeItem(key);
       setStorageError(false);
     } catch {
       setStorageError(true);
     }
-  }, [input, custom, groupName, dirty, key]);
+  }, [input, custom, groupName, dirty, key, selected, reminder, sample]);
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter(Boolean)),
   ].sort();
@@ -128,7 +158,6 @@ export function useInvitationFlow({
     "design" | "add" | "select" | "preview" | "send" | "follow"
   >(designFirst ? "design" : follow ? "follow" : "select");
   const waiting = guests.filter((g) => g.sent_at && g.attending === null);
-  const [sample, setSample] = useState("");
 
   useEffect(() => {
     if (demo) return;
@@ -184,6 +213,9 @@ export function useInvitationFlow({
     !!recipient(g, channel) && owners.get(recipient(g, channel))?.length === 1;
   const ready = eligible.filter(allowed);
   const chosen = ready.filter((g) => selected.includes(g.id));
+  const completed = guests.filter(
+    (g) => selected.includes(g.id) && (reminder ? g.reminded_at : g.sent_at),
+  ).length;
   const example = chosen.find((g) => g.id === sample) || chosen[0];
   const version = JSON.stringify([
     w.revision,
@@ -235,7 +267,9 @@ export function useInvitationFlow({
           chosen.length +
           " separate " +
           (channel === "sms" ? "SMS-er" : "e-poster") +
-          " nå? Dette kan koste penger. Sjekk at mottakerne ønsker invitasjonen og har tilgang til nettstedet.",
+          " til " +
+          chosen.reduce((n, g) => n + g.seats, 0) +
+          " personer nå? Hver husstand får en privat lenke. Dette kan koste penger. Sjekk at mottakerne ønsker invitasjonen.",
       )
     )
       return;
@@ -307,6 +341,7 @@ export function useInvitationFlow({
     }
   }
   return {
+    completed,
     method,
     setMethod,
     bulk,

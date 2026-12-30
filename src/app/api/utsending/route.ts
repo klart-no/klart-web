@@ -100,7 +100,7 @@ export async function POST(req: Request) {
           db
             .from("no_guests")
             .select(
-              "id,guest_name,phone,email,token,attending,sent_at,reminded_at,revision",
+              "id,guest_name,seats,phone,email,token,attending,sent_at,reminded_at,revision",
             )
             .eq("owner_id", owner)
             .in(

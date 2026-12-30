@@ -53,7 +53,7 @@ export default function GuestList({
   demo: boolean;
   busy: boolean;
   filters: ReturnType<typeof useGuestFilters>;
-  invite: () => void;
+  invite: (id?: string) => void;
 }) {
   const {
     selected,
@@ -71,11 +71,16 @@ export default function GuestList({
   ].sort();
   const guest = guests.find((g) => g.id === selected);
   const { invited, yes, no, pending } = totals(guests);
+  const unsent = guests.reduce(
+    (sum, g) => sum + (g.attending === null && !g.sent_at ? g.seats : 0),
+    0,
+  );
   const stats = [
     ["Inviterte", invited, ""],
     ["Kommer", yes, "yes"],
     ["Kommer ikke", no, "no"],
-    ["Venter på svar", pending, "waiting"],
+    ["Ikke sendt", unsent, "unsent"],
+    ["Venter på svar", pending - unsent, "waiting"],
   ] as const;
   const rank = (g: Guest) => (g.attending === null ? 1 : g.attending ? 0 : 2);
   const visible = guests
@@ -98,7 +103,7 @@ export default function GuestList({
             : filter === "remind"
               ? g.attending === null && !!g.sent_at && !g.reminded_at
               : filter === "waiting"
-                ? g.attending === null
+                ? g.attending === null && !!g.sent_at
                 : filter === "yes"
                   ? (g.attending ?? 0) > 0
                   : g.attending !== null && g.attending < g.seats)),
@@ -129,8 +134,8 @@ export default function GuestList({
         >
           <option value="">Alle svar</option>
           <option value="unsent">Ikke sendt</option>
-          <option value="remind">Sendt · venter på svar</option>
-          <option value="waiting">Venter</option>
+          <option value="remind">Kan påminnes</option>
+          <option value="waiting">Sendt · venter på svar</option>
           <option value="yes">Kommer</option>
           <option value="no">Kommer ikke</option>
         </select>
@@ -181,7 +186,7 @@ export default function GuestList({
                           formatDate(g.reminded_at.slice(0, 10))
                         : g.sent_at
                           ? " · Sendt " + formatDate(g.sent_at.slice(0, 10))
-                          : " · Ikke sendt")}
+                          : "")}
                   </small>
                 </span>
                 <span
@@ -195,7 +200,9 @@ export default function GuestList({
                   }
                 >
                   {g.attending === null
-                    ? "Venter"
+                    ? g.sent_at
+                      ? "Venter på svar"
+                      : "Ikke sendt"
                     : g.attending
                       ? g.attending +
                         " kommer" +
@@ -239,6 +246,15 @@ export default function GuestList({
                   )}
                 </span>
               </button>
+              {g.attending === null && !g.reminded_at && g.phone && (
+                <button
+                  className="minor mb-3 ml-3"
+                  disabled={busy}
+                  onClick={() => invite(g.id)}
+                >
+                  {g.sent_at ? "Send påminnelse" : "Inviter"} · {g.guest_name} →
+                </button>
+              )}
               {guest?.id === g.id && (
                 <InviteCard
                   key={guest.token}
@@ -263,7 +279,7 @@ export default function GuestList({
   );
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-live="polite">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" aria-live="polite">
         {stats.map(([label, n, status]) => (
           <button
             key={label}

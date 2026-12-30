@@ -38,3 +38,25 @@ test("Private pages and APIs require a valid preview session", async () => {
   assert.equal((await visit(cookie)).status, 200);
   assert.equal((await visit(cookie + "1")).status, 401);
 });
+test("an invitation grants no preview session or general API access", async () => {
+  const shell = await fetch(origin + "/invitasjon");
+  assert.equal(shell.status, 200);
+  assert.equal(shell.headers.get("set-cookie"), null);
+  assert.equal(shell.headers.get("referrer-policy"), "no-referrer");
+  for (const path of [
+    "/mitt-bryllup",
+    "/invitasjon/private",
+    "/api/invitasjon",
+    "/api/utsending",
+  ]) {
+    assert.equal((await fetch(origin + path)).status, 401, path);
+  }
+  const post = (headers) =>
+    fetch(origin + "/api/invitasjon", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ token: "invalid" }),
+    });
+  assert.equal((await post({})).status, 400);
+  assert.equal((await post({ origin: "https://example.org" })).status, 403);
+});

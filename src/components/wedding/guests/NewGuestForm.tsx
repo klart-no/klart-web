@@ -10,12 +10,12 @@ export default function NewGuestForm({
   busy,
   onAdd,
 }: {
-  invite: () => void;
+  invite: (id: string) => void;
   busy: boolean;
   onAdd: (guest: Guest) => Promise<boolean>;
 }) {
   const [manual, setManual] = useState(false);
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState<Guest>();
   const [error, setError] = useState("");
   const [formKey, setFormKey] = useState(0);
 
@@ -23,7 +23,7 @@ export default function NewGuestForm({
     <form
       key={formKey}
       className="panel grid min-w-0 gap-4 lg:order-last"
-      onChange={() => setSaved("")}
+      onChange={() => setSaved(undefined)}
       onSubmit={async (e) => {
         e.preventDefault();
         const fields = readGuestFields(e.currentTarget);
@@ -40,7 +40,7 @@ export default function NewGuestForm({
           token: crypto.randomUUID(),
         };
         if (await onAdd(guest)) {
-          setSaved(guest.guest_name);
+          setSaved(guest);
           setManual(false);
           setFormKey(formKey + 1);
         }
@@ -48,10 +48,36 @@ export default function NewGuestForm({
     >
       {saved && (
         <div role="status" className="rounded-xl bg-stone-50 p-3 text-sm">
-          {saved} er lagt til i gjestelisten.{" "}
-          <button type="button" className="minor" onClick={invite}>
-            Velg gjester til SMS →
-          </button>
+          <strong>{saved.guest_name} er lagt til</strong>
+          <p>
+            {saved.seats} {saved.seats === 1 ? "person" : "personer"} · 1
+            invitasjon
+          </p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            {!saved.sent_at && saved.phone && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => invite(saved.id)}
+              >
+                Send invitasjon →
+              </button>
+            )}
+            <button
+              type="button"
+              className="minor"
+              onClick={(e) => {
+                const input =
+                  e.currentTarget.form?.querySelector<HTMLInputElement>(
+                    "[name=guest]",
+                  );
+                setSaved(undefined);
+                input?.focus();
+              }}
+            >
+              Legg til flere gjester
+            </button>
+          </div>
         </div>
       )}
       <GuestFields showReply={manual} showNote={manual}>

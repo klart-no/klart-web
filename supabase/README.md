@@ -60,7 +60,7 @@ Manually registered replies and "Ta med gjester som ikke har svart" in the seati
 
 Set the following variables in Vercel for each intended deployment and rebuild after changing them.
 
-- `SITE_PASSWORD` gates the whole site, including invitations.
+- `SITE_PASSWORD` gates the planner and marketplace. The guest shell, compiled JS and CSS, invitation artwork and token-validated RSVP endpoint are accessible without a preview session.
 - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` configure the login client.
 - `SUPABASE_SERVICE_ROLE_KEY` is for the server only. Never expose it in public variables, logs or the repository.
 
@@ -69,7 +69,7 @@ Enable the email provider and allow the production confirmation redirect to `htt
 ## Acceptance checks
 
 1. Create a test account, confirm email, sign in and create a wedding.
-2. Add a two-seat invitation, download its QR image and scan from another device. During private preview the site password is required. No guest account is needed.
+2. Add a two-seat invitation, download its QR image and scan from another device. The invitation link works without a site password or guest account.
 3. Confirm two seats, then change the reply to one. The visible dashboard refreshes within 15 seconds. Verify the per-person budget and counts.
 4. Rotate the invitation link. The previous code should fail. Check a past deadline blocks edits.
 5. Sign in with a second test account and confirm that the first account's wedding and guest list are inaccessible. Delete test invitations after verification.
@@ -90,7 +90,7 @@ Smoke test both forms with a confirmed account, including a photographer with 20
 
 Apply 20261223115010_wedding_dispatch.sql after wedding_team, then 20261223120905_wedding_batch_limit.sql. Test mode is the default. A test displays the actual per-household link and changes no send flags. Responses submitted through those links are real for signed-in plans, so use the demo for sample replies.
 
-For live groups, configure production-only server variables in Vercel and redeploy. Keep the production gate in mind. A guest still needs the site's password. Do not include that password or real invitation links in source control.
+For live groups, configure production-only server variables in Vercel and redeploy. Do not include that password or real invitation links in source control.
 
 - Set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM for SMS.
 - Set RESEND_API_KEY and RESEND_FROM for email. Use a verified sender and disable click rewriting for these private links.

@@ -194,7 +194,10 @@ export default function People({
         </p>
       )}
       {Array.from({ length: Math.min(12, count) }, (_, i) => (
-        <div key={i} className="grid gap-3">
+        <div
+          key={guest && !selecting ? (members?.[i]?.slot ?? i) : i}
+          className="grid gap-3"
+        >
           {selecting && (
             <label>
               Hvem kommer som gjest {i + 1}?

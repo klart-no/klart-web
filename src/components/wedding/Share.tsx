@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Guest, Wedding, GuestAction } from "@/lib/wedding";
-import { formatDate } from "@/lib/format";
+import { invitationText } from "@/lib/invitations";
 export default function Share({
   g,
   w,
@@ -18,24 +18,14 @@ export default function Share({
 }) {
   const [notice, tell] = useState("");
   const reminder = !!g.sent_at && g.attending === null;
-  const body =
-    "Hei " +
-    g.guest_name +
-    "! " +
-    (reminder ? "En liten påminnelse om bryllupet vårt" : "Vi gifter oss") +
-    " " +
-    formatDate(w.event_date) +
-    ". Svar innen " +
-    formatDate(w.deadline || w.event_date) +
-    " her: " +
-    url +
-    " Hilsen " +
-    w.couple;
-  const phone = (g.phone || "").replace(/\s/g, "");
+  const body = invitationText(w, g, reminder, url);
   const email = g.email || "";
   const title = "Bryllup · " + w.couple;
   return (
-    <section className="my-4 rounded-xl bg-white p-4 text-left">
+    <details className="my-4 rounded-xl bg-white p-4 text-left">
+      <summary className="cursor-pointer">
+        Andre delingsvalg og sendestatus
+      </summary>
       <h4 className="font-serif text-xl">
         {reminder ? "Påminnelse" : "Del invitasjonen"}
       </h4>
@@ -44,20 +34,6 @@ export default function Share({
         <p className="text-sm">Deling er slått av i demoen.</p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {/^\+?\d{8,15}$/.test(phone) && (
-            <a
-              className="secondary"
-              href={
-                "sms:" +
-                phone +
-                (/iPhone|iPad/i.test(navigator.userAgent) ? "&" : "?") +
-                "body=" +
-                encodeURIComponent(body)
-              }
-            >
-              Åpne SMS
-            </a>
-          )}
           {/^[^@\s]+@[^@\s]+$/.test(email) && (
             <a
               className="secondary"
@@ -134,6 +110,6 @@ export default function Share({
         </button>
       )}
       {notice && <p role="status">{notice}</p>}
-    </section>
+    </details>
   );
 }

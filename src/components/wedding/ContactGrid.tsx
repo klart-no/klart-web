@@ -13,14 +13,12 @@ export default function ContactGrid({
   errors,
   busy,
   loading,
-  wait,
 }: {
   cells: Contact[];
   update: (rows: Contact[]) => void;
   errors: string[];
   busy: boolean;
   loading: boolean;
-  wait: (v: boolean) => void;
 }) {
   const [notice, tell] = useState("");
   const table = useRef<HTMLTableElement>(null);
@@ -48,40 +46,6 @@ export default function ContactGrid({
         " rader fylt ut. Kontroller listen før du legger til gjestene.",
     );
   }
-  async function upload(file: File) {
-    wait(true);
-    tell("");
-    try {
-      if (file.size > 3000000 || !file.name.toLowerCase().endsWith(".xlsx"))
-        throw Error();
-      const { Workbook } = await import("exceljs");
-      const workbook = new Workbook();
-      await workbook.xlsx.load(await file.arrayBuffer());
-      const sheet = workbook.worksheets[0];
-      if (!sheet || sheet.rowCount > 1001 || sheet.columnCount > 80)
-        throw Error();
-      const input: string[][] = [];
-      sheet.eachRow((row) => {
-        const line = Array.from({ length: sheet.columnCount }, (_, i) => {
-          const cell = row.getCell(i + 1);
-          if (cell.formula) throw Error();
-          return cell.text.trim();
-        });
-        if (line.some(Boolean)) input.push(line);
-      });
-      try {
-        fill(input, 0, 0);
-      } catch (e) {
-        tell((e as Error).message);
-      }
-    } catch {
-      tell(
-        "Bruk en .xlsx-fil med tekst eller tall i første ark, maks 3 MB og 1 000 gjester. Du kan også lime inn cellene.",
-      );
-    } finally {
-      wait(false);
-    }
-  }
   function append() {
     update([...cells, blank()]);
     requestAnimationFrame(() =>
@@ -97,24 +61,10 @@ export default function ContactGrid({
           Kopier fra Excel og lim inn i første celle med Ctrl+V eller ⌘V. Ta
           gjerne med overskrifter. Telefon eller e-post er nok.
         </p>
-        <label className="cursor-pointer rounded-xl border border-stone-300 px-4 py-2 focus-within:ring-2">
-          Fyll fra Excel
-          <input
-            type="file"
-            accept=".xlsx"
-            disabled={busy || loading}
-            className="sr-only"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              if (file) void upload(file);
-            }}
-          />
-        </label>
       </div>
       <p className="text-xs text-stone-600">
-        Én person per rad. Bruk Excel-importen nedenfor for husstander, antall
-        og tidligere svar.
+        Én person per rad. Bruk Excel-importen ovenfor for husstander, antall og
+        tidligere svar.
       </p>
       {(notice || loading) && (
         <p role="status" className="text-sm">

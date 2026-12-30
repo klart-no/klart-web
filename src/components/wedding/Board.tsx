@@ -71,6 +71,10 @@ export default function Board({
 }: Props) {
   const { tab, showTab, service, remind, panel, dirty, markDirty, setTab } =
     useWeddingNavigation(busy);
+  const [recipientId, targetGuest] = useState<string>();
+  useEffect(() => {
+    if (tab !== "invitations") targetGuest(undefined);
+  }, [tab]);
   const filters = useGuestFilters();
   const summaryData = weddingProgress(w, guests);
   const { forecast, yes, pending, entries, dueSoon } = summaryData;
@@ -184,7 +188,10 @@ export default function Board({
         {tab === "guests" && (
           <GuestList
             {...{ w, guests, change, importGuests, demo, busy, filters }}
-            invite={() => go("invitations")}
+            invite={(id) => {
+              targetGuest(id);
+              go("invitations");
+            }}
           />
         )}
         {tab === "catering" && (
@@ -210,6 +217,7 @@ export default function Board({
         {tab === "runSheet" && <RunSheet w={w} save={save} busy={busy} />}
         {(tab === "design" || tab === "invitations") && (
           <Batch
+            initialGuest={recipientId}
             designFirst={tab === "design"}
             openGuests={() => {
               filters.resetGuests();

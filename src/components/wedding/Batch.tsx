@@ -1,4 +1,6 @@
 /** Coordinate invitation steps, reminders and delivery feedback. Provider calls live in useInvitationFlow. */
+import GuestExcel from "./GuestExcel";
+import TestInvitation from "./invitations/TestInvitation";
 import ManualPreview from "./invitations/ManualPreview";
 import AddRecipients from "./invitations/AddRecipients";
 import InvitationPreview from "./invitations/InvitationPreview";
@@ -221,10 +223,40 @@ export default function Batch(props: InvitationProps) {
             </details>
           )}
           {panel === "add" && (
-            <AddRecipients flow={flow} {...{ guests, add, busy }} />
+            <>
+              <GuestExcel
+                guests={guests}
+                room={w.seating}
+                busy={busy}
+                add={async (rows) => {
+                  if (!(await add(rows))) return false;
+                  reset();
+                  setGroup("");
+                  setReminder(false);
+                  flow.setSelected(
+                    rows
+                      .filter((g) => g.attending === null && g.phone)
+                      .slice(0, 300)
+                      .map((g) => g.id),
+                  );
+                  setStep("select");
+                  setNotice(
+                    "Gjestelisten er oppdatert. Kontroller mottakerne før du fortsetter.",
+                  );
+                  return true;
+                }}
+              />
+              <details open={dirty || undefined}>
+                <summary className="cursor-pointer">
+                  Lim inn navn og mobilnumre
+                </summary>
+                <AddRecipients flow={flow} {...{ guests, add, busy }} />
+              </details>
+            </>
           )}
           {panel === "select" && (
             <>
+              <TestInvitation w={w} />
               <RecipientSelection
                 flow={flow}
                 guests={guests}
@@ -235,12 +267,12 @@ export default function Batch(props: InvitationProps) {
           {(panel === "preview" || panel === "select" || panel === "send") && (
             <p className="rounded-xl bg-gold-100 p-3 text-sm">
               {live
-                ? "Hver gjest får en egen SMS. Gjestene trenger nettstedets passord i testperioden."
+                ? "Hver husstand får én SMS."
                 : bulk
                   ? "Prøvevisning · Ingen SMS sendes. Svar via ekte invitasjonslenker lagres i gjestelisten."
                   : demo
                     ? "Demo · prøv svarlenken i denne nettleseren. Ingen SMS sendes."
-                    : "Du sender selv fra telefonen. Gjestene trenger nettstedets passord i testperioden."}
+                    : "Du sender selv fra telefonen."}
             </p>
           )}
           {notice && (

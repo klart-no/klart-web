@@ -1,3 +1,4 @@
+import SiteFrame from "@/components/layout/SiteFrame";
 import type { Metadata } from "next";
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
@@ -15,11 +16,9 @@ export default function RootLayout({
   return (
     <html lang="nb">
       <body className="bg-ivory text-navy-950 antialiased">
-        <Header />
-        <main className="mx-auto max-w-[1536px] px-5 sm:px-10 py-8">
+        <SiteFrame header={<Header />} footer={<Footer />}>
           {children}
-        </main>
-        <Footer />
+        </SiteFrame>
       </body>
     </html>
   );
