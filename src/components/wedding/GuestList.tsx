@@ -290,21 +290,15 @@ export default function GuestList({
               + Legg til gjest
             </summary>
             <NewGuestForm
-              deadline={w.deadline || w.event_date}
+              invite={invite}
               busy={busy}
-              onAdd={async (newGuest, openCard) => {
+              onAdd={async (newGuest) => {
                 const ok = await change(newGuest, "add");
                 if (ok) {
                   filterBy("");
                   searchFor("");
                   groupBy("");
-                  select(openCard ? newGuest.id : "");
-                  if (openCard)
-                    requestAnimationFrame(() =>
-                      document
-                        .getElementById("invite-card")
-                        ?.scrollIntoView({ block: "center" }),
-                    );
+                  select("");
                 }
                 return ok;
               }}

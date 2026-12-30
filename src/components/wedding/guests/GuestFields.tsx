@@ -42,18 +42,22 @@ export default function GuestFields({
   guest,
   showReply = true,
   showNote = false,
+  children,
 }: {
   guest?: Guest;
   showReply?: boolean;
   showNote?: boolean;
+  children?: React.ReactNode;
 }) {
-  const [seats, setSeats] = useState(guest?.seats ?? 1);
+  const [seats, setSeats] = useState<number | "">(guest?.seats ?? 1);
+  const [names, setNames] = useState<string[]>([]);
+  const count = Math.max(0, Math.min(maxSeats, Math.floor(Number(seats))));
   const [reply, setReply] = useState(
     guest?.attending === null || guest?.attending === undefined
       ? ""
       : String(guest.attending),
   );
-  const safeReply = reply !== "" && Number(reply) > seats ? "" : reply;
+  const safeReply = reply !== "" && Number(reply) > count ? "" : reply;
   return (
     <>
       <label>
@@ -70,29 +74,57 @@ export default function GuestFields({
         Antall inviterte, inkludert følge
         <input
           name="seats"
+          inputMode="numeric"
           type="number"
           min={1}
           max={maxSeats}
           required
           value={seats}
-          onChange={(e) => setSeats(Number(e.target.value) || 1)}
+          onChange={(e) =>
+            setSeats(e.target.value === "" ? "" : Number(e.target.value))
+          }
         />
       </label>
+      <label>
+        Mobilnummer
+        <input
+          type="tel"
+          name="phone"
+          maxLength={30}
+          pattern="[+]?[0-9 ]{8,25}"
+          placeholder="+47 000 00 000"
+          defaultValue={guest?.phone}
+        />
+      </label>
+      {!showReply && count > 1 && (
+        <fieldset className="grid min-w-0 gap-2">
+          <legend className="font-medium">Hvem inviterer dere?</legend>
+          <p className="mb-1 text-sm text-stone-600">
+            Én SMS og én svarlenke til hele husstanden. De kan oppgi navn og
+            matbehov når de svarer.
+          </p>
+          {Array.from({ length: count }, (_, i) => (
+            <input
+              key={i}
+              name={"person" + i}
+              aria-label={"Navn på gjest " + (i + 1)}
+              placeholder={"Gjest " + (i + 1) + " · Fullt navn"}
+              autoComplete="off"
+              maxLength={100}
+              value={names[i] ?? ""}
+              onChange={(e) => {
+                const next = names.slice();
+                next[i] = e.target.value;
+                setNames(next);
+              }}
+            />
+          ))}
+        </fieldset>
+      )}
       <details>
         <summary className="cursor-pointer font-medium">
-          Telefon og e-post (valgfritt)
+          E-post (valgfritt)
         </summary>
-        <label>
-          Mobilnummer
-          <input
-            type="tel"
-            name="phone"
-            maxLength={30}
-            pattern="[+]?[0-9 ]{8,25}"
-            placeholder="+47 000 00 000"
-            defaultValue={guest?.phone}
-          />
-        </label>
         <label>
           E-post
           <input
@@ -103,6 +135,7 @@ export default function GuestFields({
           />
         </label>
       </details>
+      {children}
       {showReply && (
         <label>
           Svar
@@ -112,36 +145,46 @@ export default function GuestFields({
             onChange={(e) => setReply(e.target.value)}
           >
             <option value="">Venter på svar</option>
-            {Array.from({ length: Math.min(12, seats) }, (_, i) => (
-              <option key={i} value={seats - i}>
-                {seats === 1 ? "Kommer" : `${seats - i} kommer`}
+            {Array.from({ length: count }, (_, i) => (
+              <option key={i} value={count - i}>
+                {seats === 1 ? "Kommer" : `${count - i} kommer`}
               </option>
             ))}
             <option value="0">Kommer ikke</option>
           </select>
         </label>
       )}
-      <details>
-        <summary className="cursor-pointer font-medium">
-          Personer, bordgruppe og matbehov
-        </summary>
-        <label>
-          Bordgruppe (valgfritt)
-          <input
-            name="circle"
-            defaultValue={guest?.circle}
-            maxLength={60}
-            placeholder="F.eks. studievenner"
+      {showReply && (
+        <details>
+          <summary className="cursor-pointer font-medium">
+            Rediger navn, bordgruppe og matbehov
+          </summary>
+          <label>
+            Bordgruppe (valgfritt)
+            <input
+              name="circle"
+              defaultValue={guest?.circle}
+              maxLength={60}
+              placeholder="F.eks. studievenner"
+            />
+          </label>
+          <p className="text-sm">
+            Bruk samme gruppe på flere husstander for å prioritere samme bord.
+          </p>
+          <People
+            members={
+              guest?.members ??
+              names.map((name) => ({
+                name,
+                allergy: "",
+                diet: "",
+                consent: false,
+              }))
+            }
+            count={safeReply !== "" ? Number(safeReply) : count}
           />
-        </label>
-        <p className="text-sm">
-          Bruk samme gruppe på flere husstander for å prioritere samme bord.
-        </p>
-        <People
-          members={guest?.members}
-          count={showReply && safeReply !== "" ? Number(safeReply) : seats}
-        />
-      </details>
+        </details>
+      )}
       {showNote && (
         <label>
           Internt notat · kun for dere
