@@ -180,3 +180,11 @@ export function destinationOwners(
   }
   return owners;
 }
+
+// Only normalized international numbers may become a messaging-app destination.
+export function smsDraft(phone: string, body: string, apple: boolean) {
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error("Ugyldig mobilnummer");
+  return (
+    "sms:" + phone + (apple ? "&" : "?") + "body=" + encodeURIComponent(body)
+  );
+}

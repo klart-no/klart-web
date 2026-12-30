@@ -211,6 +211,20 @@ export default function Board({
         {(tab === "design" || tab === "invitations") && (
           <Batch
             designFirst={tab === "design"}
+            openGuests={() => {
+              filters.resetGuests();
+              go("guests");
+            }}
+            markSent={(guest, reminder) =>
+              change(
+                {
+                  ...guest,
+                  [reminder ? "reminded_at" : "sent_at"]:
+                    new Date().toISOString(),
+                },
+                "delivery",
+              )
+            }
             save={save}
             datePrompt={datePrompt}
             follow={remind}

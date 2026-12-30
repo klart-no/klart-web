@@ -1,5 +1,6 @@
 /** Coordinate invitation steps, reminders and delivery feedback. Provider calls live in useInvitationFlow. */
-import { batchLimit } from "@/lib/invitations";
+import ManualPreview from "./invitations/ManualPreview";
+import MessageEditor from "./invitations/MessageEditor";
 import AddRecipients from "./invitations/AddRecipients";
 import InvitationPreview from "./invitations/InvitationPreview";
 import RecipientSelection from "./invitations/RecipientSelection";
@@ -44,8 +45,9 @@ export default function Batch(props: InvitationProps) {
   return (
     <div className="space-y-4" id="invitation-flow">
       <nav aria-label="Steg i invitasjonen" className="flex flex-wrap gap-2">
-        {(["design", "select", "preview", "send", "follow"] as const).map(
-          (step, i) => (
+        {(["design", "select", "preview", "send", "follow"] as const)
+          .filter((step) => live || step !== "send")
+          .map((step, i) => (
             <button
               key={step}
               aria-current={
@@ -75,10 +77,17 @@ export default function Batch(props: InvitationProps) {
               }}
             >
               {i + 1} ·{" "}
-              {["Utform", "Velg gjester", "Forhåndsvis", "Send", "Følg opp"][i]}
+              {
+                {
+                  design: "Utform",
+                  select: "Velg gjester",
+                  preview: live ? "Forhåndsvis" : "Skriv og del SMS",
+                  send: "Send",
+                  follow: "Følg opp",
+                }[step]
+              }
             </button>
-          ),
-        )}
+          ))}
       </nav>
       {panel === "design" ? (
         <>
@@ -97,7 +106,7 @@ export default function Batch(props: InvitationProps) {
               document.getElementById("invitation-flow")?.scrollIntoView();
             }}
           >
-            Velg gjester →
+            Velg mottakere fra gjestelisten →
           </button>
         </>
       ) : !w.event_date ? (
@@ -106,7 +115,7 @@ export default function Batch(props: InvitationProps) {
         <section className="panel space-y-4">
           {flow.channelError && (
             <p role="alert">
-              {flow.channelError} Bare testmodus er tilgjengelig.
+              {flow.channelError} Automatisk utsending er utilgjengelig.
             </p>
           )}
           {flow.historyError && <p role="alert">{flow.historyError}</p>}
@@ -152,15 +161,17 @@ export default function Batch(props: InvitationProps) {
                   disabled={busy || working || reading}
                   onClick={() => setStep(panel === "add" ? "select" : "add")}
                 >
-                  {panel === "add" ? "Tilbake til listen" : "+ Legg til flere"}
+                  {panel === "add"
+                    ? "Tilbake til listen"
+                    : "Importer nye gjester"}
                 </button>
               </div>
-              <p className="text-sm">
-                Én personlig lenke per rad. Bruk én rad per person for
-                individuelle svar. Velg opptil {batchLimit} mottakere om gangen.
-                Maks {batchLimit} utsendingsforsøk per bryllup i løpet av 24
-                timer, inkludert påminnelser.
-              </p>
+              {panel === "add" && (
+                <p className="text-sm">
+                  Bare for nye gjester. Disse legges også til i gjestelisten.
+                  Har du allerede lagt dem inn, gå tilbake og kryss av i listen.
+                </p>
+              )}
             </>
           )}{" "}
           {storageError ? (
@@ -180,7 +191,7 @@ export default function Batch(props: InvitationProps) {
               </p>
             )
           )}
-          {!demo && (
+          {!demo && (live || panel === "follow") && (
             <details className="text-sm">
               <summary className="cursor-pointer font-medium">
                 Utsendingshistorikk ·{" "}
@@ -213,19 +224,22 @@ export default function Batch(props: InvitationProps) {
             <AddRecipients flow={flow} {...{ guests, add, busy }} />
           )}
           {panel === "select" && (
-            <RecipientSelection flow={flow} {...{ guests }} />
+            <>
+              <RecipientSelection
+                flow={flow}
+                guests={guests}
+                openGuests={props.openGuests}
+              />
+              {live && <MessageEditor flow={flow} />}
+            </>
           )}
           {(panel === "preview" || panel === "select" || panel === "send") && (
             <p className="rounded-xl bg-gold-100 p-3 text-sm">
               {live
-                ? "Aktiv utsending · hver mottaker får sin egen melding."
-                : "Testmodus · ingen meldinger sendes. " +
-                  (demo
-                    ? "Demolenker virker bare i denne nettleseren."
-                    : flow.channelError
-                      ? ""
-                      : "Utsending er ikke aktivert for denne kontoen.")}{" "}
-              Nettstedets passord kreves i testperioden.
+                ? "Automatisk utsending er aktivert. Kontroller mottakerne før du sender."
+                : demo
+                  ? "Demo · prøv svarlenken i denne nettleseren. Ingen SMS sendes."
+                  : "Du sender selv fra telefonen. Gjestene trenger nettstedets passord i testperioden."}
             </p>
           )}
           {notice && (
@@ -243,7 +257,14 @@ export default function Batch(props: InvitationProps) {
               ))}
             </ul>
           )}
-          {(panel === "preview" || panel === "send") && (
+          {!live && (panel === "preview" || panel === "send") && (
+            <ManualPreview
+              flow={flow}
+              {...{ w, busy, demo }}
+              markSent={props.markSent}
+            />
+          )}
+          {live && (panel === "preview" || panel === "send") && (
             <InvitationPreview flow={flow} {...{ w, busy }} />
           )}
         </section>

@@ -4,6 +4,7 @@ import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
 import { useState, useEffect } from "react";
 
+import Artwork, { illustrations } from "./invitations/Artwork";
 const themes = [
   "Fjord",
   "Oliven",
@@ -13,6 +14,7 @@ const themes = [
   "Art déco",
   "Eukalyptus",
   "Stjernehimmel",
+  ...illustrations,
 ];
 const palette = [
   "#f4e4bf",
@@ -23,6 +25,10 @@ const palette = [
   "#ffe09c",
   "#346757",
   "#e6d4ff",
+  "#91432d",
+  "#224e50",
+  "#814434",
+  "#f9da99",
 ];
 type Details = Pick<
   Wedding,
@@ -51,7 +57,9 @@ export function Stationery({
               : palette[theme],
           }}
         >
-          {theme >= 4 ? (
+          {theme >= 8 ? (
+            <Artwork index={theme - 8} />
+          ) : theme >= 4 ? (
             <svg
               aria-hidden="true"
               viewBox="-100 -35 200 70"
@@ -136,7 +144,16 @@ export function Stationery({
           <img
             src={d.photo}
             alt="Brudeparet"
-            className="mx-auto mb-4 max-h-48 max-w-full rounded-xl object-cover"
+            className={
+              "mx-auto mb-4 object-cover " +
+              (d.frame === "arch"
+                ? "w-52 aspect-[4/5] rounded-t-full"
+                : d.frame === "wide"
+                  ? "w-full aspect-[2/1] rounded-xl"
+                  : d.frame === "circle"
+                    ? "w-48 aspect-square rounded-full"
+                    : "max-h-48 max-w-full rounded-xl")
+            }
           />
         )}
         <p className="text-lg font-medium">
@@ -310,6 +327,20 @@ export function Designer({
           Endringene gjelder alle personlige invitasjoner, også lenker du har
           delt.
         </p>
+        {d.photo && (
+          <label>
+            Bildeformat
+            <select
+              value={d.frame || "original"}
+              onChange={(e) => update({ frame: e.target.value })}
+            >
+              <option value="original">Opprinnelig format</option>
+              <option value="wide">Panorama</option>
+              <option value="arch">Portrett med bue</option>
+              <option value="circle">Sirkel</option>
+            </select>
+          </label>
+        )}
         <div className="grid grid-cols-2 gap-2">
           {themes.map((t, i) => (
             <button
@@ -317,12 +348,13 @@ export function Designer({
               className={
                 "design" +
                 i +
-                " rounded-xl border p-4 font-serif text-xl aria-pressed:ring-2 aria-pressed:ring-gold-500"
+                " min-w-0 wrap-anywhere rounded-xl border p-2 sm:p-4 font-serif text-lg aria-pressed:ring-2 aria-pressed:ring-gold-500"
               }
               aria-pressed={(d.theme || "Fjord") === t}
               key={t}
               onClick={() => update({ theme: t, accent: palette[i] })}
             >
+              {i >= 8 && <Artwork index={i - 8} />}
               {t}
             </button>
           ))}
@@ -393,7 +425,7 @@ export function Designer({
       </form>
       <div className="space-y-4">
         <label>
-          Forhåndsvis for
+          Forhåndsvisning og QR-kode
           <select value={id} onChange={(e) => pick(e.target.value)}>
             <option value="">Eksempel uten QR-kode</option>
             {guests.map((g) => (
@@ -458,7 +490,8 @@ export function Designer({
           Skriv ut / lagre som PDF
         </button>
         <p className="text-sm">
-          Velg en gjest for å få med riktig QR-kode. Husk å lagre før du deler.
+          Valget her gjelder bare forhåndsvisning og utskrift. Velg
+          SMS-mottakere i neste steg.
           {demo && " Demokoder virker bare i denne nettleseren."}
         </p>
       </div>

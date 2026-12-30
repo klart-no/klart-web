@@ -319,9 +319,13 @@ export default function GuestList({
             />
           </div>
           <button className="secondary" onClick={() => invite()}>
-            Inviter gjester →
+            Velg gjester til SMS →
           </button>
         </div>
+        <p className="text-sm text-stone-600">
+          Invitasjoner bruker navn og mobilnummer fra denne listen. Svar via den
+          personlige lenken vises her.
+        </p>
         {list}
       </div>
     </>

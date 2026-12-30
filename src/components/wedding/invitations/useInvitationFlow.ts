@@ -15,6 +15,8 @@ import { useEffect, useState } from "react";
 import { blank } from "../ContactGrid";
 export type InvitationProps = {
   designFirst: boolean;
+  openGuests: () => void;
+  markSent: (guest: Guest, reminder: boolean) => Promise<boolean>;
   save: (w: Wedding) => Promise<boolean>;
   datePrompt: React.ReactNode;
   follow?: boolean;
@@ -174,7 +176,8 @@ export function useInvitationFlow({
   const remaining = Math.max(0, batchLimit - (summary?.used || 0));
   const capacity = live ? remaining : batchLimit;
   const owners = destinationOwners(guests, channel);
-  const allowed = (g: Guest) => owners.get(recipient(g, channel))?.length === 1;
+  const allowed = (g: Guest) =>
+    !!recipient(g, channel) && owners.get(recipient(g, channel))?.length === 1;
   const ready = eligible.filter(allowed);
   const chosen = ready.filter((g) => selected.includes(g.id));
   const example = chosen.find((g) => g.id === sample) || chosen[0];
