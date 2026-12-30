@@ -35,6 +35,6 @@
     "prettier": "^3.10.1",
     "supabase": "^3.5.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^7"
   }
 }
