@@ -70,9 +70,11 @@ function Person({
       </label>
       {changed && (
         <label className="choice text-sm rounded-lg bg-amber-50 p-3">
-          <input required type="checkbox" key={name} />
-          Jeg har kontrollert matbehov og samtykke for {name || "gjesten"}. Ved
-          navnebytte må bordplassen kontrolleres.
+          {!guest && <input required type="checkbox" key={name} />}
+          {guest
+            ? "Kontroller matbehov for"
+            : "Jeg har kontrollert matbehov og samtykke for"}{" "}
+          {name || "gjesten"}. Ved navnebytte må bordplassen kontrolleres.
         </label>
       )}
       <fieldset className="space-y-3">
@@ -154,7 +156,7 @@ function Person({
           placeholder="F.eks. vegetar"
         />
       </label>
-      {(allergy || diet) && (
+      {!guest && (allergy || diet) && (
         <label className="choice text-sm">
           <input
             type="checkbox"
@@ -162,9 +164,8 @@ function Person({
             name={"consent" + i}
             defaultChecked={member?.consent}
           />
-          {guest
-            ? "Jeg samtykker til at navn, matopplysninger og plassering deles med brudeparet og deres cateringfirma. Jeg har tillatelse til å svare for denne personen."
-            : "Jeg har fått tillatelse til å registrere og dele disse opplysningene med cateringfirmaet."}
+          Jeg har fått tillatelse til å registrere og dele disse opplysningene
+          med cateringfirmaet.
         </label>
       )}
     </fieldset>

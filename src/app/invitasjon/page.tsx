@@ -5,7 +5,7 @@ import People from "@/components/wedding/People";
 import {
   preservePeople,
   chairsFor,
-  readMembers,
+  readRsvpMembers,
   type Member,
   validMembers,
 } from "@/lib/wedding";
@@ -89,6 +89,7 @@ export default function Invitation() {
   const [count, setCount] = useState<number | null>(null);
   const [selected, choose] = useState(false);
   const [error, setError] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -195,15 +196,16 @@ export default function Invitation() {
               setBusy(true);
               setError("");
               try {
-                const members = readMembers(
+                const members = readRsvpMembers(
                   new FormData(e.currentTarget),
                   count,
                 );
-                if (!validMembers(members, count))
+                if (!members || !validMembers(members, count))
                   throw new DisplayError(
                     "Sjekk navn og tillatelse til å dele matopplysninger.",
                   );
                 setInfo(await request(count, note, members, info.revision));
+                setConfirmed(false);
                 setSaved(true);
               } catch (e) {
                 setError(explain(e, "RSVP-001"));
@@ -223,6 +225,7 @@ export default function Invitation() {
                     aria-pressed={i ? count === 0 : selected && count !== 0}
                     onClick={() => {
                       choose(true);
+                      setConfirmed(false);
                       setCount(i ? 0 : count || (info.seats === 1 ? 1 : null));
                     }}
                   >
@@ -235,7 +238,10 @@ export default function Invitation() {
                   Antall som kommer
                   <select
                     value={count ?? ""}
-                    onChange={(e) => setCount(Number(e.target.value))}
+                    onChange={(e) => {
+                      setConfirmed(false);
+                      setCount(Number(e.target.value));
+                    }}
                   >
                     <option value="" disabled>
                       Velg antall
@@ -247,25 +253,36 @@ export default function Invitation() {
                 </label>
               )}
               {!!count && (
-                <People
-                  guest
-                  count={count}
-                  members={
-                    info.members?.length &&
-                    (info.seats !== 1 || info.members[0].name)
-                      ? info.members
-                      : info.seats === 1
-                        ? [
-                            {
-                              name: info.guest_name,
-                              diet: "",
-                              allergy: "",
-                              consent: false,
-                            },
-                          ]
-                        : []
-                  }
-                />
+                <div
+                  onChange={() => setConfirmed(false)}
+                  onClick={(e) => {
+                    if (
+                      e.target instanceof Element &&
+                      e.target.closest("button")
+                    )
+                      setConfirmed(false);
+                  }}
+                >
+                  <People
+                    guest
+                    count={count}
+                    members={
+                      info.members?.length &&
+                      (info.seats !== 1 || info.members[0].name)
+                        ? info.members
+                        : info.seats === 1
+                          ? [
+                              {
+                                name: info.guest_name,
+                                diet: "",
+                                allergy: "",
+                                consent: false,
+                              },
+                            ]
+                          : []
+                    }
+                  />
+                </div>
               )}
               <label>
                 Hilsen til brudeparet (valgfritt)
@@ -276,6 +293,25 @@ export default function Invitation() {
                   defaultValue={info.note}
                 />
               </label>
+              {!!count && (
+                <label className="choice items-start rounded-xl bg-stone-50 p-4 text-sm">
+                  <input
+                    type="checkbox"
+                    required
+                    name="householdConsent"
+                    value="yes"
+                    checked={confirmed}
+                    onChange={(e) => setConfirmed(e.target.checked)}
+                  />
+                  <span>
+                    {info.seats > 1 &&
+                      "Jeg bekrefter at jeg har tillatelse til å svare på vegne av alle i invitasjonen og dele opplysningene deres. "}
+                    Jeg samtykker til at navn, matopplysninger og eventuell
+                    bordplassering deles med brudeparet og cateringfirmaet
+                    deres.
+                  </span>
+                </label>
+              )}
               <button
                 disabled={count === null || busy}
                 className="primary w-full"
