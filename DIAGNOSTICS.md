@@ -31,6 +31,10 @@ Be om feilkoden, eventuell kort referanse, tidspunkt med tidssone og handlingen 
 | PHOTO-001 / 002 / 003 / 004 | Laste opp, åpne, moderere eller laste ned bilder  | `app/api/album/route.ts` og `components/wedding/Album.tsx`. Sjekk lagringstilgang og oppdater utløpte bildelenker                                     |
 | APP-001                     | Siden kunne ikke vises                            | `app/error.tsx` og `app/global-error.tsx` (feil i selve layouten). Finn den berørte siden og gjenskap med syntetiske data                                                                               |
 
+## Feil personen kan rette selv
+
+Feil som personen kan rette selv, som feil passord, ugyldig e-post eller for mange forsøk (HTTP 4xx fra innlogging), vises som vanlig veiledning uten feilkode, logglinje eller rapport. Bruk `issueUnlessFixable(status, kode, tekst)` i `lib/diagnostics.ts` for slike steder. Bare feil hos oss (5xx, ingen kontakt, ukjent status) får kode og referanse.
+
 ## Vedlikehold
 
 Legg nye koder og norsk hjelpetekst i `lib/diagnostics.ts`. Velg en fast årsak. Bruk `failureResponse` for serverfeil og `responseIssue` for å gjenbruke koden og referansen fra svarhodene. Når en levering bare delvis lykkes, skal utfallet per mottaker fortsatt returneres. Bruk `DisplayError` kun for kontrollerte meldinger beregnet på brukeren. Vanlige skjemafeil kan vises uten teknisk feilkode.

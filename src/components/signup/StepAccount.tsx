@@ -1,5 +1,5 @@
 "use client";
-import { issue, reasonFor } from "@/lib/diagnostics";
+import { issue, issueUnlessFixable } from "@/lib/diagnostics";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
@@ -50,9 +50,9 @@ export default function StepAccount({
               );
               if (error) {
                 show(
-                  issue(
+                  issueUnlessFixable(
+                    error.status ?? 0,
                     "AUTH-003",
-                    reasonFor(error.status ?? 0),
                     error.status === 429
                       ? "For mange forsøk. Vent litt og prøv igjen."
                       : "Kunne ikke sende lenken. Prøv igjen senere.",
@@ -75,9 +75,9 @@ export default function StepAccount({
               : await db.auth.signInWithPassword(credentials);
             if (result.error)
               show(
-                issue(
+                issueUnlessFixable(
+                  result.error.status ?? 0,
                   signup ? "AUTH-001" : "AUTH-002",
-                  reasonFor(result.error.status ?? 0),
                   result.error.status === 429
                     ? "For mange forsøk. Vent litt og prøv igjen."
                     : signup

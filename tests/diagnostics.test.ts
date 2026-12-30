@@ -4,6 +4,7 @@ import {
   failureResponse,
   responseIssue,
   issue,
+  issueUnlessFixable,
   explain,
   DisplayError,
   recordFailure,
@@ -82,4 +83,23 @@ test("save context differentiates budget, guest, import and general edits withou
   await writes.change(plan.guests[0], "edit");
   await writes.importGuests([plan.guests[1]]);
   assert.deepEqual(codes, ["BUD-001", "PLAN-002", "GUEST-001", "GUEST-003"]);
+});
+
+test("a mistake the person can fix shows plain advice, with no code, log or report", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const status of [400, 401, 403, 422, 429]) {
+    const text = issueUnlessFixable(status, "AUTH-002", "Sjekk e-post og passord.");
+    assert.equal(text, "Sjekk e-post og passord.", String(status));
+  }
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test("a failure on our side still shows a code and a reference, and is logged once", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  for (const status of [0, 500, 502, 503]) {
+    warn.mock.resetCalls();
+    const text = issueUnlessFixable(status, "AUTH-002", "Kunne ikke logge inn.");
+    assert.match(text, /^Kunne ikke logge inn\. \(Feilkode AUTH-002 · [a-f0-9]{8}\)$/, String(status));
+    assert.equal(warn.mock.callCount(), 1);
+  }
 });
