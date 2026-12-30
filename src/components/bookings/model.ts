@@ -87,3 +87,15 @@ export function problem(error: { message: string; code?: string }) {
     "Kunne ikke lagre. Sjekk innlogging og oppdater siden før du prøver igjen."
   );
 }
+
+export function upcomingBookings(rows: Thread[], today: string) {
+  return rows
+    .filter((r) => reserved(r) && r.day >= today)
+    .sort(
+      (a, b) =>
+        a.day.localeCompare(b.day) ||
+        (a.agreement?.start || "24:00").localeCompare(
+          b.agreement?.start || "24:00",
+        ),
+    );
+}

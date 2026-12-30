@@ -1,9 +1,13 @@
 export default function ProgressBar({
   current,
   labels,
+  disabled,
+  back,
 }: {
   current: number;
   labels: string[];
+  disabled: boolean;
+  back: (index: number) => void;
 }) {
   return (
     <ol className="flex gap-2" aria-label="Steg i registreringen">
@@ -20,7 +24,18 @@ export default function ProgressBar({
                 : "border-stone-200 text-stone-500")
           }
         >
-          {label}
+          {i < current ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => back(i)}
+              className="underline underline-offset-4"
+            >
+              {label}
+            </button>
+          ) : (
+            label
+          )}
         </li>
       ))}
     </ol>
