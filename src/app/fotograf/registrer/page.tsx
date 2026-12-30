@@ -15,38 +15,41 @@ export default function PhotographerSignupPage() {
         kind="photographer"
         steps={[
           {
-            title: "Om deg og stilen din",
-            intro:
-              "Kort om hvem du er. Kundene ser porteføljen først, så hold det kort.",
-            content: <PhotographerAboutStep />,
-          },
-          {
-            title: "Portefølje",
-            intro:
-              "Bilder og film er det kundene velger ut fra. Vis ditt beste arbeid.",
-            content: <PortfolioStep />,
-          },
-          {
-            title: "CV og kompetanse",
-            intro:
-              "Erfaring, utdanning og utmerkelser gjør at kundene stoler på deg.",
-            content: <PhotographerCvStep />,
+            title: "Fotografprofil",
+            label: "Profil",
+            intro: "Fyll inn navn og region. Resten er valgfritt.",
+            content: (
+              <>
+                <PhotographerAboutStep />
+                <details className="rounded-xl bg-stone-50 p-4">
+                  <summary className="cursor-pointer font-medium">
+                    Erfaring, lenker og CV (valgfritt)
+                  </summary>
+                  <div className="mt-4 space-y-4">
+                    <PhotographerCvStep />
+                  </div>
+                </details>
+              </>
+            ),
           },
           {
             title: "Pakker og priser",
-            intro:
-              "Gjør det enkelt å sammenligne: hva får paret, og hva koster det?",
+            label: "Priser",
+            intro: "Prispakkene viser brudeparet hva de får for pengene.",
             content: <PackagesStep />,
           },
           {
-            title: "Din profil",
-            intro: "Se gjennom opplysningene dine.",
-            content: (
-              <p>
-                Profilen sendes til vurdering. Ingenting vises offentlig før
-                profilen er godkjent.
-              </p>
-            ),
+            title: "Portefølje",
+            label: "Bilder",
+            intro: "Velg bilder du har rett til å dele.",
+            media: true,
+            content: <PortfolioStep />,
+          },
+          {
+            title: "Se over profilen",
+            label: "Sjekk",
+            intro: "Du kan endre opplysningene før du sender inn.",
+            content: null,
           },
         ]}
       />

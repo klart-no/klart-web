@@ -9,6 +9,7 @@
     "lint": "eslint",
     "format": "prettier --write src",
     "db:push": "supabase db push --remote",
+    "registry:refresh": "node scripts/iana-registry.mjs",
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\""
   },
   "dependencies": {

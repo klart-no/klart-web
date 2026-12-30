@@ -1,11 +1,11 @@
 "use client";
 
-// Steg 3 for fotografer: portefølje. Minst 20 bilder kreves før profilen kan publiseres.
+import { minPortfolio } from "@/lib/supplier";
 import { useState } from "react";
 import UploadField from "@/components/signup/UploadField";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 
-export const MIN_PORTFOLIO = 20;
+export const MIN_PORTFOLIO = minPortfolio;
 const MAX_PORTFOLIO = 150;
 
 export default function PortfolioStep() {
@@ -16,12 +16,11 @@ export default function PortfolioStep() {
   return (
     <>
       <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-700">
-        Porteføljen er det viktigste på profilen din. Last opp minst{" "}
-        <strong>{MIN_PORTFOLIO} bilder</strong> i høy kvalitet, gjerne fra flere
-        bryllup. Det første bildet vises i listen.
+        Start med minst <strong>{MIN_PORTFOLIO} bilder</strong>. Vi anbefaler 20
+        for å vise variasjon. Det første bildet blir forsidebildet.
       </p>
       <UploadField
-        label="Profilbilde av deg"
+        label="Profilbilde av deg (valgfritt)"
         hint="Last opp profilbilde"
         accept="image/*"
         onFiles={() => {}}
@@ -39,8 +38,8 @@ export default function PortfolioStep() {
       />
       <p className={`text-sm ${missing ? "text-amber-800" : "text-green-800"}`}>
         {missing
-          ? `${missing} bilder til før profilen kan publiseres`
-          : "Nok bilder til å publisere"}
+          ? `${missing} ${missing === 1 ? "bilde" : "bilder"} til før du kan sende inn`
+          : "Du har nok bilder til å sende inn"}
       </p>
       <UploadField
         label="Filmer (opptil 6)"

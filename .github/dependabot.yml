@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Packages the app and tests use (includes ipaddr.js, which backs the
+  # calendar-link address check). Small updates arrive together.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Versions of the actions used in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

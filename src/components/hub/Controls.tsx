@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import BookingCalendar from "../venue-page/BookingCalendar";
 import StepAccount from "@/components/signup/StepAccount";
 import { createClient } from "@/lib/supabase/client";
+import { minPortfolio } from "@/lib/supplier";
 import { submit } from "@/components/signup/submit";
 import { regions } from "@/data/regions";
 import { formatDate } from "@/lib/format";
@@ -306,7 +307,8 @@ export function Editor({ row: r }: { row: Listing }) {
         <input type="file" accept="image/*" />
       </label>
       <label>
-        Flere bilder {dj ? "(maks 10 totalt)" : "(20–150 totalt)"}
+        Flere bilder{" "}
+        {dj ? "(maks 10 totalt)" : "(" + minPortfolio + "–150 totalt)"}
         <input type="file" accept="image/*" multiple />
       </label>
       <label>
