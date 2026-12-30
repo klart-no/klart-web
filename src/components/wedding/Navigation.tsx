@@ -14,13 +14,8 @@ const groups: { label: string; ids: PlannerPage[]; path: string }[] = [
   },
   {
     label: "Gjester",
-    ids: ["guests", "seating", "catering"],
+    ids: ["guests", "design", "invitations"],
     path: "M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 21v-2a7 6 0 0 1 14 0v2 M17 4a4 4 0 0 1 0 7 M18 14q4 1 4 7",
-  },
-  {
-    label: "Invitasjoner",
-    ids: ["design", "invitations"],
-    path: "M2 5h20v14H2Z M2 5l10 8 10-8",
   },
   {
     label: "Budsjett",
@@ -32,16 +27,13 @@ const groups: { label: string; ids: PlannerPage[]; path: string }[] = [
     ids: ["suppliers", "findSupplier", "offers"],
     path: "M3 8h18v13H3Z M8 8V4h8v4 M3 12q9 4 18 0 M12 13v3",
   },
-  {
-    label: "Bryllupsdagen",
-    ids: ["program", "runSheet", "album"],
-    path: "M3 5h18v16H3Z M8 3v4 M16 3v4 M3 10h18 M8 15l3 3 5-5",
-  },
-  {
-    label: "Innstillinger",
-    ids: ["settings"],
-    path: "M3 6h7m4 0h7M10 4v4M3 12h12m4 0h2M15 10v4M3 18h3m4 0h11M6 16v4",
-  },
+  ...(
+    ["seating", "catering", "program", "runSheet", "album", "settings"] as const
+  ).map((id) => ({
+    label: pageLabels[id],
+    ids: [id],
+    path: "M5 12h14m-6-6 6 6-6 6",
+  })),
 ];
 type Props = {
   tab: PlannerPage;
@@ -51,7 +43,9 @@ type Props = {
 };
 export function Navigation({ tab, go, due, offers }: Props) {
   const [open, toggle] = useState(false);
-  const compact: PlannerPage[] = ["overview", "guests", "checklist", "budget"];
+  const primary = groups.slice(0, 5),
+    tools = groups.slice(5);
+  const compact = primary.map((g) => g.ids[0]);
   const button = (group: (typeof groups)[number], small = false) => {
     const { label, ids, path } = group,
       current = ids.includes(tab),
@@ -68,12 +62,12 @@ export function Navigation({ tab, go, due, offers }: Props) {
         onClick={() => {
           toggle(false);
           if (!current) go(ids[0]);
-          else if (!small) go(ids[0]);
+          else go(ids[0]);
         }}
         className={
           "flex items-center rounded-xl font-medium transition " +
           (small
-            ? "flex-col justify-center gap-1 px-1 py-2 text-[11px]"
+            ? "flex-col justify-center gap-1 px-1 py-2 text-[10px]"
             : "w-full gap-3 px-3 py-3 text-left text-sm ") +
           (current ? " bg-navy-900 text-white" : " hover:bg-gold-50")
         }
@@ -91,7 +85,11 @@ export function Navigation({ tab, go, due, offers }: Props) {
         >
           <path d={path} />
         </svg>
-        {small && ids.includes("checklist") ? "Oppgaver" : label}
+        {small && ids.includes("suppliers")
+          ? "Tilbud"
+          : small && ids.includes("checklist")
+            ? "Oppgaver"
+            : label}
         {!small && badge > 0 && (
           <span className="ml-auto rounded-full bg-gold-100 px-2 py-0.5 text-xs text-navy-900">
             {badge}
@@ -107,12 +105,17 @@ export function Navigation({ tab, go, due, offers }: Props) {
     >
       <div className="hidden space-y-1 lg:block">
         <p className="eyebrow px-3 py-4 text-gold-700">Vår plan</p>
-        {groups
-          .filter((g) => !g.ids.includes("settings"))
-          .map((g) => button(g))}
-        <div className="mt-4 border-t border-stone-100 pt-3">
-          {button(groups.find((g) => g.ids.includes("settings"))!)}
-        </div>
+        {primary.map((g) => button(g))}
+        <details
+          key={tab}
+          open={tools.some((g) => g.ids.includes(tab))}
+          className="border-t border-stone-100 pt-2"
+        >
+          <summary className="cursor-pointer p-3 text-sm font-medium">
+            Flere verktøy
+          </summary>
+          {tools.map((g) => button(g))}
+        </details>
       </div>
       <div
         className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
@@ -137,7 +140,7 @@ export function Navigation({ tab, go, due, offers }: Props) {
             </div>
           </>
         )}
-        <div className="grid grid-cols-5 rounded-xl bg-white">
+        <div className="grid grid-cols-6 rounded-xl bg-white">
           {compact.map((page) =>
             button(
               groups.find((g) => g.ids.includes(page))!,
@@ -146,7 +149,7 @@ export function Navigation({ tab, go, due, offers }: Props) {
           )}
           <button
             className={
-              "flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-medium " +
+              "flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-medium " +
               (!compact.some((page) =>
                 groups.some((g) => g.ids.includes(page) && g.ids.includes(tab)),
               )
@@ -176,19 +179,23 @@ export function Subnav({ tab, go, offers }: Props) {
           ← Oversikt
         </button>
       </div>
-      {group.ids.length > 1 && !group.ids.includes("design") && (
+      {group.ids.length > 1 && (
         <div className="flex flex-wrap gap-2">
-          {group.ids.map((i) => (
-            <button
-              className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
-              key={i}
-              aria-pressed={i === tab}
-              onClick={() => go(i)}
-            >
-              {pageLabels[i]}
-              {i === "offers" && offers > 0 ? " (" + offers + ")" : ""}
-            </button>
-          ))}
+          {group.ids
+            .filter((i) => i !== "invitations")
+            .map((i) => (
+              <button
+                className="rounded-full border border-stone-200 bg-white px-4 py-2 text-sm font-medium aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
+                key={i}
+                aria-pressed={
+                  i === tab || (i === "design" && tab === "invitations")
+                }
+                onClick={() => go(i)}
+              >
+                {i === "design" ? "Invitasjoner" : pageLabels[i]}
+                {i === "offers" && offers > 0 ? " (" + offers + ")" : ""}
+              </button>
+            ))}
         </div>
       )}
     </header>
