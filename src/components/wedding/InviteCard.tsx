@@ -79,7 +79,7 @@ export default function InviteCard({
           <p className="mx-auto max-w-md text-sm">
             {demo
               ? "Testlenken virker bare i denne nettleseren."
-              : "Del kun med denne husstanden. Alle med lenken kan lese og endre svaret til og med svarfristen. Deretter vises invitasjonen og eventuelle plassnumre ut bryllupsdagen. I forhåndsvisningen kreves også nettstedets passord."}
+              : "Del kun med denne husstanden. Alle med lenken kan lese og endre svaret til og med svarfristen. Deretter vises invitasjonen og eventuelle plassnumre ut bryllupsdagen."}
           </p>
           <div className="my-4 flex flex-wrap justify-center gap-3">
             <a href={url} target="_blank" rel="noreferrer" className="primary">

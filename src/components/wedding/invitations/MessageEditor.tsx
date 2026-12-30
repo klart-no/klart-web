@@ -5,7 +5,7 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
   const { reminder, custom, setMessage } = flow;
   const suggestion = reminder
     ? "Hei {fornavn}! Husk å svare på invitasjonen vår innen {svarfrist}. Hilsen {brudepar}"
-    : "Hei {fornavn}! Vi gifter oss {dato} og håper du vil feire med oss. Gi beskjed om hvem som kommer og eventuelle allergier innen {svarfrist}. Hilsen {brudepar}";
+    : "Hei {fornavn}! Vi gifter oss {dato} og håper {du} vil feire med oss. Gi beskjed om hvem som kommer og eventuelle allergier innen {svarfrist}. Hilsen {brudepar}";
   return (
     <div className="space-y-2">
       <label>
@@ -29,7 +29,8 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
           </button>
         )}
         {Object.entries({
-          fornavn: "Fornavn",
+          fornavn: "Fornavn / husstand",
+          du: "Du / dere",
           navn: "Fullt navn",
           dato: "Dato",
           svarfrist: "Svarfrist",

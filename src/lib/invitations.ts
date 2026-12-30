@@ -27,10 +27,12 @@ export function invitationText(
   template = "",
 ) {
   const date = (iso: string) => iso.split("-").reverse().join(".");
+  const plural = g.seats > 1 || /^familien\s/i.test(g.guest_name);
   if (template.trim()) {
     const vars: Record<string, string> = {
       navn: g.guest_name,
-      fornavn: g.guest_name.split(/\s+/)[0],
+      fornavn: plural ? g.guest_name : g.guest_name.split(/\s+/)[0],
+      du: plural ? "dere" : "du",
       dato: date(w.event_date),
       svarfrist: date(w.deadline || w.event_date),
       brudepar: w.couple,
@@ -39,7 +41,7 @@ export function invitationText(
     const text = template
       .trim()
       .replace(
-        /\{(navn|fornavn|dato|svarfrist|brudepar|lenke)\}/g,
+        /\{(navn|fornavn|du|dato|svarfrist|brudepar|lenke)\}/g,
         (_, key: string) => vars[key],
       );
     return text + (template.includes("{lenke}") ? "" : "\n" + link);
@@ -51,7 +53,12 @@ export function invitationText(
     (reminder ? "En liten påminnelse om bryllupet vårt" : "Vi gifter oss") +
     " " +
     date(w.event_date) +
-    ". Svar innen " +
+    (reminder
+      ? "."
+      : plural
+        ? " og håper dere vil feire med oss."
+        : " og håper du vil feire med oss.") +
+    " Svar innen " +
     date(w.deadline || w.event_date) +
     ": " +
     link +

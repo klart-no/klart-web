@@ -45,7 +45,7 @@ export default function ManualPreview({
           role="status"
           className="rounded-full bg-gold-100 px-3 py-1 text-sm"
         >
-          {chosen.length} igjen i utvalget
+          {flow.completed} merket sendt · {chosen.length} igjen
         </span>
       </div>
       <MessageEditor flow={flow} />
@@ -102,8 +102,10 @@ export default function ManualPreview({
             mark={async () => {
               if (!(await markSent(g, reminder))) return false;
               setNotice(g.guest_name + " er merket som sendt.");
-              if (chosen.length === 1) setStep("follow");
-              else setSample(next.id);
+              if (chosen.length === 1) {
+                flow.setSelected([]);
+                setStep("follow");
+              } else setSample(next.id);
               return true;
             }}
           />

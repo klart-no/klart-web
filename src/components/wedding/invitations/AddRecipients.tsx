@@ -14,7 +14,7 @@ export default function AddRecipients({ flow, guests, add, busy }: Props) {
     setContacts,
     errors,
     reading,
-    setReading,
+
     rows,
     setGroup,
     setChannel,
@@ -46,7 +46,6 @@ export default function AddRecipients({ flow, guests, add, busy }: Props) {
         errors={errors}
         busy={busy}
         loading={reading}
-        wait={setReading}
       />
       {rows.length + guests.length > 1000 && (
         <p>Maks 1 000 invitasjoner per bryllup.</p>

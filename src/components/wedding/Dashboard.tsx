@@ -116,7 +116,7 @@ export default function Dashboard({
     [
       "Gjester",
       yes + " av " + invited,
-      "kommer · " + pending + " venter",
+      "kommer · " + pending + " uavklart",
       "guests",
     ],
     [

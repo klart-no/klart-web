@@ -9,7 +9,7 @@ import {
   type Member,
   validMembers,
 } from "@/lib/wedding";
-import { Stationery } from "@/components/wedding/Stationery";
+import { Stationery, themes } from "@/components/wedding/Stationery";
 import { useState, useEffect } from "react";
 import { demoKey, type Plan, type Invite, today } from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
@@ -21,6 +21,33 @@ async function request(
   revision = 0,
 ): Promise<Invite> {
   const token = window.location.hash.slice(1);
+  const test = /^test-(\d|1[0-5])$/.exec(token);
+  if (test) {
+    const year = new Date().getFullYear() + 1;
+    return {
+      couple: "Emilie & Alexander",
+      event_date: year + "-08-14",
+      deadline: year + "-06-01",
+      venue: "Fjordstuen",
+      greeting: "Vi håper dere vil feire dagen sammen med oss!",
+      guest_name: "Familien Hansen",
+      seats: 4,
+      closed: false,
+      attending: count ?? null,
+      note,
+      invitation: { theme: themes[Number(test[1])] },
+      members:
+        count === undefined
+          ? ["Ada", "Jon", "Ola", "Mia"].map((name, i) => ({
+              name,
+              slot: String(i),
+              allergy: "",
+              diet: "",
+              consent: false,
+            }))
+          : members,
+    };
+  }
   if (token.startsWith("demo-")) {
     const raw = localStorage.getItem(demoKey);
     if (!raw)
@@ -87,10 +114,14 @@ async function request(
 export default function Invitation() {
   const [info, setInfo] = useState<Invite | null>(null);
   const [count, setCount] = useState<number | null>(null);
-  const [selected, choose] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [opened, open] = useState(false);
+  const [picks, pick] = useState<number[]>([]);
+  useEffect(() => {
+    if (opened) document.getElementById("reply")?.focus();
+  }, [opened, saved]);
   const [error, setError] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let live = true;
@@ -103,7 +134,7 @@ export default function Invitation() {
         if (live) {
           setInfo(data);
           setCount(data.attending);
-          choose(data.attending !== null);
+          pick(Array.from({ length: data.attending ?? 0 }, (_, i) => i));
         }
       })
       .catch((e) => {
@@ -145,9 +176,26 @@ export default function Invitation() {
         {error || "Henter invitasjonen …"}
       </p>
     );
+  const slots = Array.from({ length: info.seats }, (_, i) => i);
+  function select(indices: number[]) {
+    pick(indices);
+    setCount(indices.length || null);
+    setConfirmed(false);
+  }
+  const test = location.hash.startsWith("#test-");
   return (
-    <section className="planner mx-auto max-w-2xl overflow-hidden rounded-3xl bg-white text-center shadow-sm">
-      <Stationery w={info} guest={info.guest_name} />
+    <section className="planner min-h-svh mx-auto max-w-2xl overflow-hidden rounded-3xl bg-white text-center shadow-sm">
+      {test && (
+        <p className="bg-gold-100 p-2">Testinvitasjon · Svar lagres ikke</p>
+      )}
+      <div className="motion-safe:animate-[reveal_650ms_ease-out]">
+        <Stationery w={info} guest={info.guest_name} />
+      </div>
+      {!opened && !info.closed && (
+        <button className="primary my-5" onClick={() => open(true)}>
+          {info.attending === null ? "Svar på invitasjonen" : "Endre svar"}
+        </button>
+      )}
       <div className="p-6 sm:p-10">
         {!!info.program?.length && (
           <div className="mb-7 space-y-2 text-left">
@@ -171,164 +219,172 @@ export default function Invitation() {
             ))}
           </div>
         )}
-        {info.closed ? (
-          <p>
-            Svarfristen er utløpt. Tidligere svar er skjult. Kontakt brudeparet
-            for endringer.
-          </p>
-        ) : saved ? (
-          <div role="status">
-            <h2 className="my-4 text-2xl">Takk for svaret!</h2>
-            <p>{count ? count + " kommer" : "Kommer ikke"}</p>
-            <button className="minor mt-4" onClick={() => setSaved(false)}>
-              Endre svar
-            </button>
-          </div>
-        ) : (
-          <form
-            className="grid gap-5 text-left"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (count === null) return;
-              const note = String(
-                new FormData(e.currentTarget).get("note") ?? "",
-              ).trim();
-              setBusy(true);
-              setError("");
-              try {
-                const members = readRsvpMembers(
-                  new FormData(e.currentTarget),
-                  count,
-                );
-                if (!members || !validMembers(members, count))
-                  throw new DisplayError(
-                    "Sjekk navn og tillatelse til å dele matopplysninger.",
-                  );
-                setInfo(await request(count, note, members, info.revision));
-                setConfirmed(false);
-                setSaved(true);
-              } catch (e) {
-                setError(explain(e, "RSVP-001"));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <fieldset disabled={busy} className="space-y-4">
-              <legend className="mb-3 font-medium">Kommer du?</legend>
-              <div className="grid grid-cols-2 gap-2">
-                {["Ja, gjerne", "Kan ikke komme"].map((choice, i) => (
-                  <button
-                    key={choice}
-                    type="button"
-                    className="rounded-xl border border-gold-300 p-3 aria-pressed:bg-navy-900 aria-pressed:text-white"
-                    aria-pressed={i ? count === 0 : selected && count !== 0}
-                    onClick={() => {
-                      choose(true);
-                      setConfirmed(false);
-                      setCount(i ? 0 : count || (info.seats === 1 ? 1 : null));
-                    }}
-                  >
-                    {choice}
-                  </button>
-                ))}
-              </div>
-              {selected && count !== 0 && info.seats > 1 && (
-                <label>
-                  Antall som kommer
-                  <select
-                    value={count ?? ""}
-                    onChange={(e) => {
-                      setConfirmed(false);
-                      setCount(Number(e.target.value));
-                    }}
-                  >
-                    <option value="" disabled>
-                      Velg antall
-                    </option>
-                    {Array.from({ length: info.seats }, (_, i) => (
-                      <option key={i}>{i + 1}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {!!count && (
-                <div
-                  onChange={() => setConfirmed(false)}
-                  onClick={(e) => {
-                    if (
-                      e.target instanceof Element &&
-                      e.target.closest("button")
-                    )
-                      setConfirmed(false);
-                  }}
-                >
-                  <People
-                    guest
-                    count={count}
-                    members={
-                      info.members?.length &&
-                      (info.seats !== 1 || info.members[0].name)
-                        ? info.members
-                        : info.seats === 1
-                          ? [
-                              {
-                                name: info.guest_name,
-                                diet: "",
-                                allergy: "",
-                                consent: false,
-                              },
-                            ]
-                          : []
-                    }
-                  />
-                </div>
-              )}
-              <label>
-                Hilsen til brudeparet (valgfritt)
-                <textarea
-                  rows={3}
-                  name="note"
-                  maxLength={500}
-                  defaultValue={info.note}
-                />
-              </label>
-              {!!count && (
-                <label className="choice items-start rounded-xl bg-stone-50 p-4 text-sm">
-                  <input
-                    type="checkbox"
-                    required
-                    name="householdConsent"
-                    value="yes"
-                    checked={confirmed}
-                    onChange={(e) => setConfirmed(e.target.checked)}
-                  />
-                  <span>
-                    {info.seats > 1 &&
-                      "Jeg bekrefter at jeg har tillatelse til å svare på vegne av alle i invitasjonen og dele opplysningene deres. "}
-                    Jeg samtykker til at navn, matopplysninger og eventuell
-                    bordplassering deles med brudeparet og cateringfirmaet
-                    deres.
-                  </span>
-                </label>
-              )}
-              <button
-                disabled={count === null || busy}
-                className="primary w-full"
-              >
-                {busy
-                  ? "Lagrer …"
-                  : info.attending === null
-                    ? "Bekreft svar"
-                    : "Oppdater svar"}
-              </button>
-            </fieldset>
-            <p className="text-center text-sm">
-              Svar innen {formatDate(info.deadline)}
+        <div id="reply" tabIndex={-1} className="outline-none">
+          {info.closed ? (
+            <p>
+              Svarfristen er utløpt. Tidligere svar er skjult. Kontakt
+              brudeparet for endringer.
             </p>
-            {error && <p role="alert">{error}</p>}
-          </form>
-        )}
+          ) : !opened ? null : saved ? (
+            <div role="status">
+              <h2 className="my-4 text-2xl">
+                Takk for svaret, {info.guest_name}!
+              </h2>
+              <p>{count ? count + " kommer" : "Kommer ikke"}</p>
+              <button className="minor mt-4" onClick={() => setSaved(false)}>
+                Endre svar
+              </button>
+            </div>
+          ) : (
+            <form
+              className="grid gap-5 text-left"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (count === null) return;
+                const note = String(
+                  new FormData(e.currentTarget).get("note") ?? "",
+                ).trim();
+                setBusy(true);
+                setError("");
+                try {
+                  const members = readRsvpMembers(
+                    new FormData(e.currentTarget),
+                    count,
+                  );
+                  if (!members || !validMembers(members, count))
+                    throw new DisplayError(
+                      "Sjekk navn og tillatelse til å dele matopplysninger.",
+                    );
+                  setInfo(await request(count, note, members, info.revision));
+                  setConfirmed(false);
+                  pick(Array.from({ length: count }, (_, i) => i));
+                  setSaved(true);
+                } catch (e) {
+                  setError(explain(e, "RSVP-001"));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <fieldset disabled={busy} className="space-y-4">
+                <legend className="mb-3 font-medium">
+                  {info.seats === 1 ? "Kommer du?" : "Hvem kommer?"}
+                </legend>
+                {info.seats > 1 &&
+                  slots.map((i) => (
+                    <label
+                      key={i}
+                      className="choice rounded-xl border border-gold-300 p-3"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={picks.includes(i)}
+                        onChange={(e) =>
+                          select(
+                            e.target.checked
+                              ? [...picks, i].sort((a, b) => a - b)
+                              : picks.filter((j) => j !== i),
+                          )
+                        }
+                      />
+                      {info.members?.[i]?.name || "Gjest " + (i + 1)}
+                    </label>
+                  ))}
+                <div className="grid grid-cols-2 gap-2">
+                  {(info.seats === 1
+                    ? ["Ja, gjerne", "Kan ikke komme"]
+                    : ["Alle kommer", "Ingen kan komme"]
+                  ).map((label, i) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="rounded-xl border border-gold-300 p-3 aria-pressed:bg-navy-900 aria-pressed:text-white"
+                      aria-pressed={i ? count === 0 : count === info.seats}
+                      onClick={() => {
+                        select(i ? [] : slots);
+                        if (i) setCount(0);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {!!count && (
+                  <div
+                    onChange={() => setConfirmed(false)}
+                    onClick={(e) => {
+                      if (
+                        e.target instanceof Element &&
+                        e.target.closest("button")
+                      )
+                        setConfirmed(false);
+                    }}
+                  >
+                    <People
+                      guest
+                      count={count}
+                      members={picks.map((i) => {
+                        const m = info.members?.[i];
+                        return {
+                          diet: "",
+                          allergy: "",
+                          consent: false,
+                          ...m,
+                          name:
+                            m?.name ||
+                            (info.seats === 1 ? info.guest_name : ""),
+                          slot: m?.slot ?? String(i),
+                        };
+                      })}
+                    />
+                  </div>
+                )}
+                <label>
+                  Hilsen til brudeparet (valgfritt)
+                  <textarea
+                    rows={3}
+                    name="note"
+                    maxLength={500}
+                    defaultValue={info.note}
+                  />
+                </label>
+                {!!count && (
+                  <label className="choice items-start rounded-xl bg-stone-50 p-4 text-sm">
+                    <input
+                      type="checkbox"
+                      required
+                      name="householdConsent"
+                      value="yes"
+                      checked={confirmed}
+                      onChange={(e) => setConfirmed(e.target.checked)}
+                    />
+                    <span>
+                      {info.seats > 1 &&
+                        "Jeg bekrefter at jeg har tillatelse til å svare på vegne av alle i invitasjonen og dele opplysningene deres. "}
+                      Jeg samtykker til at navn, matopplysninger og eventuell
+                      bordplassering deles med brudeparet og cateringfirmaet
+                      deres.
+                    </span>
+                  </label>
+                )}
+                <button
+                  disabled={count === null || busy}
+                  className="primary w-full"
+                >
+                  {busy
+                    ? "Lagrer …"
+                    : info.attending === null
+                      ? "Bekreft svar"
+                      : "Oppdater svar"}
+                </button>
+              </fieldset>
+              <p className="text-center text-sm">
+                Svar innen {formatDate(info.deadline)}
+              </p>
+              {error && <p role="alert">{error}</p>}
+            </form>
+          )}
+        </div>
       </div>
     </section>
   );

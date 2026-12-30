@@ -47,6 +47,37 @@ ${error ? '<p role="alert">' + error + "</p>" : ""}<button>Åpne nettstedet</but
 export async function middleware(request: NextRequest) {
   const password = process.env.SITE_PASSWORD;
   if (!password) return gate("Forhåndsvisningen er midlertidig stengt.", 503);
+  // The shell contains no guest data. Only no_rsvp can resolve the fragment token.
+  const path = request.nextUrl.pathname;
+  const display =
+    ["GET", "HEAD"].includes(request.method) &&
+    (path === "/invitasjon" ||
+      /^\/invites\/(lofoten|lys|peoner|skog)\.svg$/.test(path) ||
+      /^\/_next\/static\/(chunks|css)\/[a-zA-Z0-9_./%-]+\.(js|css)$/.test(
+        path,
+      ));
+  const reply =
+    path === "/api/invitasjon" &&
+    request.method === "POST" &&
+    request.headers.get("content-type")?.split(";")[0] === "application/json";
+  if (
+    reply &&
+    (request.headers.get("sec-fetch-site") === "cross-site" ||
+      (request.headers.has("origin") &&
+        request.headers.get("origin") !==
+          request.nextUrl.protocol + "//" + request.headers.get("host")))
+  )
+    return NextResponse.json(null, { status: 403, headers });
+  if ((display || reply) && !request.headers.has("next-action")) {
+    const response = NextResponse.next();
+    if (!path.startsWith("/_next/")) {
+      for (const [name, value] of Object.entries(headers))
+        response.headers.set(name, value);
+      response.headers.set("Referrer-Policy", "no-referrer");
+      response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+    }
+    return response;
+  }
   const key = await keyFor(password);
   const now = Math.floor(Date.now() / 1000);
   const token = request.cookies.get(cookie)?.value ?? "";

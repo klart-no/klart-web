@@ -5,7 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState, useEffect } from "react";
 
 import Artwork, { illustrations } from "./invitations/Artwork";
-const themes = [
+export const themes = [
   "Fjord",
   "Oliven",
   "Silke",
@@ -231,6 +231,7 @@ export function Designer({
       notice("Kan ikke mellomlagre. Lagre før du bytter side.");
     }
   }, [d, text, draftKey, changed]);
+  const [expanded, expand] = useState(false);
   const [bulk, printAll] = useState(false);
   useEffect(() => {
     if (!bulk) return;
@@ -269,7 +270,18 @@ export function Designer({
           mark(ok);
         }}
       >
-        <h2 className="text-3xl">Utform invitasjonen</h2>
+        <h2 className="text-3xl" id="designer">
+          Utform invitasjonen
+        </h2>
+        <button
+          type="button"
+          className="secondary sticky top-2 z-10 lg:hidden"
+          onClick={() =>
+            document.getElementById("card-preview")?.scrollIntoView()
+          }
+        >
+          Forhåndsvisning ↓
+        </button>
         {!w.event_date && (
           <p>
             Dere kan lagre utkastet nå. Velg bryllupsdato i Innstillinger før
@@ -291,122 +303,148 @@ export function Designer({
             </button>
           </p>
         )}
+        <div className="grid grid-cols-2 gap-2">
+          {[0, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+            .filter(
+              (i, index) => expanded || index < 4 || themes[i] === d.theme,
+            )
+            .map((i) => {
+              const t = themes[i];
+              return (
+                <button
+                  type="button"
+                  className={
+                    "design" +
+                    i +
+                    " h-16 min-w-0 wrap-anywhere rounded-xl border px-1 font-serif text-base sm:text-lg aria-pressed:ring-2 aria-pressed:ring-gold-500"
+                  }
+                  aria-pressed={(d.theme || "Fjord") === t}
+                  key={t}
+                  onClick={() => update({ theme: t, accent: palette[i] })}
+                >
+                  {t}
+                </button>
+              );
+            })}
+        </div>
+        <button
+          className="minor"
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => expand(!expanded)}
+        >
+          {expanded ? "Vis færre" : "Se alle 16 design"}
+        </button>
+        <p className="text-sm">
+          {w.couple} · {formatDate(w.event_date)} {w.venue && "· " + w.venue}
+        </p>
+        <p className="text-sm">
+          Når dere lagrer, oppdateres også invitasjoner dere allerede har delt.
+        </p>
+        <details>
+          <summary className="cursor-pointer py-2 font-medium">
+            Tilpass design og bilde
+          </summary>
+          <div className="space-y-4">
+            <label>
+              Bilde av dere (valgfritt)
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  try {
+                    if (f.size > 15000000) throw Error();
+                    const img = await createImageBitmap(f);
+                    const canvas = document.createElement("canvas"),
+                      ratio = Math.min(
+                        1,
+                        800 / Math.max(img.width, img.height),
+                      );
+                    canvas.width = img.width * ratio;
+                    canvas.height = img.height * ratio;
+                    canvas
+                      .getContext("2d")!
+                      .drawImage(img, 0, 0, canvas.width, canvas.height);
+                    img.close();
+                    const photo = canvas.toDataURL("image/jpeg", 0.76);
+                    if (photo.length > 350000) throw Error();
+                    set((old) => ({ ...old, photo }));
+                    mark(false);
+                    notice("");
+                  } catch {
+                    notice("Velg et mindre JPG-, PNG- eller WebP-bilde.");
+                  }
+                }}
+              />
+            </label>
+            {issue && <p role="alert">{issue}</p>}
+            {d.photo && (
+              <button
+                className="minor"
+                type="button"
+                onClick={() => update({ photo: undefined })}
+              >
+                Fjern bilde
+              </button>
+            )}
+            {d.photo && (
+              <label>
+                Bildeformat
+                <select
+                  value={d.frame || "original"}
+                  onChange={(e) => update({ frame: e.target.value })}
+                >
+                  <option value="original">Opprinnelig format</option>
+                  <option value="wide">Panorama</option>
+                  <option value="arch">Portrett med bue</option>
+                  <option value="circle">Sirkel</option>
+                </select>
+              </label>
+            )}
+            <div className="grid grid-cols-2 gap-4">
+              <label>
+                Skrift
+                <select
+                  value={d.modern ? "modern" : "classic"}
+                  onChange={(e) =>
+                    update({ modern: e.target.value === "modern" })
+                  }
+                >
+                  <option value="classic">Klassisk</option>
+                  <option value="modern">Moderne</option>
+                </select>
+              </label>
+              <label>
+                Tittelfarge
+                <input
+                  className="h-[52px]"
+                  type="color"
+                  value={d.accent || palette[0]}
+                  onChange={(e) => update({ accent: e.target.value })}
+                />
+              </label>
+              <label>
+                Overskrift
+                <input
+                  maxLength={55}
+                  value={d.heading || ""}
+                  placeholder="Vi gifter oss"
+                  onChange={(e) => update({ heading: e.target.value })}
+                />
+              </label>
+            </div>
+          </div>
+        </details>{" "}
         <label>
-          Bilde av dere (valgfritt)
+          Klokkeslett
           <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              try {
-                if (f.size > 15000000) throw Error();
-                const img = await createImageBitmap(f);
-                const canvas = document.createElement("canvas"),
-                  ratio = Math.min(1, 800 / Math.max(img.width, img.height));
-                canvas.width = img.width * ratio;
-                canvas.height = img.height * ratio;
-                canvas
-                  .getContext("2d")!
-                  .drawImage(img, 0, 0, canvas.width, canvas.height);
-                img.close();
-                const photo = canvas.toDataURL("image/jpeg", 0.76);
-                if (photo.length > 350000) throw Error();
-                set((old) => ({ ...old, photo }));
-                mark(false);
-                notice("");
-              } catch {
-                notice("Velg et mindre JPG-, PNG- eller WebP-bilde.");
-              }
-            }}
+            type="time"
+            value={d.time || ""}
+            onChange={(e) => update({ time: e.target.value })}
           />
         </label>
-        {issue && <p role="alert">{issue}</p>}
-        {d.photo && (
-          <button
-            className="minor"
-            type="button"
-            onClick={() => update({ photo: undefined })}
-          >
-            Fjern bilde
-          </button>
-        )}
-        <p className="text-sm">
-          Endringene gjelder alle personlige invitasjoner, også lenker du har
-          delt.
-        </p>
-        {d.photo && (
-          <label>
-            Bildeformat
-            <select
-              value={d.frame || "original"}
-              onChange={(e) => update({ frame: e.target.value })}
-            >
-              <option value="original">Opprinnelig format</option>
-              <option value="wide">Panorama</option>
-              <option value="arch">Portrett med bue</option>
-              <option value="circle">Sirkel</option>
-            </select>
-          </label>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          {[0, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => {
-            const t = themes[i];
-            return (
-              <button
-                type="button"
-                className={
-                  "design" +
-                  i +
-                  " h-16 min-w-0 wrap-anywhere rounded-xl border px-1 font-serif text-base sm:text-lg aria-pressed:ring-2 aria-pressed:ring-gold-500"
-                }
-                aria-pressed={(d.theme || "Fjord") === t}
-                key={t}
-                onClick={() => update({ theme: t, accent: palette[i] })}
-              >
-                {t}
-              </button>
-            );
-          })}
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <label>
-            Skrift
-            <select
-              value={d.modern ? "modern" : "classic"}
-              onChange={(e) => update({ modern: e.target.value === "modern" })}
-            >
-              <option value="classic">Klassisk</option>
-              <option value="modern">Moderne</option>
-            </select>
-          </label>
-          <label>
-            Tittelfarge
-            <input
-              className="h-[52px]"
-              type="color"
-              value={d.accent || palette[0]}
-              onChange={(e) => update({ accent: e.target.value })}
-            />
-          </label>
-          <label>
-            Overskrift
-            <input
-              maxLength={55}
-              value={d.heading || ""}
-              placeholder="Vi gifter oss"
-              onChange={(e) => update({ heading: e.target.value })}
-            />
-          </label>
-          <label>
-            Klokkeslett
-            <input
-              type="time"
-              value={d.time || ""}
-              onChange={(e) => update({ time: e.target.value })}
-            />
-          </label>
-        </div>
         <label>
           Hilsen
           <textarea
@@ -433,7 +471,14 @@ export function Designer({
         </button>{" "}
         {saved && <span role="status">Lagret</span>}
       </form>
-      <div className="space-y-4">
+      <div id="card-preview" className="space-y-4">
+        <button
+          type="button"
+          className="minor lg:hidden"
+          onClick={() => document.getElementById("designer")?.scrollIntoView()}
+        >
+          ↑ Tilbake til utforming
+        </button>
         <label>
           Forhåndsvisning og QR-kode
           <select value={id} onChange={(e) => pick(e.target.value)}>
