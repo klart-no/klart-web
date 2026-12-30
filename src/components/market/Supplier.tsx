@@ -1,5 +1,6 @@
 /** Load matching requests and submit the supplier’s own offers through the marketplace functions. */
 "use client";
+import Inclusions from "./Inclusions";
 import { issue } from "@/lib/diagnostics";
 import { Breakdown, readLines } from "./Breakdown";
 import { useEffect, useMemo, useState } from "react";
@@ -353,6 +354,8 @@ function BidForm({
     [per, rate] = useState("0"),
     [busy, wait] = useState(false),
     [error, show] = useState("");
+  const bookable = job.kind === "dj" || job.kind === "photographer";
+  const times = job.details?.time.match(/(\d{2}:\d{2})–(\d{2}:\d{2})/);
   const total = Number(fixed) + job.guests * Number(per);
   return (
     <details className="border-t border-stone-200 pt-4">
@@ -366,6 +369,19 @@ function BidForm({
           if (busy || !total) return;
           const fields = new FormData(e.currentTarget);
           const values = Object.fromEntries(fields);
+          if (
+            String(values.included).trim().length < 3 ||
+            String(values.included).length > 600
+          ) {
+            show(
+              "Velg hva som er inkludert, eller skriv 3–600 tegn under Annet.",
+            );
+            return;
+          }
+          if (bookable && values.start === values.finish) {
+            show("Velg ulike klokkeslett for start og slutt.");
+            return;
+          }
           const lines = readLines(fields, job.details?.requirements || []);
           if (
             new Set(lines.map((l) => l.name.toLowerCase())).size !==
@@ -387,9 +403,12 @@ function BidForm({
           wait(true);
           show("");
           try {
-            const { error } = await createClient().rpc("no_market_bid", {
-              payload: { ...values, lines, request: job.id },
-            });
+            const { error } = await createClient().rpc(
+              bookable ? "no_market_offer" : "no_market_bid",
+              {
+                payload: { ...values, lines, request: job.id },
+              },
+            );
             if (error) throw error;
             done();
           } catch {
@@ -451,27 +470,64 @@ function BidForm({
             />
           </label>
         </div>
+        <Inclusions kind={job.kind} />
         <label>
-          Hva inngår? Ta med antall timer, utstyr og eventuelle fordeler.
-          <textarea name="included" required minLength={3} maxLength={600} />
+          Ikke inkludert
+          <textarea
+            name="excluded"
+            required
+            maxLength={400}
+            defaultValue="Ingen"
+          />
         </label>
-        <label>
-          Hva kommer i tillegg? Skriv «Ingen» hvis alt er inkludert.
-          <textarea name="excluded" required maxLength={400} />
-        </label>
+        {bookable && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label>
+              Fra
+              <input
+                type="time"
+                required
+                name="start"
+                defaultValue={times?.[1]}
+              />
+            </label>
+            <label>
+              Til
+              <input
+                type="time"
+                required
+                name="finish"
+                defaultValue={times?.[2]}
+              />
+            </label>
+            <label className="sm:col-span-2">
+              Vilkår
+              <textarea
+                name="terms"
+                required
+                minLength={3}
+                maxLength={900}
+                defaultValue="Privat testbooking uten betaling eller bindende avtale."
+              />
+            </label>
+            <input type="hidden" name="bookable" value="yes" />
+          </div>
+        )}
         <Breakdown requirements={job.details?.requirements || []} />
         <p className="rounded-xl bg-gold-50 p-4 font-semibold">
           Grunnpris uten tillegg ·{formatNok(total)} for {job.guests} gjester
         </p>
         <label className="choice">
           <input type="checkbox" required name="consent" value="yes" />
-          Jeg deler tilbudet, profilnavnet og {account} med paret. Dette er
-          ingen bestilling.
+          Jeg deler tilbudet, profilnavnet og {account} med paret. Dette er{" "}
+          {bookable
+            ? "en test. Ved aksept blir datoen automatisk reservert i kalenderen min. Ingen betaling eller bindende avtale."
+            : "ingen bestilling."}
         </label>
+        {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy || total <= 0}>
           Send privat tilbud
         </button>
-        {error && <p role="alert">{error}</p>}
       </form>
     </details>
   );

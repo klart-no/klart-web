@@ -1,4 +1,5 @@
-/** Manage opt-in requests and compare incoming bids. Importing an offer does not book it. */
+/** Manage opt-in requests. Only suppliers who explicitly opt in can be booked directly. */
+import AcceptOffer from "./AcceptOffer";
 import Enquiry from "../bookings/Enquiry";
 import { issue } from "@/lib/diagnostics";
 import RequestWizard from "./RequestWizard";
@@ -69,7 +70,7 @@ export default function Couple({
   save,
   budget,
 }: Props) {
-  const [request, showRequest] = useState(!!initial);
+  const [request, showRequest] = useState(false);
   const [rows, set] = useState<RequestRow[]>([]),
     [working, wait] = useState(true),
     [notice, tell] = useState(""),
@@ -112,6 +113,12 @@ export default function Couple({
             data = data.filter((r) => r.id !== payload.id);
           localStorage.setItem(demoKey, JSON.stringify(data));
           set(data);
+          if (
+            action === "list" &&
+            initial &&
+            !data.some((row: RequestRow) => row.kind === initial && row.active)
+          )
+            showRequest(true);
         } else {
           const { data, error } = await createClient().rpc("no_market_manage", {
             action,
@@ -132,6 +139,12 @@ export default function Couple({
             return false;
           }
           set(data);
+          if (
+            action === "list" &&
+            initial &&
+            !data.some((row: RequestRow) => row.kind === initial && row.active)
+          )
+            showRequest(true);
         }
         if (action !== "list")
           tell(
@@ -151,7 +164,7 @@ export default function Couple({
         wait(false);
       }
     },
-    [demo],
+    [demo, initial],
   );
   useEffect(() => {
     void manage("list");
@@ -249,6 +262,9 @@ export default function Couple({
         <RequestWizard
           key={w.event_date}
           initial={initial || "dj"}
+          preselected={
+            !!initial && !rows.some((r) => r.kind === initial && r.active)
+          }
           demo={demo}
           w={w}
           forecast={forecast}
@@ -279,151 +295,206 @@ export default function Couple({
           ? "Henter …"
           : notice || (!rows.length ? "Ingen forespørsler ennå." : "")}
       </p>
-      {rows.map((r) => (
-        <article className="panel space-y-4" key={r.id}>
-          <Summary r={r} />
-          <div className="flex flex-wrap gap-4 text-sm">
-            <b>
-              {r.active ? (r.bids.length === 5 ? "Full" : "Åpen") : "Lukket"} ·{" "}
-              {r.bids.length} av 5 tilbud
-            </b>
-            {r.active && (
-              <button
-                disabled={locked}
-                className="minor"
-                onClick={() => manage("close", { id: r.id })}
-              >
-                Lukk for nye tilbud
-              </button>
-            )}
-            <button
-              className="minor"
-              disabled={locked}
-              onClick={() => {
-                if (
-                  confirm(
-                    "Slette forespørselen og tilhørende tilbud? Kopier i budsjettet beholdes.",
-                  )
-                )
-                  void manage("delete", { id: r.id });
-              }}
-            >
-              Slett
+      {rows.map((r) =>
+        r.bids.some((b) => b.decision === "accepted") ? (
+          <article key={r.id} className="panel space-y-2">
+            <h3 className="text-xl">
+              {services[r.kind]} ·{" "}
+              {r.bids.find((b) => b.decision === "accepted")?.name}
+            </h3>
+            <p>
+              Tilbud akseptert. Se oppdatert status og avtale i
+              bookingoversikten.
+            </p>
+            <button className="minor" onClick={budget}>
+              Se budsjettet →
             </button>
-          </div>
-          <Comparison
-            r={r}
-            selected={choices}
-            toggle={(id, name) =>
-              pick((old) => {
-                const values = old[id] ?? savedSelections[id] ?? [];
-                return {
-                  ...old,
-                  [id]: values.includes(name)
-                    ? values.filter((n) => n !== name)
-                    : [...values, name],
-                };
-              })
-            }
-          />
-          <div className="grid gap-3 lg:grid-cols-2">
-            {r.bids.map((b) => {
-              const imported = w.costs.some((c) =>
-                quotes(c).some((q) => q.id === b.id),
-              );
-              const posts = w.costs
-                .map((c, i) => ({ c, i }))
-                .filter(({ c }) => category(c) === r.kind);
-              return (
-                <div
-                  key={b.id}
-                  className="rounded-2xl bg-stone-50 p-4 space-y-3"
+          </article>
+        ) : (
+          <article className="panel space-y-4" key={r.id}>
+            <h3 className="text-xl">
+              {services[r.kind]} · {r.area}
+            </h3>
+            <details>
+              <summary className="minor cursor-pointer">
+                Se forespørselen
+              </summary>
+              <Summary r={r} />
+            </details>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <b>
+                {r.active ? (r.bids.length === 5 ? "Full" : "Åpen") : "Lukket"}{" "}
+                · {r.bids.length} av 5 tilbud
+              </b>
+              {r.active && (
+                <button
+                  disabled={locked}
+                  className="minor"
+                  onClick={() => manage("close", { id: r.id })}
                 >
-                  <Terms bid={b} guests={r.guests} />
-                  {!demo &&
-                    !r.closed &&
-                    r.kind !== "venue" &&
-                    b.valid_until >= today() &&
-                    r.day === w.event_date && (
-                      <Enquiry
-                        bid={b.id}
-                        date={r.day}
-                        suggestion={[
-                          r.area,
-                          r.guests + " gjester",
-                          r.hours + " timer",
-                          r.needs,
-                          "Ønsker endelig totalpris for " + b.included,
-                          ...(choices[b.id] || []),
-                        ]
-                          .join(" · ")
-                          .slice(0, 1500)}
-                      />
+                  Lukk for nye tilbud
+                </button>
+              )}
+              <button
+                className="minor"
+                disabled={locked}
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Slette forespørselen og tilhørende tilbud? Kopier i budsjettet beholdes.",
+                    )
+                  )
+                    void manage("delete", { id: r.id });
+                }}
+              >
+                Slett
+              </button>
+            </div>
+            <Comparison
+              r={r}
+              selected={choices}
+              toggle={(id, name) =>
+                pick((old) => {
+                  const values = old[id] ?? savedSelections[id] ?? [];
+                  return {
+                    ...old,
+                    [id]: values.includes(name)
+                      ? values.filter((n) => n !== name)
+                      : [...values, name],
+                  };
+                })
+              }
+            />
+            <div className="grid gap-3 lg:grid-cols-2">
+              {r.bids.map((b) => {
+                const imported = w.costs.some((c) =>
+                  quotes(c).some((q) => q.id === b.id),
+                );
+                const posts = w.costs
+                  .map((c, i) => ({ c, i }))
+                  .filter(({ c }) => category(c) === r.kind);
+                return (
+                  <div
+                    key={b.id}
+                    className="rounded-2xl bg-stone-50 p-4 space-y-3"
+                  >
+                    <Terms bid={b} guests={r.guests} />
+                    {b.booking_terms ? (
+                      !r.closed && r.day === w.event_date ? (
+                        <AcceptOffer
+                          bid={b}
+                          request={r}
+                          selected={choices[b.id] || []}
+                          disabled={locked}
+                          revision={w.revision}
+                          wait={wait}
+                        />
+                      ) : (
+                        <p>Forespørselen er lukket eller datoen er endret.</p>
+                      )
+                    ) : (
+                      <>
+                        {!demo &&
+                          !r.closed &&
+                          r.kind !== "venue" &&
+                          b.valid_until >= today() &&
+                          r.day === w.event_date && (
+                            <Enquiry
+                              bid={b.id}
+                              date={r.day}
+                              suggestion={[
+                                r.area,
+                                r.guests + " gjester",
+                                r.hours + " timer",
+                                r.needs,
+                                "Ønsker endelig totalpris for " + b.included,
+                                ...(choices[b.id] || []),
+                              ]
+                                .join(" · ")
+                                .slice(0, 1500)}
+                            />
+                          )}
+                        {b.email && (
+                          <a
+                            className="minor block"
+                            href={
+                              "mailto:" +
+                              encodeURIComponent(b.email).replace("%40", "@")
+                            }
+                          >
+                            Kontakt {b.name} via e-post →
+                          </a>
+                        )}
+                        {r.kind !== "venue" && !demo ? (
+                          <p className="text-sm">
+                            Dette tilbudet krever ny bekreftelse fra
+                            leverandøren.
+                          </p>
+                        ) : (
+                          <>
+                            {imported &&
+                              b.valid_until >= today() &&
+                              r.day === w.event_date &&
+                              !w.costs.some((c) =>
+                                quotes(c).some(
+                                  (q) => q.id === b.id && q.status === "booked",
+                                ),
+                              ) && (
+                                <button
+                                  className="minor block"
+                                  disabled={locked}
+                                  onClick={() => add(r, b, -1)}
+                                >
+                                  Importer på nytt med valgte tillegg
+                                </button>
+                              )}
+                            {imported ? (
+                              <button className="minor" onClick={budget}>
+                                Lagt til · Se i budsjett →
+                              </button>
+                            ) : b.valid_until < today() ||
+                              r.day !== w.event_date ? (
+                              <p>Utløpt eller endret dato</p>
+                            ) : (
+                              <form
+                                className="space-y-2"
+                                onSubmit={async (e) => {
+                                  e.preventDefault();
+                                  const f = e.currentTarget;
+                                  await add(
+                                    r,
+                                    b,
+                                    Number(new FormData(f).get("post")),
+                                  );
+                                }}
+                              >
+                                <label>
+                                  Budsjettpost
+                                  <select name="post">
+                                    {posts.map(({ c, i }) => (
+                                      <option key={i} value={i}>
+                                        {c.name}
+                                      </option>
+                                    ))}
+                                    <option value="-1">Ny post</option>
+                                  </select>
+                                </label>
+                                <button disabled={locked} className="secondary">
+                                  Legg til som tilbud
+                                </button>
+                              </form>
+                            )}
+                          </>
+                        )}
+                      </>
                     )}
-                  {b.email && (
-                    <a
-                      className="minor block"
-                      href={
-                        "mailto:" +
-                        encodeURIComponent(b.email).replace("%40", "@")
-                      }
-                    >
-                      Kontakt {b.name} via e-post →
-                    </a>
-                  )}
-                  {imported &&
-                    b.valid_until >= today() &&
-                    r.day === w.event_date &&
-                    !w.costs.some((c) =>
-                      quotes(c).some(
-                        (q) => q.id === b.id && q.status === "booked",
-                      ),
-                    ) && (
-                      <button
-                        className="minor block"
-                        disabled={locked}
-                        onClick={() => add(r, b, -1)}
-                      >
-                        Importer på nytt med valgte tillegg
-                      </button>
-                    )}
-                  {imported ? (
-                    <button className="minor" onClick={budget}>
-                      Lagt til · Se i budsjett →
-                    </button>
-                  ) : b.valid_until < today() || r.day !== w.event_date ? (
-                    <p>Utløpt eller endret dato</p>
-                  ) : (
-                    <form
-                      className="space-y-2"
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        const f = e.currentTarget;
-                        await add(r, b, Number(new FormData(f).get("post")));
-                      }}
-                    >
-                      <label>
-                        Budsjettpost
-                        <select name="post">
-                          {posts.map(({ c, i }) => (
-                            <option key={i} value={i}>
-                              {c.name}
-                            </option>
-                          ))}
-                          <option value="-1">Ny post</option>
-                        </select>
-                      </label>
-                      <button disabled={locked} className="secondary">
-                        Legg til som tilbud
-                      </button>
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </article>
-      ))}
+                  </div>
+                );
+              })}
+            </div>
+          </article>
+        ),
+      )}
     </div>
   );
 }

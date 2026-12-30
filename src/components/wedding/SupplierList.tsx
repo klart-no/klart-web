@@ -147,9 +147,16 @@ export default function SupplierList({
                           {formatDate(q.validUntil)}
                         </p>
                       )}
-                      <button className="minor" onClick={() => edit(index, q)}>
-                        Rediger pris og avtale →
-                      </button>
+                      {q.source === "NordicOccasions · test" ? (
+                        <p>Administreres under Mine tilbud</p>
+                      ) : (
+                        <button
+                          className="minor"
+                          onClick={() => edit(index, q)}
+                        >
+                          Rediger pris og avtale →
+                        </button>
+                      )}
                     </section>
                   ))}
                   <div className="flex flex-wrap items-center gap-4">

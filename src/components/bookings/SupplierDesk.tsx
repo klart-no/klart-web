@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
+import OfferNotices from "./OfferNotices";
 import Onboarding, { type Summary } from "./Onboarding";
 import { Metrics } from "./Metrics";
 import { Threads } from "./Inbox";
@@ -74,6 +75,9 @@ export default function SupplierDesk({
           Privat test · Varsler i innboksen. Ingen bindende avtaler eller
           betaling.
         </p>
+        {(page === "Oversikt" || page === "Mine tilbud") && (
+          <OfferNotices key={page} history={page === "Mine tilbud"} />
+        )}
         {page === "Oversikt" && (
           <Onboarding summary={summary} open={() => select("Min profil")} />
         )}
@@ -103,7 +107,7 @@ export default function SupplierDesk({
                 <h3 className="text-xl">Nytt og til oppfølging</h3>
               ) : (
                 <p className="panel">
-                  Du er à jour. Nye forespørsler og meldinger vises her.
+                  Nye forespørsler og meldinger vises her.
                 </p>
               ))}
           </>

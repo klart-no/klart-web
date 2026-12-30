@@ -19,6 +19,7 @@ export type BudgetProps = {
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
   suppliers: boolean;
+  offers?: () => void;
   market?: (kind: Service) => void;
   finding: boolean;
   findPage: () => void;

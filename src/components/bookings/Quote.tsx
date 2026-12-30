@@ -9,6 +9,16 @@ export function Summary({ terms: q }: { terms: Terms }) {
         {q.finish < q.start ? " (+1 dag)" : ""}
       </strong>
       <p>Inkludert · {q.included}</p>
+      {q.lines
+        ?.filter((l) => l.state === "included")
+        .map((l) => (
+          <p key={l.name}>✓ {l.name}</p>
+        ))}
+      {q.extras?.map((l) => (
+        <p key={l.name}>
+          Valgt tillegg · {l.name} ({formatNok(l.price)})
+        </p>
+      ))}
       <p>Utenom · {q.excluded}</p>
       <p>Vilkår · {q.terms}</p>
       <p>Tilbudsfrist · {formatDate(q.expires)}</p>
