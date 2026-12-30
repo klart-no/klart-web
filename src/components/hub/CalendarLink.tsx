@@ -27,9 +27,12 @@ export default function CalendarLink({ listing }: { listing: string }) {
   const [loadFailed, setLoadFailed] = useState(false);
 
   async function load() {
-    const { data, error } = await createClient().rpc("no_calendar_feed_status", {
-      p_listing: listing,
-    });
+    const { data, error } = await createClient().rpc(
+      "no_calendar_feed_status",
+      {
+        p_listing: listing,
+      },
+    );
     if (error) {
       setLoadFailed(true);
       setMessage(issue("CAL-001", "database"));
@@ -94,12 +97,18 @@ export default function CalendarLink({ listing }: { listing: string }) {
             e.preventDefault();
             const form = e.currentTarget;
             const link = String(new FormData(form).get("link") ?? "");
-            void act(() => connectCalendar(listing, link), "Kalenderen er koblet til.");
+            void act(
+              () => connectCalendar(listing, link),
+              "Kalenderen er koblet til.",
+            );
           }}
         >
-          <label>
-            {status ? "Ny kalenderlenke" : "Privat kalenderlenke (iCal)"}
+          <label className="block space-y-1 font-medium">
+            <span>
+              {status ? "Ny kalenderlenke" : "Privat kalenderlenke (iCal)"}
+            </span>
             <input
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-3 font-normal focus:border-gold-500 focus:outline-none"
               required
               name="link"
               type="url"
@@ -108,23 +117,31 @@ export default function CalendarLink({ listing }: { listing: string }) {
               placeholder="https://…"
             />
           </label>
-          <div className="flex flex-wrap gap-3">
-            <button disabled={busy}>{status ? "Bytt lenke" : "Koble til"}</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              className="rounded-lg bg-navy-900 px-6 py-3 font-medium text-white hover:opacity-90 disabled:opacity-50"
+              disabled={busy}
+            >
+              {busy ? "Kobler til…" : status ? "Bytt lenke" : "Koble til"}
+            </button>
             {status && (
               <>
                 <button
                   type="button"
-                  className="secondary"
+                  className="rounded-lg border border-gold-500 bg-white px-5 py-3 font-medium text-navy-900 hover:bg-gold-50 disabled:opacity-50"
                   disabled={busy}
                   onClick={() =>
-                    void act(() => syncCalendar(listing), "Kalenderen er oppdatert.")
+                    void act(
+                      () => syncCalendar(listing),
+                      "Kalenderen er oppdatert.",
+                    )
                   }
                 >
                   Oppdater nå
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className="rounded-lg border border-gold-500 bg-white px-5 py-3 font-medium text-navy-900 hover:bg-gold-50 disabled:opacity-50"
                   disabled={busy}
                   onClick={() =>
                     void act(
@@ -149,7 +166,9 @@ export default function CalendarLink({ listing }: { listing: string }) {
             Google: Innstillinger → velg kalender → «Hemmelig adresse i
             iCal-format»
           </li>
-          <li>Outlook: Innstillinger → Kalender → Delte kalendere → Publiser</li>
+          <li>
+            Outlook: Innstillinger → Kalender → Delte kalendere → Publiser
+          </li>
           <li>Apple: Kalender i iCloud → Del → Offentlig kalender</li>
         </ul>
       </details>
