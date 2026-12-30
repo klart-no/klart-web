@@ -12,13 +12,26 @@ export default function StepAccount({
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState("");
   return (
-    <section className="space-y-5 rounded-2xl bg-white p-6 shadow-sm">
+    <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
       <p className="text-sm font-medium text-gold-700">
         Leverandør · NordicOccasions
       </p>
       <h2 className="text-3xl">
         {forgot ? "Glemt passord?" : signup ? "Opprett konto" : "Logg inn"}
       </h2>
+      {!forgot && (
+        <button
+          type="button"
+          disabled={busy}
+          className="underline"
+          onClick={() => {
+            toggle(!signup);
+            show("");
+          }}
+        >
+          {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
+        </button>
+      )}
       {forgot ? (
         <p>
           Skriv inn e-postadressen til leverandørkontoen din. Du kan åpne lenken
@@ -26,8 +39,8 @@ export default function StepAccount({
         </p>
       ) : (
         <p>
-          Bruk samme konto som i Mitt bryllup hvis du allerede er registrert.
-          E-postadressen brukes som kontaktadresse for profilen.
+          Har du Mitt bryllup? Bruk samme konto. E-postadressen brukes som
+          kontaktadresse for profilen.
         </p>
       )}
       <form
@@ -156,19 +169,6 @@ export default function StepAccount({
           }}
         >
           {forgot ? "Tilbake til innlogging" : "Glemt passord?"}
-        </button>
-      )}
-      {!forgot && (
-        <button
-          type="button"
-          disabled={busy}
-          className="underline"
-          onClick={() => {
-            toggle(!signup);
-            show("");
-          }}
-        >
-          {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
         </button>
       )}
     </section>

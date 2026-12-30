@@ -90,54 +90,70 @@ export default function DjAboutStep() {
           />
         </label>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-stone-700">
-          Sjangre (velg flere)
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {GENRES.map((g) => {
-            const on = genres.includes(g);
-            return (
-              <button
-                key={g}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(g)}
-                className={`rounded-full border px-4 py-2 text-sm ${on ? "border-gold-500 bg-gold-50 font-semibold text-gold-800" : "border-stone-300 bg-white"}`}
-              >
-                {g}
-              </button>
-            );
-          })}
+      <details
+        className="rounded-xl bg-stone-50 p-4"
+        open={
+          !!(
+            defaults.tags?.length ||
+            defaults.included?.length ||
+            defaults.about?.[0]
+          )
+        }
+      >
+        <summary className="cursor-pointer font-medium">
+          Sjangre, utstyr og om deg (valgfritt)
+        </summary>
+        <div className="mt-4 space-y-4">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-stone-700">
+              Sjangre (velg flere)
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {GENRES.map((g) => {
+                const on = genres.includes(g);
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(g)}
+                    className={`rounded-full border px-4 py-2 text-sm ${on ? "border-gold-500 bg-gold-50 font-semibold text-gold-800" : "border-stone-300 bg-white"}`}
+                  >
+                    {g}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-stone-700">
+              Inkludert i prisen
+            </legend>
+            <div className="grid gap-2 text-sm sm:grid-cols-2">
+              {INCLUDED.map((i) => (
+                <label key={i} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name="included"
+                    value={i}
+                    className="h-5 w-5"
+                  />{" "}
+                  {i}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className={labelClass}>
+            Om deg
+            <textarea
+              name="about"
+              rows={4}
+              placeholder="Fortell hvem du er og hva slags stemning du skaper"
+              className={fieldClass}
+            />
+          </label>
         </div>
-      </fieldset>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-stone-700">
-          Inkludert i prisen
-        </legend>
-        <div className="grid gap-2 text-sm sm:grid-cols-2">
-          {INCLUDED.map((i) => (
-            <label key={i} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="included"
-                value={i}
-                className="h-5 w-5"
-              />{" "}
-              {i}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <label className={labelClass}>
-        Om deg
-        <textarea
-          name="about"
-          rows={4}
-          placeholder="Fortell hvem du er og hva slags stemning du skaper"
-          className={fieldClass}
-        />
-      </label>
+      </details>
     </>
   );
 }

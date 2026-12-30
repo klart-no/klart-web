@@ -214,7 +214,7 @@ function Registration({
           key={owner}
           onSubmit={advance}
           noValidate
-          className="space-y-6"
+          className="space-y-4"
         >
           <div>
             <p className="text-sm font-medium text-gold-700">
@@ -228,6 +228,8 @@ function Registration({
           </div>
           <ProgressBar
             current={index}
+            back={move}
+            disabled={!!progress}
             labels={steps.map((step) => step.label)}
           />
           <div className="rounded-2xl bg-white p-6 shadow-sm">
@@ -291,12 +293,12 @@ function Registration({
               Lagre og avslutt
             </button>
             <p className="text-stone-600">
-              Lagres når du går videre. Filer og samtykke må velges på nytt hvis
-              du avslutter.
+              Vi lagrer når du går videre. Velg filer og gi samtykke på nytt
+              hvis du avslutter.
             </p>
             <p role="status">{progress || working.message}</p>
           </aside>
-          <div className="flex flex-wrap justify-between gap-3">
+          <div className="flex flex-wrap justify-between gap-3 rounded-xl border border-stone-200 bg-white p-2 shadow-sm sm:sticky sm:bottom-2 sm:z-10">
             <button
               type="button"
               hidden={!index}
@@ -315,7 +317,7 @@ function Registration({
                 ? "Send til godkjenning"
                 : index === steps.length - 2
                   ? "Se over profilen"
-                  : "Neste"}
+                  : "Neste · " + steps[index + 1].label}
             </button>
           </div>
         </form>

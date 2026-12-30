@@ -65,36 +65,46 @@ export default function PhotographerAboutStep() {
           />
         </label>
       </div>
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium text-stone-700">
-          Stil (velg opptil {MAX_STYLES})
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {STYLES.map((s) => {
-            const on = styles.includes(s);
-            return (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggle(s)}
-                className={`rounded-full border px-4 py-2 text-sm ${on ? "border-gold-500 bg-gold-50 font-semibold text-gold-800" : "border-stone-300 bg-white"}`}
-              >
-                {s}
-              </button>
-            );
-          })}
+      <details
+        className="rounded-xl bg-stone-50 p-4"
+        open={!!(defaults.tags?.length || defaults.about?.[0])}
+      >
+        <summary className="cursor-pointer font-medium">
+          Bildestil og om meg (valgfritt)
+        </summary>
+        <div className="mt-4 space-y-4">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-stone-700">
+              Stil (velg opptil {MAX_STYLES})
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {STYLES.map((s) => {
+                const on = styles.includes(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggle(s)}
+                    className={`rounded-full border px-4 py-2 text-sm ${on ? "border-gold-500 bg-gold-50 font-semibold text-gold-800" : "border-stone-300 bg-white"}`}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+          <label className={labelClass}>
+            Om meg
+            <textarea
+              name="about"
+              rows={4}
+              placeholder="Bakgrunn, hvordan du jobber på dagen, hva som gjør stilen din særegen"
+              className={fieldClass}
+            />
+          </label>
         </div>
-      </fieldset>
-      <label className={labelClass}>
-        Om meg
-        <textarea
-          name="about"
-          rows={4}
-          placeholder="Bakgrunn, hvordan du jobber på dagen, hva som gjør stilen din særegen"
-          className={fieldClass}
-        />
-      </label>
+      </details>
     </>
   );
 }

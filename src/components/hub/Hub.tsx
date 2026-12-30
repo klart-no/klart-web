@@ -169,7 +169,8 @@ export async function Hub({
             drafts: drafts?.data?.map((d) => d.kind) ?? [],
             statuses: rows.map((r) => r.status),
           }}
-          opportunities={feed?.data?.requests?.length ?? 0}
+          opportunities={feed?.data?.requests?.length ?? null}
+          sent={feed?.data?.sent?.length ?? null}
           calendar={
             <>
               {!rows.length && <p>Opprett en profil for å bruke kalenderen.</p>}
