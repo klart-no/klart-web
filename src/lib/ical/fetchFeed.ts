@@ -13,6 +13,13 @@ import { FeedError } from "./busyDays.ts";
 export type Limits = { bytes: number; ms: number; redirects: number };
 export const defaultLimits: Limits = { bytes: 2_000_000, ms: 10_000, redirects: 3 };
 
+// Ranges a calendar link must never point at: this machine, private networks,
+// cloud metadata (169.254.169.254), carrier-grade NAT, multicast, documentation
+// and translation ranges. Taken from the IANA special-purpose address
+// registries (RFC 6890 and the RFCs it lists: 1918, 6598, 3927, 5737, 2544,
+// 3068, 4291, 6052, 6666, 3849, 3056, 4193, 2928). Anything public falls
+// through. This is a deny list written by hand: a range missing from it would
+// be allowed, so check it against the IANA registries when changing it.
 const reserved = new BlockList();
 for (const [net, bits] of [
   ["0.0.0.0", 8],
@@ -34,8 +41,8 @@ for (const [net, bits] of [
   reserved.addSubnet(net, bits, "ipv4");
 }
 for (const [net, bits] of [
-  ["::", 128],
-  ["::1", 128],
+  ["::", 96], // unspecified, loopback and the old IPv4-compatible form
+  ["::ffff:0:0:0", 96], // IPv4-translated (SIIT)
   ["64:ff9b::", 96],
   ["100::", 64],
   ["2001::", 23],
