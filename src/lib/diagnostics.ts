@@ -47,6 +47,8 @@ export const messages = {
   "SUP-004": "Kunne ikke hente bedriftsdata. Prøv igjen senere.",
   "SUP-005": "Kunne ikke bekrefte endringen. Kontroller profilstatus.",
   "SUP-006": "Kunne ikke endre datoen. Sjekk om den allerede er registrert.",
+  "CAL-001":
+    "Kunne ikke lagre eller hente kalenderen. Prøv igjen senere.",
   "OFFER-001": "Kunne ikke hente tilbud. Prøv igjen.",
   "OFFER-002":
     "Kunne ikke oppdatere forespørselen. Kontroller status før du prøver igjen.",
