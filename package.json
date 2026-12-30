@@ -9,12 +9,13 @@
     "lint": "eslint",
     "format": "prettier --write src",
     "db:push": "supabase db push --remote",
-    "test": "node --experimental-strip-types --no-warnings --test tests/floor.test.ts tests/invitations.test.ts tests/market.test.ts tests/planner.test.ts tests/diagnostics.test.ts tests/supplier.test.ts tests/failureReport.test.ts"
+    "test": "node --experimental-strip-types --no-warnings --test tests/floor.test.ts tests/invitations.test.ts tests/market.test.ts tests/planner.test.ts tests/diagnostics.test.ts tests/supplier.test.ts tests/failureReport.test.ts tests/icalBusyDays.test.ts tests/icalFetch.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",
     "exceljs": "^4.4.0",
+    "ical.js": "^2.2.1",
     "next": "15.5.29",
     "qrcode.react": "^4.2.0",
     "react": "19.1.0",
