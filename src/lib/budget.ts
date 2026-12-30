@@ -164,3 +164,33 @@ export function totalsFor(costs: Cost[], n: number) {
   const possible = costs.reduce((s, c) => s + savings(c, n), 0);
   return { total, booked, possible };
 }
+
+// Hidden optional fields must survive a quick edit. Only the selected price inputs are submitted.
+export function readExpense(
+  form: FormData,
+  name: string,
+  current?: Cost,
+): Cost {
+  const value = (field: string) => String(form.get(field) ?? "").trim();
+  const rates = {
+    name,
+    fixed: Number(value("fixed")),
+    per: Number(value("per")),
+  };
+  const kind = value("kind") || category(current ?? rates);
+  return {
+    ...current,
+    ...rates,
+    kind,
+    subcategory: form.has("subcategory")
+      ? value("subcategory")
+      : current && category(current) === kind
+        ? current.subcategory
+        : undefined,
+    target: form.has("target")
+      ? value("target")
+        ? Number(value("target"))
+        : undefined
+      : current?.target,
+  };
+}

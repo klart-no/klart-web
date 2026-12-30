@@ -2,6 +2,7 @@
 import Inclusions from "../../market/Inclusions";
 import {
   categories,
+  readExpense,
   category,
   priced,
   quotes,
@@ -10,7 +11,8 @@ import {
   type Quote,
 } from "@/lib/budget";
 import { type Cost } from "@/lib/wedding";
-import { CostCategory, PackageFields, readPackage } from "../Offers";
+import ExpenseFields from "./ExpenseFields";
+import { PackageFields, readPackage } from "../Offers";
 
 import type { BudgetModel, BudgetProps } from "./useBudget";
 const blank: Cost = { name: "", fixed: 0, per: 0, kind: "other" };
@@ -47,13 +49,19 @@ function kinds(value: string) {
 type Props = Pick<BudgetProps, "busy"> &
   Pick<
     BudgetModel,
-    "costs" | "setNotice" | "saveCosts" | "setEditor" | "openEditor"
+    | "guestCount"
+    | "costs"
+    | "setNotice"
+    | "saveCosts"
+    | "setEditor"
+    | "openEditor"
   > & {
     edit: NonNullable<BudgetModel["edit"]>;
   };
 export default function CostEditor({
   busy,
   costs,
+  guestCount,
   setNotice,
   saveCosts,
   setEditor,
@@ -76,15 +84,7 @@ export default function CostEditor({
           const i = edit.mode === "cost" ? edit.index : Number(val("post"));
           let c = costs[i] || blank;
           if (edit.mode === "cost") {
-            c = {
-              ...c,
-              name,
-              kind: val("kind"),
-              subcategory: val("subcategory"),
-              fixed: Number(val("fixed")),
-              per: Number(val("per")),
-              target: val("target") ? Number(val("target")) : undefined,
-            };
+            c = readExpense(f, name, costs[i]);
           } else {
             if (val("notes").length > 800)
               return setNotice("Forkort det som er inkludert til 800 tegn.");
@@ -145,12 +145,19 @@ export default function CostEditor({
         }}
       >
         <h2 className="text-2xl sm:col-span-2">
-          {edit.mode === "cost" ? "Budsjettpost" : "Leverandør og tilbud"}
+          {edit.mode === "cost"
+            ? edit.index < 0
+              ? "Ny utgift"
+              : "Endre utgift"
+            : "Leverandør og tilbud"}
         </h2>
         <label>
-          {edit.mode === "cost" ? "Navn på post" : "Leverandørnavn"}
+          {edit.mode === "cost" ? "Hva gjelder utgiften?" : "Leverandørnavn"}
           <input
             name="name"
+            placeholder={
+              edit.mode === "cost" ? "F.eks. bryllupskake" : undefined
+            }
             required
             maxLength={100}
             defaultValue={
@@ -161,15 +168,7 @@ export default function CostEditor({
           />
         </label>
         {edit.mode === "cost" ? (
-          <>
-            <CostCategory kind={category(current)} sub={current.subcategory} />
-            {money("Ramme for posten (kr)", "target", current.target)}
-            <p className="self-end text-sm">
-              Anslaget brukes frem til en leverandør er registrert som bestilt.
-            </p>
-            {money("Fast anslag (kr)", "fixed", current.fixed)}
-            {money("Anslag per gjest (kr)", "per", current.per)}
-          </>
+          <ExpenseFields cost={current} guests={guestCount} />
         ) : (
           <>
             <label>
@@ -281,7 +280,7 @@ export default function CostEditor({
         )}
         <div className="flex flex-wrap gap-4 sm:col-span-2">
           <button className="primary" disabled={busy}>
-            Lagre {edit.mode === "cost" ? "post" : "leverandør"}
+            Lagre {edit.mode === "cost" ? "utgift" : "leverandør"}
           </button>
           <button
             className="minor"
