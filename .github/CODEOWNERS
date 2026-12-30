@@ -1,0 +1,12 @@
+# Who must review changes to these files. GitHub asks them automatically; it
+# only blocks the merge once "Require review from Code Owners" is switched on
+# for main (Settings -> Branches / Rules, repo owner).
+#
+# Both people are listed on purpose: an author cannot approve their own pull
+# request, so each of us can approve the other's. Dependabot's pull requests
+# can be approved by either.
+
+/package.json              @Rizwan2804 @Vinziich
+/package-lock.json         @Rizwan2804 @Vinziich
+/.github/dependabot.yml    @Rizwan2804 @Vinziich
+/.github/CODEOWNERS        @Rizwan2804 @Vinziich
