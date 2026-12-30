@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { cleanFeedUrl, fetchFeed, isPublicAddress, openHttps, type Open } from "../src/lib/ical/fetchFeed.ts";
 import { FeedError } from "../src/lib/ical/busyDays.ts";
 
@@ -95,5 +96,46 @@ test("errors never contain the address", async () => {
   for (const status of [403, 500]) {
     await assert.rejects(fetchFeed(secret, { open: async () => reply(status) }),
       (e: unknown) => e instanceof Error && !e.message.includes("abc123") && !JSON.stringify(e).includes("abc123"));
+  }
+});
+
+// tests/fixtures/iana-special-registry.json is a saved copy of IANA's IPv4 and
+// IPv6 special-purpose address registries (fetched 2026-12-30; the two CSV
+// addresses are listed under "source" in the file; to refresh, download them
+// again and rebuild the JSON the same way). Every block
+// that is not globally reachable must be refused at both ends.
+const registry = JSON.parse(readFileSync(new URL("./fixtures/iana-special-registry.json", import.meta.url), "utf8")) as {
+  entries: { block: string; name: string; reachable: boolean | null; first: string; last: string }[];
+};
+
+test("every block the registries say is not globally reachable is refused", () => {
+  const missed = registry.entries
+    .filter((e) => e.reachable !== true)
+    .filter((e) => isPublicAddress(e.first) || isPublicAddress(e.last))
+    .map((e) => `${e.block} ${e.name}`);
+  assert.deepEqual(missed, []);
+});
+
+test("the only registry blocks we refuse although they are reachable are the ones we chose to", () => {
+  // Anycast helper services (AS112, AMT, PCP), address translation and ranges inside
+  // 2001::/23 are refused on purpose: a calendar never lives there.
+  const chosen = new Set([
+    "192.0.0.9/32", "192.0.0.10/32", "64:ff9b::/96", "2001:1::1/128", "2001:1::2/128", "2001:1::3/128",
+    "2001:3::/32", "2001:4:112::/48", "2001:20::/28", "2001:30::/28",
+    "192.31.196.0/24", "192.52.193.0/24", "192.175.48.0/24", "2620:4f:8000::/48",
+  ]);
+  const refused = registry.entries
+    .filter((e) => e.reachable === true && (!isPublicAddress(e.first) || !isPublicAddress(e.last)))
+    .map((e) => e.block);
+  assert.deepEqual(new Set(refused), chosen);
+  // The rest are public and must stay usable.
+  for (const e of registry.entries.filter((x) => x.reachable === true && !chosen.has(x.block))) {
+    assert.equal(isPublicAddress(e.first), true, e.block);
+  }
+});
+
+test("multicast and old site-local ranges, which the special registries leave out, are refused", () => {
+  for (const a of ["224.0.0.1", "239.255.255.255", "ff02::1", "ff0e::1", "fec0::1", "255.255.255.255"]) {
+    assert.equal(isPublicAddress(a), false, a);
   }
 });

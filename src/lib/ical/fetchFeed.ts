@@ -1,4 +1,5 @@
 import { BlockList, isIP } from "node:net";
+import ipaddr from "ipaddr.js";
 import { lookup } from "node:dns";
 import https from "node:https";
 import type { IncomingMessage } from "node:http";
@@ -18,8 +19,10 @@ export const defaultLimits: Limits = { bytes: 2_000_000, ms: 10_000, redirects: 
 // and translation ranges. Taken from the IANA special-purpose address
 // registries (RFC 6890 and the RFCs it lists: 1918, 6598, 3927, 5737, 2544,
 // 3068, 4291, 6052, 6666, 3849, 3056, 4193, 2928). Anything public falls
-// through. This is a deny list written by hand: a range missing from it would
-// be allowed, so check it against the IANA registries when changing it.
+// through. Two independent checks must both pass (see isPublicAddress): this
+// hand-written list, and the ipaddr.js library, which tracks the registries
+// separately. tests/icalFetch.test.ts compares both with a saved copy of the
+// IANA registries, so a gap in either shows up there.
 const reserved = new BlockList();
 for (const [net, bits] of [
   ["0.0.0.0", 8],
@@ -48,6 +51,10 @@ for (const [net, bits] of [
   ["2001::", 23],
   ["2001:db8::", 32],
   ["2002::", 16],
+  ["64:ff9b:1::", 48],
+  ["100:0:0:1::", 64],
+  ["3fff::", 20],
+  ["5f00::", 16],
   ["fc00::", 7],
   ["fe80::", 10],
   ["fec0::", 10],
@@ -61,7 +68,12 @@ export function isPublicAddress(address: string): boolean {
   if (mapped) return isPublicAddress(mapped[1]);
   const family = isIP(address);
   if (family === 0) return false;
-  return !reserved.check(address, family === 4 ? "ipv4" : "ipv6");
+  if (reserved.check(address, family === 4 ? "ipv4" : "ipv6")) return false;
+  try {
+    return ipaddr.parse(address).range() === "unicast";
+  } catch {
+    return false;
+  }
 }
 
 // Accepts what a calendar app shows: https, or its webcal alias. Anything else
