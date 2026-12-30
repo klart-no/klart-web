@@ -24,7 +24,7 @@ npm run build
 
 GitHub Actions runs lint, the type check and the unit tests on every pull request (`.github/workflows/ci.yml`), and Vercel builds a preview. Both must be green before merging. CI does not run the production build, the private-preview test or the SQL tests, so run those yourself when your change touches them.
 
-Add tests for new logic. Put new test files in the `test` script in `package.json`, or they will not run. Format only the files you changed (`npx prettier --write <file>`); do not run the formatter over the whole tree, it creates unrelated diffs.
+Add tests for new logic. Name new test files `tests/<topic>.test.ts`; `npm test` runs every file that matches `tests/**/*.test.ts`, so nothing needs registering. Format only the files you changed (`npx prettier --write <file>`); do not run the formatter over the whole tree, it creates unrelated diffs.
 
 ## Pull requests
 
