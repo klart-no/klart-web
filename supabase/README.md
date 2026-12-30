@@ -50,6 +50,7 @@ Compare the target's applied migrations with the SQL files before upgrading. App
 12. 20261229130856, 20261229130900 and 20261229130919 add private test bookings (see [bookings.md](bookings.md)).
 13. 20261229192336 makes the database refuse a DJ or photographer profile that is sent for review without consent or with missing, misplaced or too few media files (photographers need at least 20 gallery images). Run `tests/supplier_submit.sql` after it.
 14. 20261229204146 makes the database refuse unknown keys, wrong types and oversized values in the `details` of a DJ or photographer profile that an account writes itself. Run `tests/supplier_details.sql` after it. A new wizard field needs its key added to the list in a new migration.
+15. 20261230133930 adds the encrypted calendar link table `no_calendar_feeds` and the functions that save a link, import busy days (only `source = 'ical'` rows are replaced) and record a failed fetch. The browser roles cannot read the table. Test with `supabase/tests/supplier_calendar.sql`.
 
 Use all scripts under `supabase/tests/` in a disposable environment. `planner_persistence.sql` checks plan data and the RSVP projection. `flexible_planning.sql` checks undated plans. `wedding_market.sql` and `market_details.sql` cover supplier requests and bids. `supplier_hub.sql` covers profile moderation.
 
