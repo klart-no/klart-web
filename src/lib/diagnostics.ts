@@ -146,6 +146,17 @@ export function issue(code: Code, reason: Reason = "unknown", detail?: string) {
   const event = recordFailure(code, reason);
   return format(event.code, event.reference, detail);
 }
+// A refusal the person can fix themselves (wrong password, too many attempts) is not a failure on
+// our side: show the plain advice, with no code, no log line and no report. Anything else is a
+// failure and gets a code and reference.
+export function issueUnlessFixable(
+  status: number,
+  code: Code,
+  detail: string,
+) {
+  if (status >= 400 && status < 500) return detail;
+  return issue(code, reasonFor(status), detail);
+}
 // Preserve the existing null error body. Use headers for correlation across the API boundary.
 export function failureResponse(
   code: Code,

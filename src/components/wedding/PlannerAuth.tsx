@@ -1,6 +1,6 @@
 /** Sign-in, confirmation and password recovery screens. Session changes are handled by Planner. */
 "use client";
-import { issue, reasonFor } from "@/lib/diagnostics";
+import { issue, issueUnlessFixable } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { useState } from "react";
 export default function PlannerAuth({
@@ -162,9 +162,9 @@ export default function PlannerAuth({
                     : await db.auth.signInWithPassword(credentials);
                   if (result.error)
                     setError(
-                      issue(
+                      issueUnlessFixable(
+                        result.error.status ?? 0,
                         signup ? "AUTH-001" : "AUTH-002",
-                        reasonFor(result.error.status ?? 0),
                         result.error.status === 429
                           ? "For mange forsøk. Vent litt før du prøver igjen."
                           : result.error.code === "email_not_confirmed"
