@@ -1,6 +1,6 @@
 "use client";
 
-// Steg 5 for fotografer: pakker og priser. Prisestimatet i listen regnes ut fra pakkene.
+// Restore extra rows for returning photographers.
 import { useDraftDefaults } from "@/components/signup/Draft";
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
@@ -15,7 +15,7 @@ export default function PackagesStep() {
   const defaults = useDraftDefaults();
   const [count, setCount] = useState(() =>
     Math.max(
-      2,
+      1,
       ...Array.from({ length: MAX_PACKAGES }, (_, i) =>
         defaults["package-" + i + "-name"] ? i + 1 : 0,
       ),
@@ -25,13 +25,13 @@ export default function PackagesStep() {
   return (
     <>
       <p className="text-stone-700">
-        Legg inn pakkene dine. Prisestimatet i listen regnes ut fra billigste og
-        dyreste pakke.
+        Start med én pakke. Navn og pris er påkrevd. Du kan legge til opptil fem
+        pakker.
       </p>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="grid gap-3 sm:grid-cols-[1.2fr_2fr_1fr]">
           <label className={labelClass}>
-            Pakke
+            Pakke {i + 1}
             <input
               name={`package-${i}-name`}
               placeholder={EXAMPLES[i]?.name ?? "Navn"}

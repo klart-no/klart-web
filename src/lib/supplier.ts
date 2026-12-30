@@ -1,6 +1,7 @@
 /** Validate supplier profiles and media before a listing draft is submitted for review. */
 import { DisplayError } from "./diagnostics.ts";
 export const bucket = "no-supplier-media";
+export const minPortfolio = 5;
 export const maxBytes = 50 * 1024 * 1024;
 export const types: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -57,8 +58,10 @@ export function media(form: HTMLFormElement, kind: Kind, kept: string[] = []) {
       throw new DisplayError(
         "Velg maksimalt " + limits[i] + " filer i dette feltet.",
       );
-    if (i === 1 && kind === "photographer" && count < 20)
-      throw new DisplayError("Velg minst 20 porteføljebilder.");
+    if (i === 1 && kind === "photographer" && count < minPortfolio)
+      throw new DisplayError(
+        "Velg minst " + minPortfolio + " porteføljebilder.",
+      );
     return files.map((file) => {
       if (
         !Object.hasOwn(types, file.type) ||

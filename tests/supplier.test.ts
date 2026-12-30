@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detailKeys, pickDetails } from "../src/lib/supplier.ts";
+import { detailKeys, pickDetails, media } from "../src/lib/supplier.ts";
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -49,4 +49,20 @@ test("allowlist has no duplicates and no reserved or secret keys", () => {
   assert.equal(new Set(detailKeys).size, detailKeys.length);
   for (const reserved of ["media", "consent_at", "password", "email", "status"])
     assert.ok(!(detailKeys as readonly string[]).includes(reserved), reserved);
+});
+
+test("photographers need five portfolio images including retained ones, DJs can skip", () => {
+  function selection(count: number) {
+    const files = Array.from(
+      { length: count },
+      (_, i) => new File(["jpg"], i + ".jpg", { type: "image/jpeg" }),
+    );
+    return {
+      querySelectorAll: () => [{ files: [] }, { files }, { files: [] }],
+    } as unknown as HTMLFormElement;
+  }
+  assert.throws(() => media(selection(4), "photographer"), /minst 5/);
+  assert.equal(media(selection(5), "photographer").length, 5);
+  assert.equal(media(selection(4), "photographer", ["gallery"]).length, 4);
+  assert.equal(media(selection(0), "dj").length, 0);
 });

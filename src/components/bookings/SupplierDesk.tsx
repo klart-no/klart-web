@@ -8,21 +8,7 @@ import { Threads } from "./Inbox";
 import { useInbox } from "./useInbox";
 import { reserved, unread, type Thread } from "./model";
 const Market = dynamic(() => import("../market/Supplier"));
-const sections = [
-  "Oversikt",
-  "Min profil",
-  "Forespørsler",
-  "Ledige oppdrag",
-  "Mine tilbud",
-  "Bookinger",
-  "Kalender",
-  "Meldinger",
-  "Anmeldelser",
-  "Statistikk",
-  "Innstillinger",
-] as const;
-type Section = (typeof sections)[number];
-
+import DeskNavigation, { type Section } from "./DeskNavigation";
 function visible(page: Section, r: Thread) {
   switch (page) {
     case "Oversikt":
@@ -66,45 +52,22 @@ export default function SupplierDesk({
   }
   const list = rows.filter((r) => visible(page, r));
   const count = rows.filter(unread).length;
+  const published = summary.statuses.includes("published");
+  const active = published || rows.length > 0;
   return (
     <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
-      <nav
-        aria-label="Min bedrift"
-        className="rounded-2xl bg-white p-2 shadow-sm"
-      >
-        <label className="md:hidden">
-          Min bedrift {count > 0 && " · " + count + " nye"}
-          <select
-            value={page}
-            onChange={(e) => select(e.target.value as Section)}
-          >
-            {sections.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <div className="hidden md:grid">
-          {sections.map((s) => (
-            <button
-              key={s}
-              aria-current={page === s ? "page" : undefined}
-              onClick={() => select(s)}
-              className={
-                "rounded-xl px-4 py-3 text-left " +
-                (page === s ? "bg-navy-900 text-white" : "hover:bg-stone-50")
-              }
-            >
-              {s}
-              {s === "Meldinger" && count > 0 ? " · " + count : ""}
-            </button>
-          ))}
-        </div>
-      </nav>
+      <DeskNavigation page={page} select={select} unread={count} />
       <section className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-3xl">{page}</h2>
-          <button className="minor" onClick={() => location.reload()}>
-            Oppdater siden
+          <button
+            className="minor"
+            onClick={() => {
+              router.refresh();
+              void refresh();
+            }}
+          >
+            Oppdater
           </button>
         </div>
         <p className="text-sm text-stone-600">
@@ -115,26 +78,34 @@ export default function SupplierDesk({
           <Onboarding summary={summary} open={() => select("Min profil")} />
         )}
         {error && <p role="alert">{error}</p>}
-        {(page === "Oversikt" || page === "Statistikk") && loaded && (
-          <Metrics rows={rows} />
-        )}
-        {page === "Oversikt" && (
+        {((page === "Oversikt" && active) || page === "Statistikk") &&
+          loaded && <Metrics rows={rows} />}
+        {page === "Oversikt" && active && (
           <>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="primary"
-                onClick={() => select("Ledige oppdrag")}
-              >
-                Ledige oppdrag · {opportunities}
-              </button>
-              <button
-                className="secondary"
-                onClick={() => select("Min profil")}
-              >
-                Administrer profil
-              </button>
-            </div>
-            <h3 className="text-xl">Nytt og til oppfølging</h3>
+            {published && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className="primary"
+                  onClick={() => select("Ledige oppdrag")}
+                >
+                  Ledige oppdrag · {opportunities}
+                </button>
+                <button
+                  className="secondary"
+                  onClick={() => select("Min profil")}
+                >
+                  Administrer profil
+                </button>
+              </div>
+            )}
+            {loaded &&
+              (list.length ? (
+                <h3 className="text-xl">Nytt og til oppfølging</h3>
+              ) : (
+                <p className="panel">
+                  Du er à jour. Nye forespørsler og meldinger vises her.
+                </p>
+              ))}
           </>
         )}
         {page === "Min profil" && children}
@@ -168,7 +139,10 @@ export default function SupplierDesk({
           "Meldinger",
           "Anmeldelser",
         ].includes(page) &&
-          loaded && <Threads rows={list} seller refresh={refresh} />}
+          loaded &&
+          (page !== "Oversikt" || list.length > 0) && (
+            <Threads rows={list} seller refresh={refresh} />
+          )}
         {(page === "Ledige oppdrag" || page === "Mine tilbud") && (
           <Market key={page} initiallySent={page === "Mine tilbud"} />
         )}

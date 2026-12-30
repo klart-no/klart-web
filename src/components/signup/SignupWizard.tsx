@@ -2,13 +2,20 @@
 "use client";
 import { issue, explain } from "@/lib/diagnostics";
 import { useState, useRef, useEffect } from "react";
+import ReviewSummary, { summarize, type ReviewGroup } from "./ReviewSummary";
 import ProgressBar from "./ProgressBar";
 import { createClient } from "@/lib/supabase/client";
 import { type Kind, media, profile } from "@/lib/supplier";
 import { DraftDefaults, useRegistrationDraft } from "./Draft";
 import StepAccount from "./StepAccount";
 import { submit } from "./submit";
-type WizardStep = { title: string; intro: string; content: React.ReactNode };
+type WizardStep = {
+  label: string;
+  media?: boolean;
+  title: string;
+  intro: string;
+  content: React.ReactNode;
+};
 export default function SignupWizard({
   steps,
   kind,
@@ -75,7 +82,7 @@ function Registration({
   const [problem, fail] = useState("");
   const [sent, finish] = useState(false);
   const [index, setIndex] = useState(0);
-  const [preview, setPreview] = useState<string[]>([]);
+  const [preview, setPreview] = useState<ReviewGroup[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const last = index === steps.length - 1;
   function move(next: number) {
@@ -125,49 +132,29 @@ function Registration({
     for (const field of fields) {
       if (field.name === "name")
         field.setCustomValidity(field.value.trim() ? "" : "Skriv inn et navn.");
-      if (!field.reportValidity()) return;
+      if (!field.validity.valid) {
+        const details = field.closest("details");
+        if (details) details.open = true;
+        field.reportValidity();
+        return;
+      }
     }
     try {
       if (form.querySelector('[data-active="true"] input[type=file]'))
         media(form, kind);
-      if (index === steps.length - 2) profile(form, kind);
+      if (kind === "photographer" ? index === 1 : index === 0)
+        profile(form, kind);
     } catch (err) {
       fail(explain(err, "SUP-001"));
       return;
     }
     if (index === steps.length - 2) {
-      const rows: string[] = [];
-      form
-        .querySelectorAll<
-          | HTMLInputElement
-          | HTMLSelectElement
-          | HTMLTextAreaElement
-          | HTMLButtonElement
-        >("input,select,textarea,button[aria-pressed=true]")
-        .forEach((field) => {
-          if (field instanceof HTMLButtonElement) {
-            rows.push(field.innerText || field.textContent || "");
-            return;
-          }
-          if (field instanceof HTMLInputElement) {
-            if (field.type === "file") {
-              for (const file of Array.from(field.files ?? []))
-                rows.push(file.name);
-              return;
-            }
-            if (field.type === "checkbox" && !field.checked) return;
-          }
-          const value =
-            field instanceof HTMLSelectElement
-              ? field.selectedOptions[0]?.text
-              : field.value;
-          if (!value?.trim()) return;
-          const label = field.closest("label")?.firstChild?.textContent?.trim();
-          rows.push(
-            label && field.type !== "checkbox" ? label + " · " + value : value,
-          );
-        });
-      setPreview(rows);
+      setPreview(
+        summarize(
+          form,
+          steps.map((step) => step.title),
+        ),
+      );
     }
     if (await save()) move(index + 1);
   }
@@ -231,14 +218,18 @@ function Registration({
         >
           <div>
             <p className="text-sm font-medium text-gold-700">
-              Leverandør · Steg {index + 1} av {steps.length}
+              {kind === "dj" ? "DJ" : "Fotograf"} · Steg {index + 1} av{" "}
+              {steps.length}
             </p>
-            <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-bold">
+            <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl">
               {steps[index].title}
             </h1>
             <p className="mt-2 text-stone-600">{steps[index].intro}</p>
           </div>
-          <ProgressBar current={index} total={steps.length} />
+          <ProgressBar
+            current={index}
+            labels={steps.map((step) => step.label)}
+          />
           <div className="rounded-2xl bg-white p-6 shadow-sm">
             <fieldset inert={!!progress} className="min-w-0">
               <DraftDefaults fields={working.draft.fields}>
@@ -254,19 +245,18 @@ function Registration({
                 ))}
               </DraftDefaults>
             </fieldset>
-            {index === 1 && (
+            {steps[index].media && (
               <p className="mt-4 text-sm">
                 Maks 50 MB per fil. JPG, PNG, WebP, AVIF, MP4, MOV eller WebM.
               </p>
             )}
             {last && (
-              <ul className="mt-4 divide-y divide-stone-200">
-                {preview.map((item, i) => (
-                  <li key={i} className="py-3 wrap-anywhere">
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <ReviewSummary
+                groups={preview}
+                email={email}
+                edit={move}
+                disabled={!!progress}
+              />
             )}
           </div>
           {last && (
@@ -290,15 +280,26 @@ function Registration({
             >
               Lagre utkast
             </button>
-            <p>
-              Lagres også når du går videre. Du finner utkastet i Min bedrift.
-              Bilder, video og samtykke må velges på nytt når du kommer tilbake.
+            <button
+              type="button"
+              disabled={!!progress}
+              className="ml-4 underline"
+              onClick={async () => {
+                if (await save()) location.assign("/leverandor/min-bedrift");
+              }}
+            >
+              Lagre og avslutt
+            </button>
+            <p className="text-stone-600">
+              Lagres når du går videre. Filer og samtykke må velges på nytt hvis
+              du avslutter.
             </p>
             <p role="status">{progress || working.message}</p>
           </aside>
           <div className="flex flex-wrap justify-between gap-3">
             <button
               type="button"
+              hidden={!index}
               disabled={!index || !!progress}
               onClick={() => move(index - 1)}
               className="rounded-lg border border-stone-300 bg-white px-5 py-3 disabled:opacity-40"
@@ -308,12 +309,12 @@ function Registration({
             <button
               disabled={!!progress}
               type="submit"
-              className="rounded-lg bg-navy-900 px-5 py-3 text-white disabled:opacity-50"
+              className="ml-auto rounded-lg bg-navy-900 px-5 py-3 text-white disabled:opacity-50"
             >
               {last
                 ? "Send til godkjenning"
                 : index === steps.length - 2
-                  ? "Se profil"
+                  ? "Se over profilen"
                   : "Neste"}
             </button>
           </div>
