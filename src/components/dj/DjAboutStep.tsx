@@ -50,7 +50,8 @@ export default function DjAboutStep() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
           Hjemsted (region)
-          <select name="region" className={fieldClass}>
+          <select required name="region" className={fieldClass}>
+            <option value="">Velg region</option>
             {regions.map((r) => (
               <option key={r}>{r}</option>
             ))}

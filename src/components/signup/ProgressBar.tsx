@@ -1,22 +1,28 @@
 export default function ProgressBar({
   current,
-  total,
+  labels,
 }: {
   current: number;
-  total: number;
+  labels: string[];
 }) {
   return (
-    <div
-      className="grid gap-1.5"
-      style={{ gridTemplateColumns: `repeat(${total}, 1fr)` }}
-      aria-hidden="true"
-    >
-      {Array.from({ length: total }, (_, i) => (
-        <div
-          key={i}
-          className={`h-1.5 rounded-full ${i <= current ? "bg-navy-900" : "bg-stone-200"}`}
-        />
+    <ol className="flex gap-2" aria-label="Steg i registreringen">
+      {labels.map((label, i) => (
+        <li
+          key={label}
+          aria-current={current === i ? "step" : undefined}
+          className={
+            "flex-1 border-t-4 pt-2 text-center text-xs sm:text-sm " +
+            (i === current
+              ? "border-navy-900 font-semibold"
+              : i < current
+                ? "border-gold-500 text-gold-800"
+                : "border-stone-200 text-stone-500")
+          }
+        >
+          {label}
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }

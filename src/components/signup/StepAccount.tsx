@@ -122,6 +122,7 @@ export default function StepAccount({
             {signup ? "Passord (minst 8 tegn)" : "Passord"}
             <input
               className={fieldClass}
+              key={signup ? "signup" : "login"}
               name="password"
               type="password"
               minLength={signup ? 8 : 1}
@@ -133,7 +134,7 @@ export default function StepAccount({
         <p role="status">{notice}</p>
         <button
           disabled={busy}
-          className="rounded-lg bg-navy-900 px-5 py-3 text-white"
+          className="w-full rounded-lg bg-navy-900 px-5 py-3 text-white"
         >
           {busy
             ? "Vent litt …"

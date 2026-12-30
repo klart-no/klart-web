@@ -25,26 +25,32 @@ export default function Onboarding({
       </h3>
       {!statuses.length && !drafts.length && (
         <p>
-          Velg tjeneste, legg inn priser og vis frem arbeidet ditt. Du kan lagre
-          underveis. Vi vurderer profilen før publisering.
+          Velg tjeneste og legg inn prisene dine. Fotografer trenger minst fem
+          bilder. Du kan lagre underveis.
         </p>
       )}
       {drafts.length > 0 && (
         <p>
-          Tekst og priser er lagret. Velg bilder og video på nytt før du sender
+          Du har et lagret utkast. Velg bilder og video på nytt før du sender
           inn.
         </p>
       )}
       {(!statuses.length || drafts.length > 0) && (
         <div className="flex flex-wrap gap-3">
-          <Link className="secondary" href="/dj/registrer">
-            {drafts.includes("dj") ? "Fortsett DJ-utkast" : "Opprett DJ-profil"}
-          </Link>
-          <Link className="secondary" href="/fotograf/registrer">
-            {drafts.includes("photographer")
-              ? "Fortsett fotografutkast"
-              : "Opprett fotografprofil"}
-          </Link>
+          {(!drafts.length || drafts.includes("dj")) && (
+            <Link className="primary" href="/dj/registrer">
+              {drafts.includes("dj")
+                ? "Fortsett DJ-utkast"
+                : "Opprett DJ-profil"}
+            </Link>
+          )}
+          {(!drafts.length || drafts.includes("photographer")) && (
+            <Link className="primary" href="/fotograf/registrer">
+              {drafts.includes("photographer")
+                ? "Fortsett fotografutkast"
+                : "Opprett fotografprofil"}
+            </Link>
+          )}
         </div>
       )}
       {waiting && (

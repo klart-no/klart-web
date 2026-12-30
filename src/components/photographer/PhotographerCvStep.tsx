@@ -100,6 +100,7 @@ export default function PhotographerCvStep() {
         <label className={labelClass}>
           Ekstra fotograf
           <select name="secondShooter" className={fieldClass}>
+            <option value="">Ikke oppgitt</option>
             <option value="ja">Ja, ved behov</option>
             <option value="nei">Nei</option>
           </select>

@@ -11,14 +11,18 @@ export default function DjSignupPage() {
         kind="dj"
         steps={[
           {
-            title: "Om deg som DJ",
-            intro: "Dette er det kundene ser først.",
+            title: "DJ-profil",
+            label: "Profil",
+            intro:
+              "Fyll inn artistnavn, region og priser. Resten er valgfritt.",
             content: <DjAboutStep />,
           },
           {
             title: "Bilder og video",
+            label: "Bilder",
+            media: true,
             intro:
-              "Vis frem stemningen fra gigs du har spilt. Velg bilder eller video som du har rett til å dele.",
+              "Valgfritt. Velg filer du har rett til å dele, eller gå rett til oppsummeringen.",
             content: (
               <StepMedia
                 maxImages={10}
@@ -28,14 +32,10 @@ export default function DjSignupPage() {
             ),
           },
           {
-            title: "Din profil",
-            intro: "Se gjennom opplysningene dine.",
-            content: (
-              <p>
-                Profilen sendes til vurdering. Ingenting vises offentlig før
-                profilen er godkjent.
-              </p>
-            ),
+            title: "Se over profilen",
+            label: "Sjekk",
+            intro: "Du kan endre opplysningene før du sender inn.",
+            content: null,
           },
         ]}
       />
