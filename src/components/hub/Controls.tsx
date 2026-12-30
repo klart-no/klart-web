@@ -1,6 +1,7 @@
 "use client";
 import { issue, explain } from "@/lib/diagnostics";
 import { useEffect, useState } from "react";
+import CalendarLink from "./CalendarLink";
 import BookingCalendar from "../venue-page/BookingCalendar";
 import StepAccount from "@/components/signup/StepAccount";
 import { createClient } from "@/lib/supabase/client";
@@ -110,6 +111,7 @@ export function Calendar({ row }: { row: Listing }) {
           Marker opptatt
         </button>
       </form>
+      <CalendarLink listing={row.id} />
       {error && <p role="alert">{error}</p>}
       {row.listing_busy_dates
         .toSorted((a, b) => a.date.localeCompare(b.date))
