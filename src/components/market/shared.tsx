@@ -17,6 +17,8 @@ export type Brief = {
   expires: string;
 };
 export type Bid = {
+  booking_terms?: { start: string; finish: string; terms: string } | null;
+  decision?: "accepted" | "declined" | null;
   lines?: Line[];
   id: string;
   name: string;

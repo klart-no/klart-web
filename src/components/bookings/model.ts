@@ -24,6 +24,8 @@ export const labels = {
   review: "Anmeldelse",
 };
 export type Terms = {
+  extras?: { name: string; price: number }[];
+  lines?: { name: string; state: string }[];
   price: number;
   start: string;
   finish: string;

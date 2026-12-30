@@ -1,4 +1,5 @@
 /** Edit a cost and its linked offers. Preserve existing quotes when the base estimate changes. */
+import Inclusions from "../../market/Inclusions";
 import {
   categories,
   category,
@@ -85,6 +86,17 @@ export default function CostEditor({
               target: val("target") ? Number(val("target")) : undefined,
             };
           } else {
+            if (val("notes").length > 800)
+              return setNotice("Forkort det som er inkludert til 800 tegn.");
+            if (
+              quotes(c).some(
+                (q) =>
+                  q.source === "NordicOccasions · test" &&
+                  q.status === "booked",
+              ) &&
+              val("status") === "booked"
+            )
+              return setNotice("Administrer bookingen under Mine tilbud.");
             const q: Quote = {
               id: edit.q?.id || crypto.randomUUID(),
               arrival: val("arrival"),
@@ -244,15 +256,13 @@ export default function CostEditor({
               "extra",
               edit.q?.extra || 0,
             )}
-            <label>
-              Hva inngår?
-              <textarea
-                name="notes"
-                maxLength={800}
-                defaultValue={edit.q?.notes || edit.seed?.notes}
-                placeholder="Timer, utstyr og vilkår"
-              />
-            </label>
+            <Inclusions
+              kind={
+                edit.index < 0 ? edit.seed?.kind || "other" : category(current)
+              }
+              name="notes"
+              initial={edit.q?.notes || edit.seed?.notes}
+            />
             <label className="choice sm:col-span-2">
               <input
                 name="confirmedFree"

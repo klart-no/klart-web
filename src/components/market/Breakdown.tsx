@@ -20,6 +20,17 @@ export function Breakdown({ requirements }: { requirements: Requirement[] }) {
         Svar på hvert punkt. Prisen for et tillegg er et engangsbeløp inkl.
         avgifter utenom grunnprisen. Ikke før samme tillegg to ganger.
       </p>
+      {requirements.length > 1 && (
+        <button
+          type="button"
+          className="minor"
+          onClick={() =>
+            set(Object.fromEntries(requirements.map((_, i) => [i, "included"])))
+          }
+        >
+          Merk alle som inkludert
+        </button>
+      )}
       {requirements.map((r, i) => (
         <div
           key={r.name}

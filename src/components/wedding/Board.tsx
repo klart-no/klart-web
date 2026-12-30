@@ -267,6 +267,7 @@ export default function Board({
             yes={yes}
             pending={pending}
             save={save}
+            offers={canPublish ? () => setTab("offers") : undefined}
             market={canPublish ? (kind) => setTab("offers", kind) : undefined}
             suppliers={tab !== "budget"}
             finding={tab === "findSupplier"}

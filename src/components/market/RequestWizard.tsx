@@ -21,6 +21,7 @@ type Props = {
   demo: boolean;
   forecast: number;
   initial: Service;
+  preselected?: boolean;
   locked: boolean;
   active: Service[];
   publish: (
@@ -33,12 +34,13 @@ export default function RequestWizard({
   demo,
   forecast,
   initial,
+  preselected,
   locked,
   active,
   publish,
 }: Props) {
   const [kind, choose] = useState(initial);
-  const [step, move] = useState(0);
+  const [step, move] = useState(preselected ? 1 : 0);
   const [warning, warn] = useState("");
   const prefix =
     "no-request-v2-" + (demo ? "demo" : w.owner_id) + "-" + w.event_date + "-";

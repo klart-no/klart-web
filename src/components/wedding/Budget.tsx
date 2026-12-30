@@ -20,9 +20,16 @@ export default function Budget(props: BudgetProps) {
       )}
       {edit && <CostEditor {...model} busy={busy} edit={edit} />}
       {!suppliers ? (
-        <button className="minor" onClick={go}>
-          Mine leverandører →
-        </button>
+        <div className="flex items-center gap-4">
+          {props.offers && (
+            <button className="secondary" onClick={props.offers}>
+              Mine tilbud →
+            </button>
+          )}
+          <button className="minor" onClick={go}>
+            Mine leverandører →
+          </button>
+        </div>
       ) : !finding ? (
         <SupplierList
           {...{ w, n: guestCount, busy, save, market, findPage, go }}
