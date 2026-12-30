@@ -311,3 +311,25 @@ body {
   background: radial-gradient(ellipse at top, #443556, #191d34);
   color: #fff5e6;
 }
+.design12 {
+  --scene: url("/invites/lofoten.svg");
+}
+.design13 {
+  --scene: url("/invites/peoner.svg");
+}
+.design14 {
+  --scene: url("/invites/skog.svg");
+}
+.design15 {
+  --scene: url("/invites/lys.svg");
+}
+.design12,
+.design13,
+.design14,
+.design15 {
+  background:
+    linear-gradient(#10182766, #0a101db5 48%, #0a101dab),
+    var(--scene) center / cover #152030;
+  color: white;
+  text-shadow: 0 1px 4px #0007;
+}

@@ -15,6 +15,10 @@ const themes = [
   "Eukalyptus",
   "Stjernehimmel",
   ...illustrations,
+  "Lofoten",
+  "Pioner",
+  "Skogslys",
+  "Levende lys",
 ];
 const palette = [
   "#f4e4bf",
@@ -29,6 +33,10 @@ const palette = [
   "#224e50",
   "#814434",
   "#f9da99",
+  "#fff2d7",
+  "#fff8ee",
+  "#fff1c2",
+  "#fff4d5",
 ];
 type Details = Pick<
   Wedding,
@@ -57,9 +65,9 @@ export function Stationery({
               : palette[theme],
           }}
         >
-          {theme >= 8 ? (
+          {theme >= 8 && theme < 12 ? (
             <Artwork index={theme - 8} />
-          ) : theme >= 4 ? (
+          ) : theme >= 4 && theme < 8 ? (
             <svg
               aria-hidden="true"
               viewBox="-100 -35 200 70"
@@ -342,22 +350,24 @@ export function Designer({
           </label>
         )}
         <div className="grid grid-cols-2 gap-2">
-          {themes.map((t, i) => (
-            <button
-              type="button"
-              className={
-                "design" +
-                i +
-                " min-w-0 wrap-anywhere rounded-xl border p-2 sm:p-4 font-serif text-lg aria-pressed:ring-2 aria-pressed:ring-gold-500"
-              }
-              aria-pressed={(d.theme || "Fjord") === t}
-              key={t}
-              onClick={() => update({ theme: t, accent: palette[i] })}
-            >
-              {i >= 8 && <Artwork index={i - 8} />}
-              {t}
-            </button>
-          ))}
+          {[0, 12, 13, 14, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => {
+            const t = themes[i];
+            return (
+              <button
+                type="button"
+                className={
+                  "design" +
+                  i +
+                  " h-16 min-w-0 wrap-anywhere rounded-xl border px-1 font-serif text-base sm:text-lg aria-pressed:ring-2 aria-pressed:ring-gold-500"
+                }
+                aria-pressed={(d.theme || "Fjord") === t}
+                key={t}
+                onClick={() => update({ theme: t, accent: palette[i] })}
+              >
+                {t}
+              </button>
+            );
+          })}
         </div>
         <div className="grid grid-cols-2 gap-4">
           <label>
