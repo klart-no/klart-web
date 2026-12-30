@@ -1,5 +1,6 @@
-/** Checklist editor and compact overview. Resolve legacy task identity before changing editable names. */
-import { formatDate } from "@/lib/format";
+/** Filter without changing the original task indexes used for updates. */
+import TaskEditor from "./TaskEditor";
+import TaskDate from "./TaskDate";
 import type { PlannerPage } from "@/lib/plannerPages";
 import {
   groupFor,
@@ -17,31 +18,34 @@ export default function Timeline({
   entries,
   busy,
   save,
-  compact,
   go,
 }: {
   w: Wedding;
   entries: Entry[];
   busy: boolean;
   save: (w: Wedding) => Promise<boolean>;
-  compact: boolean;
   go: (page: PlannerPage) => void;
 }) {
-  const [filter, show] = useState("all"),
+  const [filter, show] = useState("active"),
     [edit, open] = useState<number | null>(null);
   const [group, setGroup] = useState("");
   const done = entries.filter((e) => e.finished).length;
   const pending = entries.filter((e) => !e.finished);
-  const missed = pending.filter((e) => e.task.due && e.task.due < today());
-  const list = compact
-    ? pending.slice(0, 4)
-    : filter === "all"
-      ? entries
-      : filter === "late"
-        ? missed
-        : filter === "done"
-          ? entries.filter((e) => e.finished)
-          : pending;
+  const day = today();
+  const missed = pending.filter((e) => e.task.due && e.task.due < day);
+  const skipped = w.tasks.flatMap((task, index) =>
+    task.skipped ? [{ task, index, finished: false }] : [],
+  );
+  const list =
+    filter === "hidden"
+      ? skipped
+      : filter === "all"
+        ? entries
+        : filter === "late"
+          ? missed
+          : filter === "done"
+            ? entries.filter((e) => e.finished)
+            : pending;
   const upcoming = scheduleTasks(w.event_date, w.deadline).filter(
     (t) =>
       !w.tasks.some(
@@ -52,345 +56,265 @@ export default function Timeline({
       ),
   );
   async function commit(tasks: Task[]) {
-    if (await save({ ...w, tasks })) open(null);
+    if (await save({ ...w, tasks })) {
+      if (edit === -1) {
+        setGroup("");
+        show("active");
+      }
+      open(null);
+    }
   }
-  const current = edit !== null ? w.tasks[edit] : undefined;
+  const todayISO = day;
+  const sections = taskGroups
+    .filter((g) => !group || g === group)
+    .map((g) => ({
+      title: g,
+      rows: list.filter((e) => groupFor(e.task) === g),
+    }))
+    .filter((s) => s.rows.length);
+  function update(index: number, changes: Partial<Task>) {
+    void commit(
+      w.tasks.map((v, i) => (i === index ? { ...v, ...changes } : v)),
+    );
+  }
   return (
-    <section className="panel space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-3xl">
-          {compact ? "Kommende oppgaver" : "Sjekkliste"}
-        </h2>
-        <span className="rounded-full bg-gold-100 px-3 py-1 text-sm">
-          {done} av {entries.length} fullført
-        </span>
-      </div>
-      {!compact && (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {[
-              ["all", "Alle"],
-              ["active", "Åpne"],
-              ["late", "Forfalt (" + missed.length + ")"],
-              ["done", "Fullført"],
-            ].map(([id, title]) => (
-              <button
-                key={id}
-                aria-pressed={filter === id}
-                className="rounded-full border border-stone-200 px-4 py-2 text-sm aria-pressed:bg-navy-900 aria-pressed:text-white"
-                onClick={() => show(id)}
-              >
-                {title}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <button className="primary" onClick={() => open(-1)}>
-              + Ny oppgave
-            </button>
-            {!!upcoming.length && (
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() => {
-                  if (
-                    confirm(
-                      "Legg til " +
-                        upcoming.length +
-                        " oppgaver med frister tilpasset datoen? Eksisterende oppgaver beholdes.",
-                    )
-                  )
-                    void commit([...w.tasks, ...upcoming]);
-                }}
-              >
-                Legg til standardoppgaver · {upcoming.length} forslag
-              </button>
-            )}
-          </div>
-          {edit !== null && (
-            <form
-              key={edit}
-              className="grid gap-4 rounded-2xl bg-stone-50 p-4 sm:grid-cols-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                const field = (k: string) => String(f.get(k) || "").trim();
-                const t = {
-                  ...current,
-                  id: current ? taskId(current) : null,
-                  name: field("task"),
-                  category: field("category"),
-                  responsible: field("person"),
-                  due: field("due"),
-                  note: field("note"),
-                  priority: f.has("priority"),
-                  relative:
-                    !!current?.relative && (current.due || "") === field("due"),
-                  done: current?.done || false,
-                };
-                if (t.name)
-                  void commit(
-                    edit === -1
-                      ? [...w.tasks, t]
-                      : w.tasks.map((v, i) => (i === edit ? t : v)),
-                  );
+    <section className="panel space-y-4">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-36 flex-1">
+          <p className="text-sm font-medium">
+            {done} av {entries.length} fullført
+          </p>
+          <div className="mt-2 h-1.5 max-w-80 rounded-full bg-stone-100">
+            <div
+              className="h-full rounded-full bg-gold-500"
+              style={{
+                width: (100 * done) / Math.max(1, entries.length) + "%",
               }}
-            >
-              <label className="sm:col-span-2">
-                Oppgave
-                <input
-                  name="task"
-                  required
-                  defaultValue={current?.name}
-                  maxLength={160}
-                />
-              </label>
-              <label>
-                Kategori
-                <select
-                  name="category"
-                  defaultValue={
-                    current ? groupFor(current) : group || taskGroups[0]
-                  }
-                >
-                  {taskGroups.map((g) => (
-                    <option key={g}>{g}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Dato (frist)
-                <input type="date" name="due" defaultValue={current?.due} />
-              </label>
-              <label>
-                Ansvarlig
-                <input
-                  name="person"
-                  maxLength={80}
-                  defaultValue={current?.responsible}
-                />
-              </label>
-              <label className="sm:col-span-2">
-                Notat
-                <textarea
-                  name="note"
-                  maxLength={500}
-                  defaultValue={current?.note}
-                />
-              </label>
-              <label className="choice">
-                <input
-                  type="checkbox"
-                  name="priority"
-                  defaultChecked={current?.priority}
-                />
-                Høy prioritet
-              </label>
-              <div className="flex flex-wrap gap-3">
-                <button className="primary" disabled={busy}>
-                  Lagre oppgave
-                </button>
-                <button
-                  type="button"
-                  className="minor"
-                  onClick={() => open(null)}
-                >
-                  Avbryt
-                </button>
-              </div>
-            </form>
-          )}
-        </>
-      )}
-      {!compact && (
-        <label>
-          Kategori
-          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+            />
+          </div>
+        </div>
+        <button className="primary" disabled={busy} onClick={() => open(-1)}>
+          + Ny oppgave
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          ["active", "Åpne"],
+          ["late", "Forfalt (" + missed.length + ")"],
+          ["done", "Fullført"],
+          ["all", "Alle"],
+          ...(skipped.length
+            ? [["hidden", "Ikke relevant (" + skipped.length + ")"]]
+            : []),
+        ].map(([id, title]) => (
+          <button
+            key={id}
+            aria-pressed={filter === id}
+            className="rounded-full border border-stone-200 px-3 py-1.5 text-sm aria-pressed:bg-navy-900 aria-pressed:text-white"
+            onClick={() => {
+              show(id);
+              setGroup("");
+            }}
+          >
+            {title}
+          </button>
+        ))}
+        <div className="ml-auto">
+          <select
+            aria-label="Kategori"
+            value={group}
+            onChange={(e) => setGroup(e.target.value)}
+          >
             <option value="">Alle kategorier</option>
             {taskGroups.map((g) => (
               <option key={g}>{g}</option>
             ))}
           </select>
-        </label>
+        </div>
+      </div>
+      {edit !== null && (
+        <TaskEditor
+          {...{ edit, w, group, busy, commit }}
+          close={() => open(null)}
+        />
       )}
-      {compact ? (
-        <ul>
-          {list.map(({ task: t, index }) => (
-            <li className="border-b border-stone-100 py-3" key={index}>
-              <button className="text-left" onClick={() => go("checklist")}>
-                {t.name} · {t.due && formatDate(t.due)} {t.responsible}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="overflow-auto">
+      {!sections.length && (
+        <p className="text-sm text-stone-600">
+          {filter === "active" && !group
+            ? "Ingen åpne oppgaver."
+            : "Ingen oppgaver i denne visningen."}
+        </p>
+      )}
+      {sections.length > 0 && (
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead>
+            <thead className="text-stone-600">
               <tr>
-                {["Kategori", "Oppgave", "Status", "Dato", "Ansvarlig"].map(
-                  (h) => (
-                    <th key={h} className="bg-stone-100 p-3">
-                      {h}
-                    </th>
-                  ),
-                )}
+                <th className="py-2 pl-2" colSpan={2}>
+                  Oppgave
+                </th>
+                <th className="w-36">Frist</th>
+                <th className="w-1/5">Ansvarlig</th>
               </tr>
             </thead>
-            {taskGroups
-              .filter((g) => !group || group === g)
-              .map((g) => {
-                const rows = list.filter((e) => groupFor(e.task) === g);
-                return (
-                  <tbody key={g}>
-                    {rows.map(({ task: t, index, finished }, i) => (
-                      <tr key={index} className="border-b border-stone-200">
-                        {i === 0 && (
-                          <th
-                            rowSpan={rows.length}
-                            scope="rowgroup"
-                            className="bg-gold-50 p-3 align-top"
-                          >
-                            {g}
-                          </th>
-                        )}
-                        <td className="min-w-48 p-3">
-                          <p
-                            className={
-                              finished
-                                ? "text-stone-500 line-through"
-                                : "font-medium"
-                            }
-                          >
-                            {t.name}
-                          </p>
-                          {t.priority && <b>Høy prioritet </b>}
-                          {t.note}
-                          <div className="flex gap-3">
-                            {t.rule && (
-                              <button
-                                className="minor"
-                                onClick={() =>
-                                  go(
-                                    (
-                                      {
-                                        design: "design",
-                                        sent: "invitations",
-                                        responses: "invitations",
-                                        program: "program",
-                                        chairs: "seating",
-                                        kitchen: "catering",
-                                      } as const
-                                    )[t.rule!],
-                                  )
-                                }
-                              >
-                                Åpne →
-                              </button>
-                            )}
-                            <button
-                              className="minor"
-                              onClick={() => {
-                                open(index);
-                                window.scrollTo({ top: 0, behavior: "smooth" });
-                              }}
-                            >
-                              Rediger
-                            </button>
-                            <button
-                              className="minor"
-                              disabled={busy}
-                              onClick={() => {
-                                if (confirm("Fjerne oppgaven?"))
-                                  void commit(
-                                    w.tasks.filter((_, i) => i !== index),
-                                  );
-                              }}
-                            >
-                              Fjern
-                            </button>
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <input
-                            type="checkbox"
-                            aria-label={t.name}
-                            className="size-5 accent-navy-900"
-                            disabled={busy || (finished && !t.done)}
-                            checked={finished}
-                            onChange={() =>
-                              commit(
-                                w.tasks.map((v, i) =>
-                                  i === index ? { ...v, done: !t.done } : v,
-                                ),
-                              )
-                            }
-                          />
-                          {finished && !t.done && (
-                            <small className="block">Automatisk</small>
-                          )}
-                        </td>
-                        <td
-                          className={
-                            "p-3 " +
-                            (!finished && t.due && t.due < today()
-                              ? "text-red-800"
-                              : "")
-                          }
-                        >
-                          <input
-                            type="date"
-                            aria-label={"Dato for " + t.name}
-                            className="min-w-36 cursor-pointer"
-                            value={t.due || ""}
-                            disabled={busy || edit !== null}
-                            onClick={(e) => {
-                              try {
-                                e.currentTarget.showPicker?.();
-                              } catch {
-                                /* Native input remains keyboard accessible. */
-                              }
-                            }}
-                            onChange={(e) => {
-                              const due = e.currentTarget.value;
-                              if (
-                                due === (t.due || "") ||
-                                !e.currentTarget.validity.valid
-                              )
-                                return;
-                              // An explicit date (including clearing it) must survive a wedding date change.
-                              void commit(
-                                w.tasks.map((v, i) =>
-                                  i === index
-                                    ? {
-                                        ...v,
-                                        id: taskId(v),
-                                        due,
-                                        relative: false,
-                                      }
-                                    : v,
-                                ),
-                              );
-                            }}
-                          />
-                        </td>
-                        <td className="p-3">{t.responsible || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                );
-              })}
+            {sections.map(({ title, rows }) => (
+              <TaskSection
+                key={filter + group + title}
+                {...{ title, rows, busy, go, open, update, todayISO }}
+              />
+            ))}
           </table>
         </div>
       )}
-      {!list.some((e) => compact || !group || groupFor(e.task) === group) && (
-        <p className="text-stone-600">Ingen oppgaver i denne visningen.</p>
-      )}
-      {compact && (
-        <button className="minor" onClick={() => go("checklist")}>
-          Se hele sjekklisten →
+      {!!upcoming.length && (
+        <button
+          className="secondary"
+          disabled={busy}
+          onClick={() => {
+            if (
+              confirm(
+                "Legg til " +
+                  upcoming.length +
+                  " oppgaver med frister tilpasset datoen? Eksisterende oppgaver beholdes.",
+              )
+            )
+              void commit([...w.tasks, ...upcoming]);
+          }}
+        >
+          Legg til standardoppgaver · {upcoming.length} forslag
         </button>
       )}
     </section>
+  );
+}
+const destinations = {
+  design: "design",
+  sent: "invitations",
+  responses: "invitations",
+  program: "program",
+  chairs: "seating",
+  kitchen: "catering",
+} as const;
+function TaskSection({
+  title,
+  rows,
+  busy,
+  go,
+  open,
+  update,
+  todayISO,
+}: {
+  title: string;
+  rows: Entry[];
+  busy: boolean;
+  go: (page: PlannerPage) => void;
+  open: (i: number) => void;
+  update: (i: number, v: Partial<Task>) => void;
+  todayISO: string;
+}) {
+  const [expanded, toggle] = useState(true);
+  return (
+    <tbody>
+      <tr>
+        <th colSpan={4} scope="rowgroup">
+          <button
+            className="w-full rounded-lg bg-gold-50 px-2 py-2 text-left font-semibold"
+            aria-expanded={expanded}
+            onClick={() => toggle(!expanded)}
+          >
+            <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> {title}{" "}
+            <span className="ml-1 font-normal text-stone-600">
+              {rows.length}
+            </span>
+          </button>
+        </th>
+      </tr>
+      {expanded &&
+        rows.map(({ index, task: t, finished }) => (
+          <tr
+            key={index}
+            className="border-b border-stone-100 hover:bg-stone-50"
+          >
+            <td className="w-9 px-2">
+              {!t.skipped && (
+                <input
+                  type="checkbox"
+                  aria-label={t.name}
+                  disabled={busy || (finished && !t.done)}
+                  checked={finished}
+                  className="size-4 cursor-pointer accent-navy-900"
+                  onChange={() => update(index, { done: !t.done })}
+                />
+              )}
+            </td>
+            <td className="pr-3">
+              <div className="flex items-center gap-2">
+                {t.skipped ? (
+                  <>
+                    <span className="flex-1 py-3">{t.name}</span>
+                    <button
+                      disabled={busy}
+                      className="minor"
+                      onClick={() => update(index, { skipped: false })}
+                    >
+                      Gjenopprett
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      className={
+                        "min-w-36 flex-1 py-2.5 text-left hover:underline wrap-anywhere " +
+                        (finished
+                          ? "text-stone-500 line-through"
+                          : "font-medium")
+                      }
+                      disabled={busy}
+                      onClick={() => open(index)}
+                    >
+                      {t.name}
+                      {t.priority && (
+                        <span className="ml-2 text-xs text-gold-800">
+                          Høy prioritet
+                        </span>
+                      )}
+                      {t.note && (
+                        <span className="block text-xs font-normal text-stone-600">
+                          {t.note}
+                        </span>
+                      )}
+                    </button>
+                    {finished && !t.done && <small>Automatisk</small>}
+                    {t.rule && (
+                      <button
+                        className="minor"
+                        onClick={() => go(destinations[t.rule!])}
+                      >
+                        Åpne →
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </td>
+            <td
+              className={
+                !finished && !t.skipped && t.due && t.due < todayISO
+                  ? "text-red-800"
+                  : ""
+              }
+            >
+              <TaskDate
+                task={t}
+                disabled={busy || !!t.skipped}
+                change={(due) =>
+                  update(index, { due, relative: false, id: taskId(t) })
+                }
+              />
+            </td>
+            <td className="max-w-44 wrap-anywhere">{t.responsible || "—"}</td>
+          </tr>
+        ))}
+    </tbody>
   );
 }

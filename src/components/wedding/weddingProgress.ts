@@ -30,6 +30,7 @@ export function weddingProgress(w: Wedding, guests: Guest[]) {
     }))
     .filter(
       ({ task }) =>
+        !task.skipped &&
         !suppliers.some((row) => row.omitted && row.kind === bookingKind(task)),
     )
     .sort(

@@ -32,7 +32,13 @@ export function useWeddingNavigation(busy: boolean) {
     reminder(follow);
     markDirty(false);
     history.replaceState(null, "", pageHash(page));
-    window.scrollTo({ top: 0, behavior: "instant" });
+    // Keep the desktop tools in view when moving between sections.
+    const board = panel.current?.parentElement;
+    const top =
+      board && window.matchMedia("(min-width: 1024px)").matches
+        ? board.getBoundingClientRect().top + window.scrollY - 24
+        : 0;
+    window.scrollTo({ top, behavior: "instant" });
 
     showTab(page);
   }

@@ -41,10 +41,61 @@ type Props = {
   due: number;
   offers: number;
 };
+const sections: { title: string; pages: PlannerPage[] }[] = [
+  { title: "Planlegging", pages: ["overview", "checklist", "budget"] },
+  { title: "Gjester", pages: ["guests", "design", "seating", "catering"] },
+  { title: "Leverandører", pages: ["suppliers", "findSupplier", "offers"] },
+  { title: "Bryllupsdagen", pages: ["program", "runSheet", "album"] },
+  { title: "", pages: ["settings"] },
+];
+const desktopLabels: Partial<Record<PlannerPage, string>> = {
+  design: "Invitasjoner",
+  invitations: "Invitasjoner",
+  program: "Program",
+  runSheet: "Privat kjøreplan",
+};
+function DesktopMenu({ tab, go, due, offers }: Props) {
+  const current = tab === "invitations" ? "design" : tab;
+  return (
+    <div className="hidden lg:block">
+      {sections.map(({ title, pages }) => (
+        <div
+          key={title}
+          className="border-stone-100 not-first:mt-2 not-first:border-t not-first:pt-2"
+        >
+          {title && (
+            <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-800">
+              {title}
+            </p>
+          )}
+          {pages.map((page) => {
+            const count =
+              page === "checklist" ? due : page === "offers" ? offers : 0;
+            return (
+              <button
+                key={page}
+                type="button"
+                aria-current={page === current ? "page" : undefined}
+                className="flex w-full items-center justify-between gap-1 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-gold-50 aria-[current=page]:bg-navy-900 aria-[current=page]:text-white"
+                onClick={() => go(page)}
+              >
+                {desktopLabels[page] ?? pageLabels[page]}
+                {count > 0 && (
+                  <span className="rounded-full bg-gold-100 px-2 text-xs text-navy-900">
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
 export function Navigation({ tab, go, due, offers }: Props) {
   const [open, toggle] = useState(false);
-  const primary = groups.slice(0, 5),
-    tools = groups.slice(5);
+  const primary = groups.slice(0, 5);
   const compact = primary.map((g) => g.ids[0]);
   const button = (group: (typeof groups)[number], small = false) => {
     const { label, ids, path } = group,
@@ -61,8 +112,7 @@ export function Navigation({ tab, go, due, offers }: Props) {
         aria-current={current ? "page" : undefined}
         onClick={() => {
           toggle(false);
-          if (!current) go(ids[0]);
-          else go(ids[0]);
+          go(ids[0]);
         }}
         className={
           "flex items-center rounded-xl font-medium transition " +
@@ -101,22 +151,9 @@ export function Navigation({ tab, go, due, offers }: Props) {
   return (
     <nav
       aria-label="Bryllupsplan"
-      className="print:hidden lg:sticky lg:top-6 lg:max-h-[85vh] lg:overflow-auto lg:rounded-3xl lg:bg-white lg:p-3"
+      className="print:hidden lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-auto lg:rounded-3xl lg:bg-white lg:p-3"
     >
-      <div className="hidden space-y-1 lg:block">
-        <p className="eyebrow px-3 py-4 text-gold-700">Vår plan</p>
-        {primary.map((g) => button(g))}
-        <details
-          key={tab}
-          open={tools.some((g) => g.ids.includes(tab))}
-          className="border-t border-stone-100 pt-2"
-        >
-          <summary className="cursor-pointer p-3 text-sm font-medium">
-            Flere verktøy
-          </summary>
-          {tools.map((g) => button(g))}
-        </details>
-      </div>
+      <DesktopMenu {...{ tab, go, due, offers }} />
       <div
         className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white p-2 pb-[max(.5rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"
         onKeyDown={(e) => {
@@ -174,13 +211,18 @@ export function Subnav({ tab, go, offers }: Props) {
   return (
     <header className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-4xl">{group.label}</h1>
-        <button className="minor" onClick={() => go("overview")}>
+        <h1 className="text-4xl">
+          <span className="lg:hidden">{group.label}</span>
+          <span className="hidden lg:inline">
+            {desktopLabels[tab] ?? pageLabels[tab]}
+          </span>
+        </h1>
+        <button className="minor lg:hidden" onClick={() => go("overview")}>
           ← Oversikt
         </button>
       </div>
       {group.ids.length > 1 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 lg:hidden">
           {group.ids
             .filter((i) => i !== "invitations")
             .map((i) => (

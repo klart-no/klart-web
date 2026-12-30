@@ -137,14 +137,7 @@ export default function Board({
     </div>
   );
   const tasks = (
-    <Timeline
-      compact={tab === "overview"}
-      entries={entries}
-      w={w}
-      save={save}
-      busy={busy}
-      go={go}
-    />
+    <Timeline entries={entries} w={w} save={save} busy={busy} go={go} />
   );
   return (
     <div className="grid min-w-0 items-start gap-5 pb-24 lg:grid-cols-[215px_minmax(0,1fr)] lg:pb-0">
