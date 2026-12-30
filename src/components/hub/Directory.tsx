@@ -1,4 +1,4 @@
-/** Fetch published DJ and photographer listings for public search and detail views. */
+/** Fetch published supplier listings for public search and detail views. */
 /* eslint-disable @next/next/no-img-element -- Private, expiring Supabase URLs must not be cached by the image optimizer. */
 import Enquiry from "../bookings/Enquiry";
 import { issue } from "@/lib/diagnostics";
@@ -36,13 +36,15 @@ function publicRows(kind: Kind) {
     .not("owner_user_id", "is", null);
 }
 function label(r: Listing) {
-  return r.kind === "dj"
-    ? "DJ"
-    : r.details.service === "begge"
-      ? "Foto og video"
-      : r.details.service === "video"
-        ? "Video"
-        : "Foto";
+  return r.kind === "rental"
+    ? "Utleie"
+    : r.kind === "dj"
+      ? "DJ"
+      : r.details.service === "begge"
+        ? "Foto og video"
+        : r.details.service === "video"
+          ? "Video"
+          : "Foto";
 }
 function price(r: Listing) {
   return (r.price_min === r.price_max ? "" : "Fra ") + formatNok(r.price_min);
@@ -107,14 +109,18 @@ export async function Directory({
     <section className="space-y-7">
       <header className="flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h1 className="mb-2 text-4xl">{photo ? "Fotografer" : "DJ-er"}</h1>
+          <h1 className="mb-2 text-4xl">
+            {kind === "rental" ? "Utleiere" : photo ? "Fotografer" : "DJ-er"}
+          </h1>
           <p>Sammenlign priser og porteføljer fra godkjente leverandører.</p>
         </div>
         <a
           className="rounded-full bg-navy-900 px-5 py-3 text-white"
           href={base + "/registrer"}
         >
-          Registrer {photo ? "fotograf" : "DJ"} gratis →
+          Registrer{" "}
+          {kind === "rental" ? "utleieprofil" : photo ? "fotograf" : "DJ"}{" "}
+          gratis →
         </a>
       </header>
       <VendorFilterForm
@@ -127,7 +133,8 @@ export async function Directory({
       {!data.length ? (
         <div className="rounded-3xl bg-white p-10 text-center">
           <h2 className="mb-3 text-3xl">
-            Vi åpner for de første {photo ? "fotografene" : "DJ-ene"}
+            Vi åpner for de første{" "}
+            {kind === "rental" ? "utleierne" : photo ? "fotografene" : "DJ-ene"}
           </h2>
           <p>Her vises profilene så snart de er godkjent.</p>
           <a className="mt-4 inline-block underline" href={base + "/registrer"}>

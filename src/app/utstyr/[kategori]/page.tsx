@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import RentalBrowser from "@/components/rental/RentalBrowser";
-import AddProfileLink from "@/components/vendors/AddProfileLink";
+import Link from "next/link";
 import {
   getAllRentalItems,
   isRentalCategory,
@@ -29,14 +29,17 @@ export default async function RentalPage({
         <div>
           <h1 className="text-3xl font-bold">Leie av utstyr</h1>
           <p className="mt-1 text-stone-600">
-            Velg hva du vil leie, sammenlign modeller, og send én samlet
-            forespørsel.
+            Sammenlign eksempler her, eller kontakt en godkjent utleier.
           </p>
         </div>
-        <AddProfileLink
-          href="/utstyr/bryllupsbil/registrer"
-          label="Lei ut bilen din til bryllup"
-        />
+        <div className="flex flex-wrap gap-3">
+          <Link className="primary" href="/utstyr/utleiere">
+            Se godkjente utleiere
+          </Link>
+          <Link className="secondary" href="/utstyr/utleiere/registrer">
+            Lei ut utstyr eller bil
+          </Link>
+        </div>
       </div>
       <RentalBrowser items={getAllRentalItems()} initialCategory={kategori} />
       <p className="text-sm text-stone-500">

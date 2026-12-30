@@ -156,6 +156,8 @@ export default function RequestWizard({
           if (timing.error) return warn(timing.error);
         }
         if (step === 1) {
+          if (kind === "rental" && !d.items?.trim())
+            return warn("Skriv hva dere vil leie og antall.");
           if (kind === "dj" && Number(d.play) * 60 > timing.work)
             return warn("Spilletiden må være innenfor arbeidstiden.");
           if (
@@ -225,7 +227,7 @@ export default function RequestWizard({
         </h3>
         {step === 0 && (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {(Object.keys(services) as Service[]).map((k) => (
                 <button
                   type="button"
@@ -245,9 +247,11 @@ export default function RequestWizard({
                       ? "Allerede åpen"
                       : k === "dj"
                         ? "Spilletid og utstyr"
-                        : k === "venue"
-                          ? "Kapasitet og fasiliteter"
-                          : "Foto, video og levering"}
+                        : k === "rental"
+                          ? "Utstyr og levering"
+                          : k === "venue"
+                            ? "Kapasitet og fasiliteter"
+                            : "Foto, video og levering"}
                   </small>
                 </button>
               ))}
@@ -312,11 +316,19 @@ export default function RequestWizard({
                 </>
               )}
               {!fixed &&
-                field("Ønsket arbeidstid (timer)", "hours", "number", true, {
-                  min: 0.25,
-                  max: 24,
-                  step: 0.25,
-                })}
+                field(
+                  kind === "rental"
+                    ? "Leietid (timer)"
+                    : "Ønsket arbeidstid (timer)",
+                  "hours",
+                  "number",
+                  true,
+                  {
+                    min: 0.25,
+                    max: 24,
+                    step: 0.25,
+                  },
+                )}
             </div>
             <div className="rounded-xl bg-gold-50 p-4 text-sm">
               {timing.time} · Slutt før start betyr neste dag. Ved fleksitid kan
@@ -327,6 +339,22 @@ export default function RequestWizard({
         {step === 1 && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
+              {kind === "rental" && (
+                <>
+                  {field(
+                    "Hva vil dere leie og hvor mange?",
+                    "items",
+                    "text",
+                    true,
+                    { placeholder: "F.eks. 1 fotoboks og 2 mikrofoner" },
+                  )}
+                  {select("Levering", "transport", [
+                    neutral,
+                    "Vi henter selv",
+                    "Leveres til lokalet",
+                  ])}
+                </>
+              )}
               {kind === "photographer" &&
                 select("Tjeneste", "media", [
                   "Kun foto",
@@ -368,6 +396,11 @@ export default function RequestWizard({
                     ])}
 
                     {field("Språk", "language")}
+                  </>
+                ) : kind === "rental" ? (
+                  <>
+                    {field("Adkomst til lokalet", "access")}
+                    {field("Ønsket retur", "returns")}
                   </>
                 ) : kind === "photographer" ? (
                   <>

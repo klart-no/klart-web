@@ -3,18 +3,20 @@ begin;
 do $test$
 declare
  owner_id_test uuid:=gen_random_uuid(); vendor uuid; winner uuid; profile_id uuid; chosen uuid;
- req uuid; legacy uuid; offer jsonb; receipt uuid; result jsonb; d date:=current_date+60;
+ req uuid; legacy uuid; offer jsonb; receipt uuid; result jsonb; d date:=current_date+60; service text;
 begin
+ foreach service in array array['dj','rental'] loop
+ owner_id_test:=gen_random_uuid();
  insert into auth.users(id,email,email_confirmed_at) values(owner_id_test,owner_id_test||'@example.invalid',now());
  insert into public.no_weddings(owner_id,couple,event_date) values(owner_id_test,'Test & Test',d);
  perform set_config('request.jwt.claim.sub',owner_id_test::text,true);
- result:=public.no_market_manage('publish',jsonb_build_object('kind','dj','day',d,'area','Stavanger','guests',100,'hours',6,'priority','Pris','needs','Lyd og lys','expires',d-2,'consent','yes'));
+ result:=public.no_market_manage('publish',jsonb_build_object('kind',service,'day',d,'area','Stavanger','guests',100,'hours',6,'priority','Pris','needs','Lyd og lys','expires',d-2,'consent','yes'));
  req:=(result->0->>'id')::uuid;
  for i in 1..2 loop
   vendor:=gen_random_uuid();profile_id:=gen_random_uuid();
   insert into auth.users(id,email,email_confirmed_at) values(vendor,vendor||'@example.invalid',now());
   insert into public.listings(id,owner_user_id,status,kind,name,region,slug,price_min,price_max,contact_email)
-   values(profile_id,vendor,'published','dj','Test','Rogaland',profile_id::text,10,100,'demo@example.invalid');
+   values(profile_id,vendor,'published',service::public.listing_kind,'Test','Rogaland',profile_id::text,10,100,'demo@example.invalid');
   perform set_config('request.jwt.claim.sub',vendor::text,true);
   offer:=jsonb_build_object('request',req,'listing',profile_id,'fixed',10000,'per',20,'included','Lyd','excluded','Ingen',
    'valid_until',d-2,'consent','yes','bookable','yes','start','18:00','finish','00:00','terms','Privat test',
@@ -37,7 +39,7 @@ begin
  vendor:=gen_random_uuid();profile_id:=gen_random_uuid();
  insert into auth.users(id,email,email_confirmed_at) values(vendor,vendor||'@example.invalid',now());
  insert into public.listings(id,owner_user_id,status,kind,name,region,slug,price_min,price_max,contact_email)
- values(profile_id,vendor,'published','dj','Test','Rogaland',profile_id::text,10,100,'demo@example.invalid');
+ values(profile_id,vendor,'published',service::public.listing_kind,'Test','Rogaland',profile_id::text,10,100,'demo@example.invalid');
  perform set_config('request.jwt.claim.sub',vendor::text,true);
  if exists(select from jsonb_array_elements(public.no_market_feed()->'requests') x where x->>'id'=req::text) then raise exception 'paused request visible';end if;
  begin
@@ -79,5 +81,8 @@ begin
    where b.id=receipt and b.stage='confirmed' and b.agreement->>'price'='12500')
   or not exists(select from public.no_requests where id=req and closed)
   or not exists(select from public.no_weddings where owner_id=owner_id_test and costs::text like '%12500%') then raise exception 'booking projection';end if;
+ if service='rental' and not exists(select from public.no_weddings w, jsonb_array_elements(w.costs) c
+    where w.owner_id=owner_id_test and c->>'kind'='rental' and c->>'name'='Utstyr') then raise exception 'rental budget';end if;
+ end loop;
 end $test$;
 rollback;

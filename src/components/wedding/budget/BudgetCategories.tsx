@@ -287,7 +287,9 @@ export default function BudgetCategories({
                 </div>
               )}
               {w.event_date &&
-                ["venue", "dj", "photographer"].includes(category(c)) &&
+                ["venue", "dj", "photographer", "rental"].includes(
+                  category(c),
+                ) &&
                 base > 0 && (
                   <details>
                     <summary className="cursor-pointer font-medium text-gold-800">

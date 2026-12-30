@@ -19,6 +19,14 @@ const defaults: Record<string, string[]> = {
     "Album",
     "Reise",
   ],
+  rental: [
+    "Utstyrsleie",
+    "Levering",
+    "Montering",
+    "Demontering",
+    "Henting",
+    "Veiledning",
+  ],
   venue: ["Bord og stoler", "Dekketøy", "Servering", "Vask", "Lydanlegg"],
 };
 export default function Inclusions({

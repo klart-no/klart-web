@@ -55,7 +55,7 @@ export async function Hub({
   let query = db
     .from("listings")
     .select(columns)
-    .in("kind", ["dj", "photographer"])
+    .in("kind", ["dj", "photographer", "rental"])
     .not("owner_user_id", "is", null)
     .order("updated_at", { ascending: false });
   if (!admin) query = query.eq("owner_user_id", user.id);

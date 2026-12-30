@@ -1,4 +1,4 @@
-import type { Kind } from "@/lib/supplier";
+import { type Kind, supplierTypes } from "../../lib/supplier.ts";
 
 export type Asset = { path: string; group: string; url?: string };
 export type Listing = {
@@ -46,13 +46,11 @@ export function tags(v: unknown) {
 }
 export function packages(v: unknown) {
   return Array.isArray(v)
-    ? v
-        .slice(0, 5)
-        .map((p) => ({
-          name: str(p?.name),
-          price: str(p?.price),
-          includes: str(p?.includes),
-        }))
+    ? v.slice(0, 5).map((p) => ({
+        name: str(p?.name),
+        price: str(p?.price),
+        includes: str(p?.includes),
+      }))
     : [];
 }
 export function link(v: unknown) {
@@ -65,7 +63,7 @@ export function link(v: unknown) {
     return null;
   }
 }
-export const section = (kind: Kind) => (kind === "dj" ? "/dj" : "/fotograf");
+export const section = (kind: Kind) => supplierTypes[kind].path;
 export function matches(
   row: Listing,
   s: {

@@ -21,7 +21,12 @@ export async function notifyDecision(
       .eq("status", approved ? "published" : "rejected")
       .single();
     if (error || !listing?.owner_user_id) return "mail-failed";
-    const kind = listing.kind === "dj" ? "DJ-profilen" : "Fotografprofilen";
+    const kind =
+      listing.kind === "rental"
+        ? "Utleieprofilen"
+        : listing.kind === "dj"
+          ? "DJ-profilen"
+          : "Fotografprofilen";
     const subject = kind + (approved ? " din er godkjent" : " din er avslått");
     return await deliver(
       "supplier",

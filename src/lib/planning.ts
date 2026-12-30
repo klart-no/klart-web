@@ -11,6 +11,7 @@ import {
 export const coreSuppliers = [
   "venue",
   "photographer",
+  "rental",
   "dj",
   "catering",
   "hair",
@@ -71,6 +72,7 @@ export function starterCosts(bookings: string[], venue: string): Cost[] {
         dj: "DJ",
         venue: "Lokale",
         photographer: "Fotograf",
+        rental: "Utstyr",
         catering: "Catering",
         hair: "Hårstylist",
         makeup: "Sminkør",

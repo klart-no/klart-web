@@ -4,7 +4,7 @@ export const metadata = { title: "Bli leverandør | NordicOccasions" };
 
 export default function Supplier() {
   return (
-    <section className="mx-auto max-w-4xl py-8">
+    <section className="mx-auto max-w-6xl py-8">
       <p className="text-xs font-semibold tracking-widest text-gold-700 uppercase">
         Gratis i lanseringsperioden · Ingen provisjon
       </p>
@@ -13,7 +13,7 @@ export default function Supplier() {
         Velg tjeneste for å komme i gang. Du kan lagre underveis og fortsette
         senere.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
           [
             "dj",
@@ -30,6 +30,13 @@ export default function Supplier() {
               minPortfolio +
               " porteføljebilder klare.",
             "Lag fotografprofil",
+          ],
+          [
+            "utstyr/utleiere",
+            "Utleie",
+            "3 steg",
+            "Legg inn utstyr og pris per arrangement. Bilder og video er valgfritt.",
+            "Lag utleieprofil",
           ],
         ].map(([path, name, steps, description, cta]) => (
           <Link

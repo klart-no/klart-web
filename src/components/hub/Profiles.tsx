@@ -49,6 +49,11 @@ export function Profiles({
               ? "Fortsett fotografutkast"
               : "Ny fotografprofil"}
           </Link>
+          <Link href="/utstyr/utleiere/registrer">
+            {drafts.includes("rental")
+              ? "Fortsett utleieutkast"
+              : "Ny utleieprofil"}
+          </Link>
         </nav>
       )}
 
@@ -56,7 +61,7 @@ export function Profiles({
         <p>
           {admin
             ? "Ingen leverandørprofiler å vise."
-            : "Velg DJ eller fotograf ovenfor for å registrere din første profil. Du kan følge godkjenningen her."}
+            : "Velg en tjeneste ovenfor for å registrere din første profil. Du kan følge godkjenningen her."}
         </p>
       )}
       {rows.map((r) => {
@@ -77,7 +82,12 @@ export function Profiles({
             key={r.id}
           >
             <p className="text-sm text-gold-700">
-              {r.kind === "dj" ? "DJ" : "Fotograf"} · {status[r.status]} ·{" "}
+              {r.kind === "rental"
+                ? "Utleie"
+                : r.kind === "dj"
+                  ? "DJ"
+                  : "Fotograf"}{" "}
+              · {status[r.status]} ·{" "}
               {new Date(r.updated_at).toLocaleDateString("nb-NO")}
             </p>
             <h2 className="break-words text-3xl">{r.name}</h2>

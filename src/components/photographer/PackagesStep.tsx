@@ -11,7 +11,9 @@ const EXAMPLES = [
   { name: "Hel dag", includes: "10 timer, 700 bilder" },
 ];
 
-export default function PackagesStep() {
+export default function PackagesStep({
+  rental = false,
+}: { rental?: boolean } = {}) {
   const defaults = useDraftDefaults();
   const [count, setCount] = useState(() =>
     Math.max(
@@ -34,7 +36,7 @@ export default function PackagesStep() {
             Pakke {i + 1}
             <input
               name={`package-${i}-name`}
-              placeholder={EXAMPLES[i]?.name ?? "Navn"}
+              placeholder={(rental ? "Fotoboks" : EXAMPLES[i]?.name) ?? "Navn"}
               className={fieldClass}
             />
           </label>
@@ -42,7 +44,11 @@ export default function PackagesStep() {
             Inkluderer
             <input
               name={`package-${i}-includes`}
-              placeholder={EXAMPLES[i]?.includes ?? "Timer, antall bilder"}
+              placeholder={
+                (rental
+                  ? "4 timer, levering og rigging"
+                  : EXAMPLES[i]?.includes) ?? "Timer, antall bilder"
+              }
               className={fieldClass}
             />
           </label>
