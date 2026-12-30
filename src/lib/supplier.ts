@@ -12,7 +12,12 @@ export const types: Record<string, string> = {
   "video/quicktime": "mov",
   "video/webm": "webm",
 };
-export type Kind = "dj" | "photographer";
+export const supplierTypes = {
+  dj: { label: "DJ", slug: "dj", path: "/dj" },
+  photographer: { label: "Fotograf", slug: "fotograf", path: "/fotograf" },
+  rental: { label: "Utleie", slug: "utleie", path: "/utstyr/utleiere" },
+} as const;
+export type Kind = keyof typeof supplierTypes;
 /**
  * The only free-text form fields that are stored in a profile's `details`.
  * A field must be listed here to be saved; anything else in the form is dropped.
@@ -47,7 +52,7 @@ export function pickDetails(data: FormData) {
   );
 }
 export function media(form: HTMLFormElement, kind: Kind, kept: string[] = []) {
-  const limits = kind === "dj" ? [1, 10, 3] : [1, 150, 6];
+  const limits = kind !== "photographer" ? [1, 10, 3] : [1, 150, 6];
   return Array.from(
     form.querySelectorAll<HTMLInputElement>("input[type=file]"),
   ).flatMap((input, i) => {
@@ -86,7 +91,7 @@ export function profile(form: HTMLFormElement, kind: Kind) {
     price: value("package-" + i + "-price"),
   })).filter((p) => p.name || p.includes || p.price);
   if (
-    kind === "photographer" &&
+    kind !== "dj" &&
     (!packages.length || packages.some((p) => !p.name || !p.price))
   )
     throw new DisplayError(

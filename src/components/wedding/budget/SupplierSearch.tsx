@@ -4,6 +4,7 @@ import { services, type Service } from "@/components/market/shared";
 import { useSaved } from "@/components/venues/Saved";
 import { getAllDjs } from "@/lib/djs";
 import { formatDate, formatNok as nok } from "@/lib/format";
+import { getAllRentalItems } from "@/lib/rentals";
 import { getAllPhotographers } from "@/lib/photographers";
 import { createClient } from "@/lib/supabase/client";
 import { getAllVenues } from "@/lib/venues";
@@ -33,6 +34,20 @@ export default function SupplierSearch({
     list([]);
     setNotice("Henter leverandører …");
     if (demo) {
+      if (kind === "rental") {
+        list(
+          getAllRentalItems()
+            .slice(0, 12)
+            .map((item) => ({
+              kind,
+              name: item.name,
+              source: "Eksempelprodukt",
+              notes: "Eksempelpris " + nok(item.price),
+            })),
+        );
+        setNotice("Demo · eksempelprodukter og priser");
+        return;
+      }
       const items =
         kind === "venue"
           ? getAllVenues()
@@ -122,7 +137,7 @@ export default function SupplierSearch({
           </section>
         )}
         <h2 className="text-2xl">Finn selv</h2>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {(Object.keys(services) as Service[]).map((k) => (
             <section key={k} className="space-y-3 rounded-2xl bg-stone-50 p-4">
               <h3 className="text-2xl">{services[k]}</h3>
@@ -136,6 +151,7 @@ export default function SupplierSearch({
                 href={
                   {
                     dj: "/dj",
+                    rental: "/utstyr/utleiere",
                     photographer: "/fotograf",
                     venue: "/selskapslokaler",
                   }[k] +

@@ -1,6 +1,11 @@
 import type { Details, Line } from "@/lib/market";
 import { formatDate, formatNok } from "@/lib/format";
-export const services = { dj: "DJ", photographer: "Fotograf", venue: "Lokale" };
+export const services = {
+  dj: "DJ",
+  photographer: "Fotograf",
+  rental: "Utstyr",
+  venue: "Lokale",
+};
 export type Service = keyof typeof services;
 export type Brief = {
   details?: Details;

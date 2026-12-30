@@ -203,13 +203,14 @@ export function Editor({ row: r }: { row: Listing }) {
           </select>
         </label>
         <label>
-          {dj ? "Sjangre" : "Stiler"} (bruk komma)
+          {dj ? "Sjangre" : r.kind === "rental" ? "Utstyr" : "Stiler"} (bruk
+          komma)
           <input
             name="tags"
             defaultValue={tags(dj ? d.genres : d.styles).join(", ")}
           />
         </label>
-        {!dj && (
+        {r.kind === "photographer" && (
           <label>
             Tjeneste
             <select name="service" defaultValue={str(d.service)}>
@@ -221,7 +222,11 @@ export function Editor({ row: r }: { row: Listing }) {
         )}
         {Object.entries({ ...fields, ...links })
           .filter(([k]) =>
-            dj ? ["travel", "videoLink"].includes(k) : k !== "videoLink",
+            r.kind === "rental"
+              ? ["travel", "website", "instagram"].includes(k)
+              : dj
+                ? ["travel", "videoLink"].includes(k)
+                : k !== "videoLink",
           )
           .map(([k, t]) => (
             <label key={k}>
@@ -322,7 +327,9 @@ export function Editor({ row: r }: { row: Listing }) {
       </label>
       <label>
         Flere bilder{" "}
-        {dj ? "(maks 10 totalt)" : "(" + minPortfolio + "–150 totalt)"}
+        {r.kind !== "photographer"
+          ? "(maks 10 totalt)"
+          : "(" + minPortfolio + "–150 totalt)"}
         <input type="file" accept="image/*" multiple />
       </label>
       <label>

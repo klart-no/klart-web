@@ -359,7 +359,8 @@ function BidForm({
     [per, rate] = useState("0"),
     [busy, wait] = useState(false),
     [error, show] = useState("");
-  const bookable = job.kind === "dj" || job.kind === "photographer";
+  const bookable =
+    job.kind === "dj" || job.kind === "photographer" || job.kind === "rental";
   const times = job.details?.time.match(/(\d{2}:\d{2})–(\d{2}:\d{2})/);
   const total = Number(fixed) + job.guests * Number(per);
   return (

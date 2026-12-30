@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import ReviewSummary, { summarize, type ReviewGroup } from "./ReviewSummary";
 import ProgressBar from "./ProgressBar";
 import { createClient } from "@/lib/supabase/client";
-import { type Kind, media, profile } from "@/lib/supplier";
+import { type Kind, supplierTypes, media, profile } from "@/lib/supplier";
 import { DraftDefaults, useRegistrationDraft } from "./Draft";
 import StepAccount from "./StepAccount";
 import { submit } from "./submit";
@@ -43,7 +43,11 @@ export default function SignupWizard({
     return (
       <>
         <h1 className="mb-6 text-4xl">
-          {kind === "dj" ? "DJ-profil" : "Fotografprofil"}
+          {kind === "rental"
+            ? "Utleieprofil"
+            : kind === "dj"
+              ? "DJ-profil"
+              : "Fotografprofil"}
         </h1>
         <StepAccount />
       </>
@@ -218,8 +222,7 @@ function Registration({
         >
           <div>
             <p className="text-sm font-medium text-gold-700">
-              {kind === "dj" ? "DJ" : "Fotograf"} · Steg {index + 1} av{" "}
-              {steps.length}
+              {supplierTypes[kind].label} · Steg {index + 1} av {steps.length}
             </p>
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl">
               {steps[index].title}

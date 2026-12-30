@@ -44,6 +44,13 @@ export default function Onboarding({
                 : "Opprett DJ-profil"}
             </Link>
           )}
+          {(!drafts.length || drafts.includes("rental")) && (
+            <Link className="primary" href="/utstyr/utleiere/registrer">
+              {drafts.includes("rental")
+                ? "Fortsett utleieutkast"
+                : "Opprett utleieprofil"}
+            </Link>
+          )}
           {(!drafts.length || drafts.includes("photographer")) && (
             <Link className="primary" href="/fotograf/registrer">
               {drafts.includes("photographer")

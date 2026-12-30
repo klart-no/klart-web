@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   media,
   minPortfolio,
+  supplierTypes,
   profile,
   bucket,
   types,
@@ -88,7 +89,7 @@ export async function submit(
           id,
           owner_user_id: owner,
           status: "draft",
-          slug: (kind === "dj" ? "dj" : "fotograf") + "-" + id,
+          slug: supplierTypes[kind].slug + "-" + id,
         });
   if (draft && (await draft.select("id").single()).error)
     throw new DisplayError(

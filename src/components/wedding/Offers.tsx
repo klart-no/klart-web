@@ -184,6 +184,7 @@ export default function Offers({ costs, n }: { costs: Cost[]; n: number }) {
       "venue",
       "dj",
       "photographer",
+      "rental",
       "food",
       "drinks",
       "catering",

@@ -39,6 +39,15 @@ export function options(service: string, media: string) {
       "Mulighet for overtid",
       "Erfaring med flerkulturelle bryllup",
     ];
+  if (service === "rental")
+    return [
+      "Montering",
+      "Demontering",
+      "Henting etter festen",
+      "Teknisk hjelp",
+      "Rekvisitter",
+      "Ekstra leietid",
+    ];
   if (service === "venue")
     return [
       "Eksklusiv bruk",
@@ -154,6 +163,11 @@ export function project(service: string, d: Draft): Details {
     fact("Spilleøkter", "sets");
     fact("Musikk og tradisjoner", "genres");
     fact("Språk", "language");
+  } else if (service === "rental") {
+    fact("Utstyr og antall", "items", true);
+    fact("Levering", "transport", true);
+    fact("Adkomst", "access");
+    fact("Retur", "returns");
   } else if (service === "photographer") {
     fact("Tjeneste", "media", true);
     fact("Antall fotografer", "staff", true);

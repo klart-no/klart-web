@@ -292,3 +292,23 @@ test("changing supplier columns preserves legacy notes and leaves saved rows int
   ]);
   assert.deepEqual(rows["18:15"], ["A", "B", "C", "Tale"]);
 });
+test("rental requests carry equipment, quantities and delivery without unrelated service fields", () => {
+  const d = project("rental", {
+    mode: "Fast tidspunkt",
+    start: "18:00",
+    end: "01:00",
+    items: "1 fotoboks og 2 mikrofoner",
+    transport: "Leveres til lokalet",
+    access: "Trapp",
+    returns: "Kl. 01",
+    Montering: "wish",
+    seats: "500",
+    genres: "Jazz",
+  });
+  assert.deepEqual(d.requirements.slice(1), [
+    { name: "Utstyr og antall · 1 fotoboks og 2 mikrofoner", level: "must" },
+    { name: "Levering · Leveres til lokalet", level: "must" },
+    { name: "Montering", level: "wish" },
+  ]);
+  assert.deepEqual(d.facts, ["Adkomst · Trapp", "Retur · Kl. 01"]);
+});
