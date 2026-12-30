@@ -1,30 +1,29 @@
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";
-import { formatDate } from "@/lib/format";
-import GuestFields, { readGuestFields } from "./GuestFields";
 
-type Method = "qr" | "manual";
+import GuestFields, { readGuestFields } from "./GuestFields";
 
 // "Legg til gjest": either a personal QR code from us, or a guest the couple
 // invited themselves (paper, SMS, phone) whose reply they register by hand.
 export default function NewGuestForm({
-  deadline,
+  invite,
   busy,
   onAdd,
 }: {
-  deadline: string;
+  invite: () => void;
   busy: boolean;
-  /** Returns true when saved. openCard says whether to show the QR code afterwards. */
-  onAdd: (guest: Guest, openCard: boolean) => Promise<boolean>;
+  onAdd: (guest: Guest) => Promise<boolean>;
 }) {
-  const [method, setMethod] = useState<Method>("qr");
+  const [manual, setManual] = useState(false);
+  const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
   const [formKey, setFormKey] = useState(0);
-  const manual = method === "manual";
+
   return (
     <form
       key={formKey}
-      className="panel grid gap-4 lg:order-last"
+      className="panel grid min-w-0 gap-4 lg:order-last"
+      onChange={() => setSaved("")}
       onSubmit={async (e) => {
         e.preventDefault();
         const fields = readGuestFields(e.currentTarget);
@@ -40,40 +39,46 @@ export default function NewGuestForm({
           id: crypto.randomUUID(),
           token: crypto.randomUUID(),
         };
-        if (await onAdd(guest, !manual)) setFormKey(formKey + 1);
+        if (await onAdd(guest)) {
+          setSaved(guest.guest_name);
+          setManual(false);
+          setFormKey(formKey + 1);
+        }
       }}
     >
-      <h2 className="text-2xl">Legg til gjest</h2>
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 font-medium">Hvordan inviterer dere?</legend>
-        {(
-          [
-            ["qr", "Personlig lenke, SMS, e-post eller QR-kode"],
-            ["manual", "Vi har invitert selv (papir, SMS, telefon)"],
-          ] as const
-        ).map(([value, label]) => (
-          <label key={value} className="choice">
-            <input
-              type="radio"
-              name="method"
-              className="size-4 accent-navy-800"
-              checked={method === value}
-              onChange={() => setMethod(value)}
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
-      <GuestFields showReply={manual} showNote={manual} />
+      {saved && (
+        <div role="status" className="rounded-xl bg-stone-50 p-3 text-sm">
+          {saved} er lagt til i gjestelisten.{" "}
+          <button type="button" className="minor" onClick={invite}>
+            Velg gjester til SMS →
+          </button>
+        </div>
+      )}
+      <GuestFields showReply={manual} showNote={manual}>
+        <label className="choice text-sm">
+          <input
+            type="checkbox"
+            checked={manual}
+            onChange={(e) => setManual(e.target.checked)}
+          />
+          Vi har allerede sendt invitasjonen selv
+        </label>
+      </GuestFields>
+      {manual && (
+        <p className="text-sm">
+          Registrer svaret ovenfor, eller la det stå på «Venter på svar».
+        </p>
+      )}
       <button className="primary" disabled={busy}>
-        {manual || !deadline ? "Legg til gjest" : "Lag personlig QR-kode"}
+        Legg til gjest
       </button>
       {error && <p role="alert">{error}</p>}
-      <p className="text-sm text-stone-600">
-        {manual
-          ? "Gjesten kommer med i gjestelisten, budsjettet og bordplanen. Dere kan endre svaret senere, og lage QR-kode om dere vil."
-          : `Svarfrist ${formatDate(deadline)}. Svar oppdateres hvert 15. sekund.`}
-      </p>
+      {!manual && (
+        <p className="text-sm text-stone-600">
+          Ingen SMS sendes når dere lagrer. Lenke og QR-kode finner dere i
+          gjestelisten.
+        </p>
+      )}
     </form>
   );
 }
