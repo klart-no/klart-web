@@ -16,7 +16,8 @@ export type Kind = "dj" | "photographer";
 /**
  * The only free-text form fields that are stored in a profile's `details`.
  * A field must be listed here to be saved; anything else in the form is dropped.
- * Add a name here when you add an input to a wizard step.
+ * Add a name here when you add an input to a wizard step, and add it to text_keys in
+ * no_supplier_details_valid with a new migration. The database refuses unknown keys.
  */
 export const detailKeys = [
   "travel",
