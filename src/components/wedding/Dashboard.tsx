@@ -3,7 +3,8 @@ import { totalsFor } from "@/lib/budget";
 
 import { formatDate, formatNok } from "@/lib/format";
 import { type PlannerPage } from "@/lib/plannerPages";
-import { today, type Guest, type Wedding } from "@/lib/wedding";
+import OverviewAlerts from "./OverviewAlerts";
+import type { Guest, Wedding } from "@/lib/wedding";
 import Link from "next/link";
 import type { weddingProgress } from "./weddingProgress";
 export default function Dashboard({
@@ -218,46 +219,22 @@ export default function Dashboard({
           ))}
         </div>
         <div className="grid gap-5 border-t border-stone-100 pt-5 sm:grid-cols-2">
-          <div>
-            <h3 className="mb-3 text-xl">Varsler og frister</h3>
-            <button
-              className="block text-left text-sm text-gold-800"
-              onClick={() => go("checklist")}
-            >
-              {dueSoon.length} oppgaver forfalt eller med frist innen en uke →
-            </button>
-            {dueSoon.slice(0, 3).map(({ task, index }) => (
-              <p className="mt-2 text-sm" key={index}>
-                {task.name} ·{" "}
-                <span
-                  className={
-                    task.due! < today() ? "text-red-800" : "text-stone-600"
-                  }
-                >
-                  {formatDate(task.due!)}
-                </span>
-              </p>
-            ))}
-            {w.deadline && (
-              <p className="mt-3 text-sm">
-                Svarfrist · {formatDate(w.deadline)}
-              </p>
-            )}
-            {!!unseated && (
-              <p className="mt-2 text-sm">
-                {unseated} gjester trenger plass. Kontroller endrede svar før
-                servering.
-              </p>
-            )}
-          </div>
+          <OverviewAlerts
+            {...{ dueSoon, unseated, go }}
+            deadline={w.deadline}
+          />
           <div>
             <h3 className="mb-3 text-xl">Siste aktivitet</h3>
             {activity.length ? (
               activity.map((a, i) => (
-                <p key={i} className="mb-2 text-sm">
+                <p
+                  key={i}
+                  className="border-b border-stone-200 py-3 text-sm last:border-0"
+                >
                   {a.text}{" "}
-                  <span className="text-stone-500">
-                    · {formatDate(a.time.slice(0, 10))}
+                  <span className="block text-xs text-stone-500">
+                    {" "}
+                    {formatDate(a.time.slice(0, 10))}
                   </span>
                 </p>
               ))

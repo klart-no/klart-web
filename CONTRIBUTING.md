@@ -26,7 +26,7 @@ GitHub Actions runs lint, the type check and the unit tests on every pull reques
 
 Dependabot opens pull requests when a package has a new version. Changes to `package.json`, `package-lock.json` and the Dependabot settings need a review from a code owner (`.github/CODEOWNERS`). Small updates with green checks can be merged; a major version of `next`, `typescript`, `eslint` or `@types/node` is its own piece of work: update it on its own branch, run the build and click through the site in a browser first.
 
-Add tests for new logic. Put new test files in the `test` script in `package.json`, or they will not run. Format only the files you changed (`npx prettier --write <file>`); do not run the formatter over the whole tree, it creates unrelated diffs.
+Add tests for new logic. Name new test files `tests/<topic>.test.ts`; `npm test` runs every file that matches `tests/**/*.test.ts`, so nothing needs registering. Format only the files you changed (`npx prettier --write <file>`); do not run the formatter over the whole tree, it creates unrelated diffs.
 
 ## Pull requests
 
