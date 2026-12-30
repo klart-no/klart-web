@@ -42,9 +42,9 @@ begin
  if not ok then raise exception 'missing consent accepted'; end if;
 
  ok:=false; begin
-  update public.listings set details=jsonb_build_object('consent_at',now(),'media',media-20),status='pending' where id=ph;
+  update public.listings set details=jsonb_build_object('consent_at',now(),'media',(select jsonb_agg(x) from jsonb_array_elements(media) with ordinality t(x,i) where i<=5)),status='pending' where id=ph;
  exception when others then ok:=sqlerrm like 'incomplete submission%'; end;
- if not ok then raise exception '19 gallery images accepted'; end if;
+ if not ok then raise exception '4 gallery images accepted'; end if;
 
  ok:=false; begin
   update public.listings set details=jsonb_build_object('consent_at',now(),'media','[]'::jsonb),status='pending' where id=ph;
@@ -93,8 +93,9 @@ begin
  -- Drafts can still be saved with incomplete data.
  update public.listings set details=jsonb_build_object('travel','Oslo') where id=ph;
 
- -- A complete photographer profile is accepted.
- update public.listings set details=jsonb_build_object('consent_at',now(),'media',media),status='pending' where id=ph;
+ -- A complete photographer profile is accepted, with exactly the minimum of
+ -- 5 gallery images (one profile image and five gallery images).
+ update public.listings set details=jsonb_build_object('consent_at',now(),'media',(select jsonb_agg(x) from jsonb_array_elements(media) with ordinality t(x,i) where i<=6)),status='pending' where id=ph;
  if (select status from public.listings where id=ph)<>'pending' then raise exception 'complete profile not submitted'; end if;
 
  -- DJ: media limits are lower and nothing is required.
