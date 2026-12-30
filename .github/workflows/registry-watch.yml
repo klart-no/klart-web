@@ -1,0 +1,41 @@
+name: Address registry watch
+
+# The calendar-link downloader refuses private and reserved addresses. This job
+# re-downloads IANA's registries once a month and fails when they have changed
+# or when our check no longer refuses everything it should. A failure means:
+# run `npm run registry:refresh`, run `npm test`, add any missing range to
+# src/lib/ical/fetchFeed.ts, and commit the new tests/fixtures file.
+
+on:
+  schedule:
+    - cron: "17 6 1 * *" # 06:17 UTC on the 1st of each month
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    name: Compare with IANA
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download the current registries
+        run: npm run registry:refresh
+
+      - name: Does our check still refuse everything it should?
+        run: npm test
+
+      - name: Has the registry changed since the saved copy?
+        run: |
+          git diff --exit-code -I '"fetched"' -- tests/fixtures \
+            || { echo "::error::IANA changed. Run npm run registry:refresh, then npm test, and commit."; exit 1; }
