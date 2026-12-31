@@ -52,24 +52,33 @@ export default function Onboarding({
             max={100}
             aria-label={"Profil for " + supplierTypes[kind].label}
           />
-          <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            {steps.map((step) => (
-              <li
-                key={step.title}
-                className={step.done ? "text-green-800" : "text-navy-900"}
-              >
-                <span aria-hidden="true">{step.done ? "✓ " : "○ "}</span>
-                <span className="sr-only">
-                  {step.done ? "Fullført. " : "Gjenstår. "}
-                </span>
-                {step.title}
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm text-stone-600">
-            Du kan legge til en beskrivelse. Velg eventuelle filer på nytt når
-            du skal sende inn.
+          <p>
+            Neste steg ·{" "}
+            <strong>{steps.find((step) => !step.done)?.title}</strong>
           </p>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-gold-700">
+              Vis alle steg
+            </summary>
+            <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+              {steps.map((step) => (
+                <li
+                  key={step.title}
+                  className={step.done ? "text-green-800" : "text-navy-900"}
+                >
+                  <span aria-hidden="true">{step.done ? "✓ " : "○ "}</span>
+                  <span className="sr-only">
+                    {step.done ? "Fullført. " : "Gjenstår. "}
+                  </span>
+                  {step.title}
+                </li>
+              ))}
+            </ul>
+            <p className="text-sm text-stone-600">
+              Du kan legge til en beskrivelse. Velg eventuelle filer på nytt når
+              du skal sende inn.
+            </p>
+          </details>
           <Link href={editorPath(kind)} className="primary inline-block">
             Fullfør{" "}
             {kind === "dj"

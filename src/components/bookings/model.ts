@@ -60,6 +60,12 @@ export type Act = (
   payload?: Record<string, string>,
 ) => Promise<boolean>;
 export const unread = (t: Thread) => t.events.some((e) => e.unread);
+export const needsReply = (t: Thread) =>
+  t.stage === "inquiry" || t.stage === "requested";
+export const needsAttention = (t: Thread) =>
+  needsReply(t) ||
+  unread(t) ||
+  (t.stage === "cancel_pending" && !t.myCancellation);
 export const changed = (t: Thread) =>
   !!t.agreement && JSON.stringify(t.agreement) !== JSON.stringify(t.proposal);
 export const reserved = (t: Thread) =>

@@ -15,11 +15,16 @@ export function Breakdown({ requirements }: { requirements: Requirement[] }) {
   const [states, set] = useState<Record<number, string>>({});
   return (
     <div className="space-y-3">
-      <h4 className="text-xl">Bekreft leveransen</h4>
-      <p className="text-sm">
-        Svar på hvert punkt. Prisen for et tillegg er et engangsbeløp inkl.
-        avgifter utenom grunnprisen. Ikke før samme tillegg to ganger.
-      </p>
+      {requirements.length > 0 && (
+        <>
+          {" "}
+          <h4 className="text-xl">Bekreft leveransen</h4>
+          <p className="text-sm">
+            Angi engangsbeløp inkl. avgifter for tillegg. Ikke før samme tillegg
+            to ganger.
+          </p>
+        </>
+      )}
       {requirements.length > 1 && (
         <button
           type="button"

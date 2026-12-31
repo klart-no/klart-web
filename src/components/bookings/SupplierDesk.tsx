@@ -9,20 +9,22 @@ import Onboarding, { type Summary } from "./Onboarding";
 import { Metrics } from "./Metrics";
 import { Threads } from "./Inbox";
 import { useInbox } from "./useInbox";
-import { upcomingBookings, reserved, unread, type Thread } from "./model";
+import {
+  needsReply,
+  needsAttention,
+  upcomingBookings,
+  reserved,
+  unread,
+  type Thread,
+} from "./model";
 const Market = dynamic(() => import("../market/Supplier"));
 import DeskNavigation, { type Section } from "./DeskNavigation";
 function visible(page: Section, r: Thread) {
   switch (page) {
     case "Oversikt":
-      return (
-        unread(r) ||
-        r.stage === "requested" ||
-        r.stage === "inquiry" ||
-        (r.stage === "cancel_pending" && !r.myCancellation)
-      );
+      return needsAttention(r);
     case "Forespørsler":
-      return r.stage === "inquiry" || r.stage === "requested";
+      return needsReply(r);
     case "Mine tilbud":
       return !!r.proposal;
     case "Bookinger":
@@ -49,6 +51,7 @@ export default function SupplierDesk({
   sent: number | null;
 }) {
   const router = useRouter();
+  const [revision, update] = useState(0);
   const [page, setPage] = useState<Section>("Oversikt");
   const { rows, refresh, loaded, error, email, preference } = useInbox(true);
   function select(next: Section) {
@@ -63,31 +66,28 @@ export default function SupplierDesk({
   const active = published || rows.length > 0;
   return (
     <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
-      <DeskNavigation page={page} select={select} unread={count} />
+      <DeskNavigation
+        active={active}
+        page={page}
+        select={select}
+        unread={count}
+      />
       <section className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-3xl">{page}</h2>
-          <div className="flex gap-2">
-            {" "}
-            {page === "Oversikt" && published && (
-              <button className="minor" onClick={() => select("Min profil")}>
-                Administrer profil
-              </button>
-            )}
-            <button
-              className="minor"
-              onClick={() => {
-                router.refresh();
-                void refresh();
-              }}
-            >
-              Oppdater
-            </button>
-          </div>
+          <button
+            className="minor"
+            onClick={() => {
+              router.refresh();
+              update((n) => n + 1);
+              void refresh();
+            }}
+          >
+            Oppdater
+          </button>
         </div>
         <p className="text-sm text-stone-600">
-          Privat test · Varsler i innboksen. Ingen bindende avtaler eller
-          betaling.
+          Testmodus · Ingen betaling eller bindende avtaler.
         </p>
         {(page === "Oversikt" || page === "Mine tilbud") && (
           <OfferNotices key={page} history={page === "Mine tilbud"} />
@@ -99,57 +99,53 @@ export default function SupplierDesk({
         {((page === "Oversikt" && active) || page === "Statistikk") &&
           loaded && (
             <Metrics
+              overview={page === "Oversikt"}
               rows={rows}
               opportunities={opportunities}
               sent={sent}
               select={select}
             />
           )}
-        {page === "Oversikt" && active && (
+        {page === "Oversikt" && loaded && active && (
           <>
-            {loaded && (
+            {!list.length && !nextBooking && opportunities === 0 && (
+              <div className="panel flex flex-wrap items-center justify-between gap-3">
+                <p>Ingen oppdrag å følge opp nå.</p>
+                <button
+                  className="secondary"
+                  onClick={() => select("Kalender")}
+                >
+                  Sjekk ledige datoer
+                </button>
+              </div>
+            )}
+            {list.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="text-xl">Til oppfølging · {list.length}</h3>
+                <Threads rows={list} seller refresh={refresh} />
+              </section>
+            )}
+            {nextBooking && (
               <div className="panel flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-xl">Neste booking</h3>
-                  {nextBooking ? (
-                    <p className="break-words">
-                      {formatDate(nextBooking.day)}
-                      {nextBooking.agreement?.start &&
-                        " kl. " + nextBooking.agreement.start}{" "}
-                      · {nextBooking.name}
-                      {nextBooking.stage === "cancel_pending" &&
-                        " · Avbestilling foreslått"}
-                    </p>
-                  ) : (
-                    <p className="text-stone-600">Ingen kommende bookinger.</p>
-                  )}
+                  <p className="break-words">
+                    {formatDate(nextBooking.day)}
+                    {nextBooking.agreement?.start &&
+                      " kl. " + nextBooking.agreement.start}{" "}
+                    · {nextBooking.name}
+                    {nextBooking.stage === "cancel_pending" &&
+                      " · Avbestilling foreslått"}
+                  </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {!nextBooking && published && (
-                    <button
-                      className="primary"
-                      onClick={() => select("Ledige oppdrag")}
-                    >
-                      Finn oppdrag
-                    </button>
-                  )}
-                  <button
-                    className="secondary"
-                    onClick={() => select("Kalender")}
-                  >
-                    Åpne kalender
-                  </button>
-                </div>
+                <button
+                  className="secondary"
+                  onClick={() => select("Kalender")}
+                >
+                  Åpne kalender
+                </button>
               </div>
             )}
-            {loaded &&
-              (list.length ? (
-                <h3 className="text-xl">Til oppfølging · {list.length}</h3>
-              ) : (
-                <p className="text-stone-600">
-                  Ingen nye meldinger eller forespørsler å følge opp.
-                </p>
-              ))}
           </>
         )}
         {page === "Min profil" && children}
@@ -178,7 +174,6 @@ export default function SupplierDesk({
           <p>Private vurderinger fra brudepar etter bryllupsdatoen.</p>
         )}
         {[
-          "Oversikt",
           "Forespørsler",
           "Mine tilbud",
           "Bookinger",
@@ -186,11 +181,14 @@ export default function SupplierDesk({
           "Anmeldelser",
         ].includes(page) &&
           loaded &&
-          (!["Oversikt", "Mine tilbud"].includes(page) || list.length > 0) && (
+          (page !== "Mine tilbud" || list.length > 0) && (
             <Threads rows={list} seller refresh={refresh} />
           )}
         {(page === "Ledige oppdrag" || page === "Mine tilbud") && (
-          <Market key={page} initiallySent={page === "Mine tilbud"} />
+          <Market
+            key={page}
+            desk={{ revision, sent: page === "Mine tilbud", select }}
+          />
         )}
       </section>
     </div>
