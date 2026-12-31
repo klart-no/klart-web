@@ -1,31 +1,41 @@
+import Image from "next/image";
 import Link from "next/link";
-import { navigation } from "@/config/navigation";
 
-// Kortene på forsiden – én per kategori i menyen.
-export default function CategoryGrid() {
+type Card = { label: string; href: string; image: string; hint: string };
+export default function CategoryGrid({ cards }: { cards: Card[] }) {
+  const five = cards.length === 5;
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      {navigation
-        .filter(
-          (item) => !["/selskapslokaler", "/bryllupskort"].includes(item.href),
-        )
-        .map((item) => (
-          <Link
-            key={item.href}
-            href={item.children ? item.children[0].href : item.href}
-            className="group flex flex-col rounded-2xl border border-transparent bg-white p-6 shadow-sm transition hover:border-gold-300 hover:shadow-md"
-          >
-            <h2 className="text-2xl font-semibold group-hover:text-gold-700">
-              {item.label}
-            </h2>
-            <p className="mt-2 grow text-sm text-stone-500">
-              {item.description}
-            </p>
-            <span className="mt-8 inline-block text-sm font-medium text-gold-700">
-              Utforsk →
-            </span>
-          </Link>
-        ))}
+    <div
+      className={
+        "grid grid-cols-2 gap-3 sm:gap-4 " +
+        (five ? "lg:grid-cols-5" : "md:grid-cols-4")
+      }
+    >
+      {cards.map(({ label, href, image, hint }) => (
+        <Link
+          key={label}
+          href={href}
+          className={
+            "group relative isolate flex min-h-40 flex-col justify-end overflow-hidden rounded-2xl bg-navy-900 p-4 text-white sm:p-5 lg:aspect-[5/4] " +
+            (five ? "last:col-span-2 lg:last:col-span-1" : "")
+          }
+        >
+          <Image
+            unoptimized
+            fill
+            src={"/home/" + image + ".webp"}
+            alt=""
+            className="-z-20 object-cover transition-transform duration-500 motion-safe:group-hover:scale-105"
+          />
+          <div className="absolute inset-0 -z-10 bg-linear-to-t from-navy-950/95 via-navy-950/30 to-transparent" />
+          <span className="font-serif text-xl leading-tight sm:text-2xl xl:text-3xl">
+            {label}
+          </span>
+          <span className="mt-2 text-sm font-medium text-gold-100">
+            {hint} →
+          </span>
+        </Link>
+      ))}
     </div>
   );
 }

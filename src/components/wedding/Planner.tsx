@@ -69,6 +69,18 @@ export default function Planner({ configured }: { configured: boolean }) {
     />
   );
 }
+// The public demo never creates a database client or changes a signed-in session.
+export function PlannerDemo() {
+  return (
+    <Session
+      db={null}
+      owner="demo"
+      setOwner={() => window.location.assign("/mitt-bryllup")}
+      recover={false}
+      recovery={() => {}}
+    />
+  );
+}
 function Session({
   db,
   owner,

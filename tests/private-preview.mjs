@@ -16,6 +16,8 @@ test("Private pages and APIs require a valid preview session", async () => {
   for (const path of [
     "/",
     "/logo.png",
+    "/mitt-bryllup?demo=1",
+    "/home/plan.webp",
     "/selskapslokaler/fjordlaavet",
     "/admin/utleie/ny",
     "/api/befaring",

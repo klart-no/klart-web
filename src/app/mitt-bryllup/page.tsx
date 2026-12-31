@@ -1,5 +1,5 @@
 import { issue } from "@/lib/diagnostics";
-import Planner from "@/components/wedding/Planner";
+import Planner, { PlannerDemo } from "@/components/wedding/Planner";
 import { createAdminClient } from "@/lib/supabase/admin";
 export const metadata = {
   title: "Mitt bryllup | NordicOccasions",
@@ -23,7 +23,12 @@ async function availabilityError() {
     return issue("PLAN-006", "unavailable");
   }
 }
-export default async function WeddingPage() {
+export default async function WeddingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ demo?: string }>;
+}) {
+  if ((await searchParams).demo === "1") return <PlannerDemo />;
   const error = await availabilityError();
   return (
     <>
