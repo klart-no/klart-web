@@ -1,37 +1,44 @@
 "use client";
 import { issue, issueUnlessFixable } from "@/lib/diagnostics";
+import Link from "next/link";
+import { regions } from "@/data/regions";
+import type { Kind } from "@/lib/supplier";
+import { supplierStart } from "@/lib/supplierStart";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 export default function StepAccount({
   loginFirst = false,
-}: { loginFirst?: boolean } = {}) {
-  const [signup, toggle] = useState(!loginFirst),
+  kind,
+}: { loginFirst?: boolean; kind?: Kind } = {}) {
+  const [signup, toggle] = useState(!!kind && !loginFirst),
     [busy, setBusy] = useState(false),
     [notice, show] = useState("");
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState("");
   return (
     <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
-      <p className="text-sm font-medium text-gold-700">
-        Leverandør · NordicOccasions
-      </p>
       <h2 className="text-3xl">
         {forgot ? "Glemt passord?" : signup ? "Opprett konto" : "Logg inn"}
       </h2>
-      {!forgot && (
-        <button
-          type="button"
-          disabled={busy}
-          className="underline"
-          onClick={() => {
-            toggle(!signup);
-            show("");
-          }}
-        >
-          {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
-        </button>
-      )}
+      {!forgot &&
+        (!kind ? (
+          <Link className="inline-block underline" href="/leverandor">
+            Ny hos oss? Bli leverandør
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={busy}
+            className="underline"
+            onClick={() => {
+              toggle(!signup);
+              show("");
+            }}
+          >
+            {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
+          </button>
+        ))}
       {forgot ? (
         <p>
           Skriv inn e-postadressen til leverandørkontoen din. Du kan åpne lenken
@@ -39,8 +46,9 @@ export default function StepAccount({
         </p>
       ) : (
         <p>
-          Har du Mitt bryllup? Bruk samme konto. E-postadressen brukes som
-          kontaktadresse for profilen.
+          {signup
+            ? "Legg inn priser og bilder senere i Min bedrift. E-posten blir kontaktadresse når profilen publiseres."
+            : "Har du Mitt bryllup? Bruk samme konto."}
         </p>
       )}
       <form
@@ -52,6 +60,15 @@ export default function StepAccount({
             email: String(data.get("email")).trim(),
             password: String(data.get("password")),
           };
+          const start = supplierStart({
+            kind,
+            name: data.get("company"),
+            region: data.get("region"),
+          });
+          if (signup && !start) {
+            show("Fyll inn navn og velg region.");
+            return;
+          }
           setBusy(true);
           show("");
           try {
@@ -82,6 +99,7 @@ export default function StepAccount({
               ? await db.auth.signUp({
                   ...credentials,
                   options: {
+                    data: { supplier_start: start },
                     emailRedirectTo: location.origin + location.pathname,
                   },
                 })
@@ -101,8 +119,10 @@ export default function StepAccount({
             else if (!result.data.session) {
               toggle(false);
               show(
-                "Sjekk innboksen og bekreft e-postadressen. Gå deretter tilbake hit og logg inn. Har du allerede konto, kan du logge inn nå.",
+                "Sjekk innboksen og bekreft e-postadressen. Åpne Min bedrift derfra, eller logg inn her.",
               );
+            } else if (kind) {
+              location.assign("/leverandor/min-bedrift");
             }
           } catch {
             show(
@@ -117,6 +137,35 @@ export default function StepAccount({
           }
         }}
       >
+        {signup && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={labelClass}>
+              {kind === "dj" ? "Artist- eller bedriftsnavn" : "Bedriftsnavn"}
+              <input
+                type="text"
+                name="company"
+                maxLength={100}
+                required
+                autoComplete="organization"
+                className={fieldClass}
+              />
+            </label>
+            <label className={labelClass}>
+              Region
+              <select
+                name="region"
+                required
+                defaultValue=""
+                className={fieldClass}
+              >
+                <option value="">Velg region</option>
+                {regions.map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <label className={labelClass}>
           E-post
           <input
@@ -154,7 +203,7 @@ export default function StepAccount({
             : forgot
               ? "Send lenke"
               : signup
-                ? "Opprett konto"
+                ? "Opprett gratis konto"
                 : "Logg inn"}
         </button>
       </form>

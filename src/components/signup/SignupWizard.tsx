@@ -49,7 +49,7 @@ export default function SignupWizard({
               ? "DJ-profil"
               : "Fotografprofil"}
         </h1>
-        <StepAccount />
+        <StepAccount loginFirst />
       </>
     );
   return (
@@ -175,6 +175,12 @@ function Registration({
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <a
+          className="font-semibold underline underline-offset-4"
+          href="/leverandor/min-bedrift"
+        >
+          ← Min bedrift
+        </a>
         <span className="break-all">{email}</span>
         <button
           disabled={!!progress}
