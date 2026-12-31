@@ -17,6 +17,8 @@ test("Private pages and APIs require a valid preview session", async () => {
     "/",
     "/logo.png",
     "/mitt-bryllup?demo=1",
+    "/demo",
+    "/demo?offers=1",
     "/home/plan.webp",
     "/selskapslokaler/fjordlaavet",
     "/admin/utleie/ny",

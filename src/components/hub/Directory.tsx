@@ -74,8 +74,16 @@ function filters(kind: Kind, params: Awaited<Search>) {
     search.date = undefined;
   return search;
 }
-async function Card({ row, query }: { row: Listing; query: string }) {
-  const [cover] = await sign(row, true);
+async function Card({
+  row,
+  query,
+  image,
+}: {
+  row: Listing;
+  query: string;
+  image?: string;
+}) {
+  const [cover] = image ? [{ url: image }] : await sign(row, true);
   const card = summary(row);
   const highlights =
     card.focus ||
@@ -85,8 +93,19 @@ async function Card({ row, query }: { row: Listing; query: string }) {
     card.includes;
   return (
     <article className="relative min-w-0 overflow-hidden rounded-3xl bg-white shadow-sm transition hover:shadow-lg">
-      <SaveButton supplier slug={row.id} name={row.name} />
-      <a className="flex h-full flex-col" href={card.href + query}>
+      {image ? (
+        <span className="absolute top-3 right-3 rounded-full bg-navy-950 px-3 py-2 text-sm text-white">
+          Demo
+        </span>
+      ) : (
+        <SaveButton supplier slug={row.id} name={row.name} />
+      )}
+      <a
+        className="flex h-full flex-col"
+        href={
+          image ? "/demo" + query + "&profile=" + row.slug : card.href + query
+        }
+      >
         <strong className="absolute left-3 top-3 max-w-[calc(100%-5rem)] rounded-2xl bg-white px-3 py-2 text-sm text-navy-950 shadow-sm">
           {card.price}
         </strong>
@@ -124,25 +143,34 @@ async function Card({ row, query }: { row: Listing; query: string }) {
     </article>
   );
 }
-export async function Directory({
+export function Directory(props: { kind: Kind; searchParams: Search }) {
+  return <SupplierDirectory {...props} />;
+}
+export async function SupplierDirectory({
   kind,
   searchParams,
+  demo,
 }: {
+  demo?: { rows: Listing[]; images: Record<string, string> };
   kind: Kind;
   searchParams: Search;
 }) {
   const search = filters(kind, await searchParams),
     photo = kind === "photographer",
-    base = section(kind);
-  if (!configured) return unavailable();
-  const { data, error } = await publicRows(kind).order("name");
+    base = demo ? "/demo" : section(kind);
+  const reset = demo ? base + "?kind=" + kind : base;
+  if (!demo && !configured) return unavailable();
+  const { data, error } = demo
+    ? { data: demo.rows, error: null }
+    : await publicRows(kind).order("name");
   if (error) return unavailable();
   const results = (data as Listing[]).filter(
     (r) => matches(r, search) && keywordMatch(r, search.q),
   );
   if (search.sort === "price")
     results.sort((a, b) => a.price_min - b.price_min);
-  const query = searchQuery(search);
+  const params = { ...search, kind: demo ? kind : undefined };
+  const query = searchQuery(params);
   const shared = searchQuery({ region: search.region, date: search.date });
   const hint = {
     dj: "F.eks. jazz eller lys",
@@ -154,19 +182,32 @@ export async function Directory({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="mb-2 text-4xl">{supplierNames[kind]}</h1>
-          <p className="text-stone-600">
-            Bruk hjertet for å{" "}
-            <a href="/favoritter" className="underline underline-offset-4">
-              sammenligne lagrede leverandører
-            </a>
-            .
-          </p>
+          {demo ? (
+            <p>Velg en profil og hent et prøvetilbud.</p>
+          ) : (
+            <p className="text-stone-600">
+              Bruk hjertet for å{" "}
+              <a href="/favoritter" className="underline underline-offset-4">
+                sammenligne lagrede leverandører
+              </a>
+              .
+            </p>
+          )}
         </div>
         <nav aria-label="Velg tjeneste" className="flex flex-wrap gap-2">
           {Object.entries(supplierTypes).map(([key, item]) => (
             <a
               key={key}
-              href={item.path + shared}
+              href={
+                demo
+                  ? base +
+                    searchQuery({
+                      kind: key,
+                      region: search.region,
+                      date: search.date,
+                    })
+                  : item.path + shared
+              }
               aria-current={key === kind ? "page" : undefined}
               className={
                 "rounded-full px-5 py-2 text-sm " +
@@ -182,6 +223,7 @@ export async function Directory({
       </header>
       {!!data.length && (
         <VendorFilterForm
+          demoKind={demo ? kind : undefined}
           action={base}
           search={search}
           term={search.q}
@@ -220,7 +262,7 @@ export async function Directory({
       ) : !results.length ? (
         <div className="rounded-2xl bg-white p-8 text-center">
           <h2 className="text-2xl">Ingen treff med disse filtrene</h2>
-          <a className="mt-3 inline-block underline" href={base}>
+          <a className="mt-3 inline-block underline" href={reset}>
             Vis alle
           </a>
         </div>
@@ -229,18 +271,18 @@ export async function Directory({
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>
               <strong>{results.length} treff</strong>
-              {search.date && " · Bekreft datoen med leverandøren."}
+              {search.date && !demo && " · Bekreft datoen med leverandøren."}
             </p>
             <div className="flex gap-4">
-              {query && (
-                <a href={base} className="underline">
+              {searchQuery(search) && (
+                <a href={reset} className="underline">
                   Nullstill
                 </a>
               )}
               <a
                 href={
                   base +
-                  searchQuery({ ...search, sort: search.sort ? "" : "price" })
+                  searchQuery({ ...params, sort: search.sort ? "" : "price" })
                 }
                 className="underline"
               >
@@ -250,21 +292,33 @@ export async function Directory({
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {results.map((row) => (
-              <Card key={row.id} row={row} query={query} />
+              <Card
+                key={row.id}
+                row={row}
+                query={query}
+                image={demo?.images[row.slug]}
+              />
             ))}
           </div>
         </>
       )}
-      <div className="flex flex-wrap gap-5 text-sm underline">
-        {kind === "rental" && (
-          <Link href="/utstyr/fotoboks">
-            Se eksempler på utstyr og priser →
-          </Link>
-        )}
-        {!!data.length && (
-          <a href={base + "/registrer"}>Bli leverandør gratis →</a>
-        )}
-      </div>
+      {!demo && (
+        <div className="flex flex-wrap gap-5 text-sm underline">
+          {process.env.SITE_PASSWORD && (
+            <Link href={"/demo?kind=" + kind}>
+              Prøv med fiktive leverandører →
+            </Link>
+          )}
+          {kind === "rental" && (
+            <Link href="/utstyr/fotoboks">
+              Se eksempler på utstyr og priser →
+            </Link>
+          )}
+          {!!data.length && (
+            <a href={base + "/registrer"}>Bli leverandør gratis →</a>
+          )}
+        </div>
+      )}
     </section>
   );
 }
