@@ -101,6 +101,14 @@ export default function Home() {
       </section>
 
       <SupplierSearch />
+      {process.env.SITE_PASSWORD && (
+        <Link
+          className="mt-4 inline-block rounded-full bg-navy-900 px-5 py-3 text-sm text-white"
+          href="/demo"
+        >
+          Prøv leverandørsøk og booking i demo →
+        </Link>
+      )}
 
       <section className="rounded-3xl bg-navy-900 p-7 text-ivory sm:p-12">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[.18em] text-gold-200">

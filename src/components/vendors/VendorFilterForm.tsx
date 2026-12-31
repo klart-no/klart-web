@@ -11,6 +11,7 @@ const label = "text-sm font-medium text-stone-600";
 
 export default function VendorFilterForm({
   action,
+  demoKind,
   search,
   term,
   sort,
@@ -18,6 +19,7 @@ export default function VendorFilterForm({
   priceOptions = PRICE_OPTIONS,
   children,
 }: {
+  demoKind?: string;
   action: string; // f.eks. "/dj"
   search: VendorSearch;
   term: string;
@@ -31,6 +33,7 @@ export default function VendorFilterForm({
       action={action}
       className="grid gap-3 rounded-2xl bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto]"
     >
+      {demoKind && <input type="hidden" name="kind" value={demoKind} />}
       <input type="hidden" name="sort" value={sort} />
       <label className={label}>
         Navn eller søkeord
