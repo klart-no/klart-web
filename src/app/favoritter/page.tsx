@@ -1,4 +1,5 @@
 "use client";
+import Suppliers from "./Suppliers";
 import Link from "next/link";
 import { useSaved } from "@/components/venues/Saved";
 import { getAllVenues } from "@/lib/venues";
@@ -9,27 +10,39 @@ export default function SavedPage() {
   const list = getAllVenues().filter((v) => ids?.includes(v.slug));
   return (
     <div className="space-y-6">
-      <h1 className="text-4xl">Lagrede lokaler</h1>
+      <h1 className="text-4xl">Lagret</h1>
       <p>
-        Trykk på hjertet for å lagre lokaler i denne nettleseren. Lagre minst to
-        for å sammenligne dem.
+        Trykk på hjertet for å lagre i denne nettleseren. Sammenlign
+        leverandører i samme kategori her.
       </p>
-      <Link
-        className="inline-block rounded-full bg-navy-900 px-5 py-3 text-white"
-        href="/selskapslokaler"
-      >
-        Finn flere lokaler →
-      </Link>
+      <nav aria-label="Finn flere" className="flex flex-wrap gap-3">
+        {[
+          ["Lokaler", "/selskapslokaler"],
+          ["DJ", "/dj"],
+          ["Fotograf", "/fotograf"],
+          ["Utleie", "/utstyr/utleiere"],
+        ].map(([name, href]) => (
+          <Link
+            key={href}
+            href={href}
+            className="rounded-full border border-stone-300 bg-white px-5 py-2 hover:border-gold-500"
+          >
+            {name} →
+          </Link>
+        ))}
+      </nav>
+      <Suppliers hasVenues={list.length > 0} />
       {!ids ? (
         <p>Laster …</p>
-      ) : list.length === 0 ? (
-        <p>Du har ingen lagrede lokaler ennå.</p>
-      ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((v) => (
-            <VenueCard venue={v} key={v.slug} />
-          ))}
-        </div>
+      ) : list.length === 0 ? null : (
+        <>
+          <h2 className="text-3xl">Lokaler</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {list.map((v) => (
+              <VenueCard venue={v} key={v.slug} />
+            ))}
+          </div>
+        </>
       )}
       {list.length > 1 && (
         <div className="overflow-x-auto rounded-2xl bg-white p-4">

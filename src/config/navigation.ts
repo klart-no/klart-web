@@ -25,10 +25,11 @@ export const navigation: NavItem[] = [
     description: "Fang øyeblikkene",
   },
   {
-    label: "Leie av annet utstyr",
+    label: "Utstyrsutleie",
     href: "/utstyr",
     description: "Fotoboks, bryllupsbil og mer",
     children: [
+      { label: "Finn utleiere", href: "/utstyr/utleiere" },
       { label: "Fotoboks", href: "/utstyr/fotoboks" },
       { label: "Fotovegg og rekvisitter", href: "/utstyr/fotovegg" },
       { label: "Bryllupsbil", href: "/utstyr/bryllupsbil" },

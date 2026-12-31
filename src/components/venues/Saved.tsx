@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
-const key = "nordic.saved.venues";
-export function useSaved() {
+export const supplierKey = "nordic.saved.suppliers";
+export function useSaved(key = "nordic.saved.venues") {
   const [ids, setIds] = useState<string[] | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useSaved() {
       window.removeEventListener("storage", sync);
       window.removeEventListener(key, sync);
     };
-  }, []);
+  }, [key]);
   function toggle(slug: string) {
     if (!ids) return;
     try {
@@ -40,8 +40,16 @@ export function useSaved() {
   }
   return { ids, toggle, error };
 }
-export function SaveButton({ slug, name }: { slug: string; name: string }) {
-  const { ids, toggle, error } = useSaved();
+export function SaveButton({
+  slug,
+  name,
+  supplier = false,
+}: {
+  slug: string;
+  name: string;
+  supplier?: boolean;
+}) {
+  const { ids, toggle, error } = useSaved(supplier ? supplierKey : undefined);
   const active = ids?.includes(slug);
   return (
     <div className="absolute top-3 right-3 z-10">

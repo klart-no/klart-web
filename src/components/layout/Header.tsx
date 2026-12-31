@@ -29,7 +29,7 @@ export default function Header() {
             ["/selskapslokaler", "Lokaler"],
             ["/dj", "DJ"],
             ["/fotograf", "Fotograf"],
-            ["/utstyr", "Utstyr"],
+            ["/utstyr/utleiere", "Utstyr"],
           ].map(([href, label]) => (
             <Link key={href} href={href} className="hover:text-gold-300">
               {label}
