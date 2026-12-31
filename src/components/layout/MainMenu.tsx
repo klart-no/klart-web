@@ -45,6 +45,15 @@ export default function MainMenu() {
                   Mitt bryllup
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/leverandor/min-bedrift"
+                  onClick={close}
+                  className="block rounded-lg p-3"
+                >
+                  Min bedrift
+                </Link>
+              </li>
               {navigation.map((item) => (
                 <MenuItem key={item.href} item={item} onNavigate={close} />
               ))}

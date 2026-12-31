@@ -50,7 +50,7 @@ export default function Marketplace({
       <div className="mx-auto max-w-lg space-y-4">
         <StepAccount loginFirst />
         <Link href="/leverandor" className="minor">
-          Registrer DJ- eller fotografprofil →
+          Registrer deg som leverandør →
         </Link>
       </div>
     );

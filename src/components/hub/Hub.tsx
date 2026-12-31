@@ -1,4 +1,5 @@
 /** Server-side supplier workspace and review actions. Check user identity and role before an admin decision. */
+import { profileProgress } from "@/lib/supplierStart";
 import { issue } from "@/lib/diagnostics";
 import { TestMail } from "./TestMail";
 import SupplierDesk from "../bookings/SupplierDesk";
@@ -96,15 +97,23 @@ export async function Hub({
     ? null
     : await client
         .from("no_supplier_registration_drafts")
-        .select("kind")
+        .select("kind,fields")
         .eq("owner_id", user.id);
+  const progress =
+    admin || drafts?.error
+      ? []
+      : profileProgress(
+          drafts?.data ?? [],
+          rows.map((r) => r.kind),
+          user.user_metadata?.supplier_start,
+        );
   const profiles = (
     <Profiles
       admin={admin}
       rows={rows}
       events={history.data as EventRow[]}
       viewer={user.id}
-      drafts={drafts?.data?.map((d) => d.kind) ?? []}
+      drafts={progress.map((d) => d.kind)}
     />
   );
   return (
@@ -166,7 +175,7 @@ export async function Hub({
       ) : (
         <SupplierDesk
           summary={{
-            drafts: drafts?.data?.map((d) => d.kind) ?? [],
+            drafts: progress,
             statuses: rows.map((r) => r.status),
           }}
           opportunities={feed?.data?.requests?.length ?? null}

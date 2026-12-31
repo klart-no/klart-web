@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { supplierStart } from "@/lib/supplierStart";
 import { detailKeys, type Kind } from "@/lib/supplier";
 
 const table = "no_supplier_registration_drafts";
@@ -79,6 +80,20 @@ export function useRegistrationDraft(owner: string, kind: Kind) {
         if (!current) return;
         if (error) throw error;
         const fields: Fields = {};
+        // Never merge signup defaults into an edited draft, even if a field was cleared.
+        if (!data) {
+          const {
+            data: { user },
+            error: authError,
+          } = await createClient().auth.getUser();
+          if (!current) return;
+          if (authError || !user || user.id !== owner) throw Error();
+          const start = supplierStart(user.user_metadata?.supplier_start);
+          if (start?.kind === kind) {
+            fields.name = [start.name];
+            fields.region = [start.region];
+          }
+        }
         for (const [name, value] of Object.entries(data?.fields ?? {}))
           if (Array.isArray(value) && value.every((v) => typeof v === "string"))
             fields[name] = value;

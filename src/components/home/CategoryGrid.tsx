@@ -7,8 +7,12 @@ export default function CategoryGrid({ cards }: { cards: Card[] }) {
   return (
     <div
       className={
-        "grid grid-cols-2 gap-3 sm:gap-4 " +
-        (five ? "lg:grid-cols-5" : "md:grid-cols-4")
+        "grid gap-3 sm:gap-4 " +
+        (five
+          ? "grid-cols-2 lg:grid-cols-5"
+          : cards.length === 3
+            ? "grid-cols-1 sm:grid-cols-3"
+            : "grid-cols-2 md:grid-cols-4")
       }
     >
       {cards.map(({ label, href, image, hint }) => (

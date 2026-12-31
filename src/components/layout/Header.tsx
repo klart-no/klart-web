@@ -30,7 +30,6 @@ export default function Header() {
             ["/dj", "DJ"],
             ["/fotograf", "Fotograf"],
             ["/utstyr", "Utstyr"],
-            ["/leverandor", "Bli leverandør"],
           ].map(([href, label]) => (
             <Link key={href} href={href} className="hover:text-gold-300">
               {label}
@@ -38,10 +37,22 @@ export default function Header() {
           ))}
         </nav>
         <Link
+          href="/leverandor/min-bedrift"
+          className="ml-auto hidden text-sm text-gold-50 hover:underline lg:block"
+        >
+          Min bedrift
+        </Link>
+        <Link
           href="/favoritter"
-          className="ml-auto shrink-0 rounded-full border border-gold-300/50 px-3 py-2 text-sm text-gold-100 hover:bg-white/10"
+          className="ml-auto lg:ml-0 shrink-0 rounded-full border border-gold-300/50 px-3 py-2 text-sm text-gold-100 hover:bg-white/10"
         >
           <span aria-hidden="true">♡ </span>Lagret
+        </Link>
+        <Link
+          href="/leverandor"
+          className="hidden shrink-0 rounded-full border border-gold-300 px-5 py-2.5 text-sm font-semibold text-gold-100 hover:bg-white/10 sm:block"
+        >
+          Bli leverandør
         </Link>
         <Link
           href="/mitt-bryllup"

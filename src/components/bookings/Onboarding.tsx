@@ -1,6 +1,11 @@
 import Link from "next/link";
+import { editorPath, type profileProgress } from "@/lib/supplierStart";
+import { supplierTypes } from "@/lib/supplier";
 
-export type Summary = { drafts: string[]; statuses: string[] };
+export type Summary = {
+  drafts: ReturnType<typeof profileProgress>;
+  statuses: string[];
+};
 export default function Onboarding({
   summary,
   open,
@@ -29,35 +34,60 @@ export default function Onboarding({
           bilder. Du kan lagre underveis.
         </p>
       )}
-      {drafts.length > 0 && (
-        <p>
-          Du har et lagret utkast. Velg bilder og video på nytt før du sender
-          inn.
-        </p>
-      )}
-      {(!statuses.length || drafts.length > 0) && (
+      {drafts.map(({ kind, name, percent, steps }) => (
+        <article
+          key={kind}
+          className="space-y-3 border-t border-stone-200 py-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong className="break-words">
+              {supplierTypes[kind].label}
+              {name && " · " + name}
+            </strong>
+            <span>{percent} % fullført</span>
+          </div>
+          <progress
+            className="block h-2 w-full accent-navy-900"
+            value={percent}
+            max={100}
+            aria-label={"Profil for " + supplierTypes[kind].label}
+          />
+          <ul className="grid gap-2 text-sm sm:grid-cols-2">
+            {steps.map((step) => (
+              <li
+                key={step.title}
+                className={step.done ? "text-green-800" : "text-navy-900"}
+              >
+                <span aria-hidden="true">{step.done ? "✓ " : "○ "}</span>
+                <span className="sr-only">
+                  {step.done ? "Fullført. " : "Gjenstår. "}
+                </span>
+                {step.title}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-stone-600">
+            Du kan legge til en beskrivelse. Velg eventuelle filer på nytt når
+            du skal sende inn.
+          </p>
+          <Link href={editorPath(kind)} className="primary inline-block">
+            Fullfør{" "}
+            {kind === "dj"
+              ? "DJ-profil"
+              : kind === "rental"
+                ? "utleieprofil"
+                : "fotografprofil"}{" "}
+            →
+          </Link>
+        </article>
+      ))}
+      {!statuses.length && !drafts.length && (
         <div className="flex flex-wrap gap-3">
-          {(!drafts.length || drafts.includes("dj")) && (
-            <Link className="primary" href="/dj/registrer">
-              {drafts.includes("dj")
-                ? "Fortsett DJ-utkast"
-                : "Opprett DJ-profil"}
+          {Object.entries(supplierTypes).map(([kind, { label, path }]) => (
+            <Link className="primary" key={kind} href={path + "/registrer"}>
+              {label} →
             </Link>
-          )}
-          {(!drafts.length || drafts.includes("rental")) && (
-            <Link className="primary" href="/utstyr/utleiere/registrer">
-              {drafts.includes("rental")
-                ? "Fortsett utleieutkast"
-                : "Opprett utleieprofil"}
-            </Link>
-          )}
-          {(!drafts.length || drafts.includes("photographer")) && (
-            <Link className="primary" href="/fotograf/registrer">
-              {drafts.includes("photographer")
-                ? "Fortsett fotografutkast"
-                : "Opprett fotografprofil"}
-            </Link>
-          )}
+          ))}
         </div>
       )}
       {waiting && (

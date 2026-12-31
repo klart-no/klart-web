@@ -1,9 +1,15 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { supplierStart } from "@/lib/supplierStart";
 import { isolatedClient } from "@/lib/supabase/isolated";
 
 export default function ConfirmEmail() {
+  const verified = useRef<ReturnType<typeof isolatedClient> | null>(null);
+  const [businessEmail, setEmail] = useState("");
+  const [opening, open] = useState(false);
+  const [message, notice] = useState("");
   const token = useRef<string | null>(null);
   const [state, set] = useState<
     "loading" | "ready" | "busy" | "done" | "invalid" | "retry"
@@ -36,10 +42,57 @@ export default function ConfirmEmail() {
       }
       token.current = "";
       set("done");
-      if (data.session)
+      if (
+        data.session &&
+        data.user.email &&
+        supplierStart(data.user.user_metadata?.supplier_start)
+      ) {
+        verified.current = client;
+        setEmail(data.user.email);
+      } else if (data.session)
         void client.auth.signOut({ scope: "local" }).catch(() => {});
     } catch {
       set("retry");
+    }
+  }
+  // Only transfer the freshly verified session on an explicit sign-in.
+  // A confirmation opened on a shared device must not replace another account.
+  async function enterBusiness() {
+    if (!verified.current || opening) return;
+    open(true);
+    try {
+      const client = createClient();
+      const {
+        data: { session },
+        error,
+      } = await verified.current.auth.getSession();
+      if (error || !session) throw Error();
+      const current = await client.auth.getSession();
+      if (current.error) throw Error();
+      if (
+        current.data.session &&
+        current.data.session.user.id !== session.user.id
+      ) {
+        notice(
+          "En annen konto er allerede innlogget. Logg ut av den først, eller åpne Min bedrift på en annen enhet.",
+        );
+        return;
+      }
+      if (!current.data.session) {
+        const login = await client.auth.setSession({
+          access_token: session.access_token,
+          refresh_token: session.refresh_token,
+        });
+        if (login.error || !login.data.session) throw Error();
+      }
+      verified.current = null;
+      window.location.assign("/leverandor/min-bedrift");
+    } catch {
+      notice(
+        "Kunne ikke åpne kontoen. Logg inn med passordet ditt i Min bedrift.",
+      );
+    } finally {
+      open(false);
     }
   }
   return (
@@ -53,7 +106,24 @@ export default function ConfirmEmail() {
       {state === "retry" && (
         <p role="alert">Kunne ikke bekrefte nå. Vent litt og prøv igjen.</p>
       )}
-      {state === "invalid" || state === "done" ? (
+      {state === "done" && businessEmail ? (
+        <div className="space-y-4">
+          <p className="break-all">
+            Fortsett som {businessEmail} for å fullføre leverandørprofilen din.
+          </p>
+          <button
+            disabled={opening}
+            onClick={enterBusiness}
+            className="primary"
+          >
+            {opening ? "Åpner …" : "Logg inn og åpne Min bedrift"}
+          </button>
+          {message && <p role="alert">{message}</p>}
+          <Link className="block underline" href="/leverandor/min-bedrift">
+            Gå til Min bedrift
+          </Link>
+        </div>
+      ) : state === "invalid" || state === "done" ? (
         <>
           {state === "invalid" ? (
             <p role="alert">
