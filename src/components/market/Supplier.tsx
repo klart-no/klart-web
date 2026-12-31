@@ -1,14 +1,20 @@
 /** Load matching requests and submit the supplier’s own offers through the marketplace functions. */
 "use client";
-import Inclusions from "./Inclusions";
+import BidForm from "./BidForm";
 import { issue } from "@/lib/diagnostics";
-import { Breakdown, readLines } from "./Breakdown";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import type { Section } from "../bookings/DeskNavigation";
+type Desk = {
+  revision: number;
+  sent: boolean;
+  select: (section: Section) => void;
+};
 import StepAccount from "@/components/signup/StepAccount";
 import { createClient } from "@/lib/supabase/client";
-import { formatDate, formatNok } from "@/lib/format";
-import { today } from "@/lib/wedding";
+import { formatDate } from "@/lib/format";
+
 import {
   services,
   Summary,
@@ -17,8 +23,8 @@ import {
   type Brief,
   type Bid,
 } from "./shared";
-type Job = Brief & { available: string[] };
-type Profile = { id: string; name: string; kind: Service };
+export type Job = Brief & { available: string[] };
+export type Profile = { id: string; name: string; kind: Service };
 type Feed = {
   profiles: Profile[];
   requests: Job[];
@@ -31,11 +37,7 @@ type Feed = {
     closed: boolean;
   })[];
 };
-export default function Marketplace({
-  initiallySent = false,
-}: {
-  initiallySent?: boolean;
-}) {
+export default function Marketplace({ desk }: { desk?: Desk }) {
   const db = useMemo(() => createClient(), []);
   const [account, login] = useState<string | null>(null);
   useEffect(() => {
@@ -49,27 +51,16 @@ export default function Marketplace({
     return (
       <div className="mx-auto max-w-lg space-y-4">
         <StepAccount loginFirst />
-        <Link href="/leverandor" className="minor">
-          Registrer deg som leverandør →
-        </Link>
       </div>
     );
-  return (
-    <Dashboard key={account} account={account} initiallySent={initiallySent} />
-  );
+  return <Dashboard key={account} account={account} desk={desk} />;
 }
-function Dashboard({
-  account,
-  initiallySent,
-}: {
-  account: string;
-  initiallySent: boolean;
-}) {
+function Dashboard({ account, desk }: { account: string; desk?: Desk }) {
   const db = useMemo(() => createClient(), []);
   const [feed, set] = useState<Feed>(),
     [error, show] = useState(""),
     [refresh, load] = useState(0),
-    [sent, history] = useState(initiallySent),
+    [showSent, history] = useState(false),
     [area, search] = useState(""),
     [from, start] = useState(""),
     [until, end] = useState(""),
@@ -98,7 +89,18 @@ function Dashboard({
     return () => {
       stale = true;
     };
-  }, [db, refresh]);
+  }, [db, refresh, desk?.revision]);
+  const sent = desk?.sent ?? showSent;
+  const filters = [
+    area.trim(),
+    from,
+    until,
+    kind,
+    term.trim(),
+    timing,
+    min,
+    ...skip,
+  ].filter(Boolean).length;
   const jobs =
     feed?.requests.filter(
       (r) =>
@@ -117,29 +119,39 @@ function Dashboard({
     ) || [];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="mr-auto text-sm">{account}</span>
-        <button className="minor" onClick={() => load((x) => x + 1)}>
-          Oppdater
-        </button>
-        <button
-          className="minor"
-          onClick={async () => {
-            try {
-              const { error } = await db.auth.signOut();
-              if (error) throw error;
-            } catch {
-              show(issue("AUTH-004"));
-            }
-          }}
-        >
-          Logg ut
-        </button>
-      </div>
+      {!desk && (
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="mr-auto text-sm">{account}</span>
+          <button className="minor" onClick={() => load((x) => x + 1)}>
+            Oppdater
+          </button>
+          <button
+            className="minor"
+            onClick={async () => {
+              try {
+                const { error } = await db.auth.signOut();
+                if (error) throw error;
+              } catch {
+                show(issue("AUTH-004"));
+              }
+            }}
+          >
+            Logg ut
+          </button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {notice && (
         <p role="status" className="rounded-xl bg-emerald-50 p-4">
-          {notice}
+          {notice}{" "}
+          {desk && (
+            <button
+              className="underline"
+              onClick={() => desk.select("Mine tilbud")}
+            >
+              Se mine tilbud →
+            </button>
+          )}
         </p>
       )}
       {!feed ? (
@@ -151,15 +163,27 @@ function Dashboard({
             Har du sendt inn profilen din? Oppdrag blir tilgjengelige når den er
             publisert. Bruk samme konto som ved registrering.
           </p>
-          <Link className="minor" href="/leverandor">
-            Opprett en leverandørprofil →
-          </Link>
+          {desk ? (
+            <button
+              className="primary"
+              onClick={() => desk.select("Min profil")}
+            >
+              Gå til Min profil
+            </button>
+          ) : (
+            <Link className="minor" href="/leverandor">
+              Opprett en leverandørprofil →
+            </Link>
+          )}
         </div>
       ) : (
         <>
-          <div className="flex gap-3">
-            {["Ledige oppdrag", "Sendte tilbud (" + feed.sent.length + ")"].map(
-              (v, i) => (
+          {!desk && (
+            <div className="flex gap-3">
+              {[
+                "Ledige oppdrag",
+                "Sendte tilbud (" + feed.sent.length + ")",
+              ].map((v, i) => (
                 <button
                   key={v}
                   className={sent === !!i ? "primary" : "secondary"}
@@ -168,12 +192,24 @@ function Dashboard({
                 >
                   {v}
                 </button>
-              ),
-            )}
-          </div>
+              ))}
+            </div>
+          )}
           {sent ? (
             <>
-              {!feed.sent.length && <p>Ingen tilbud sendt ennå.</p>}
+              {!feed.sent.length && (
+                <p>
+                  Ingen tilbud på ledige oppdrag ennå.{" "}
+                  {desk && (
+                    <button
+                      className="underline"
+                      onClick={() => desk.select("Ledige oppdrag")}
+                    >
+                      Finn oppdrag →
+                    </button>
+                  )}
+                </p>
+              )}
               {feed.sent.map((b) => (
                 <article key={b.id} className="panel space-y-3">
                   <p>
@@ -190,8 +226,34 @@ function Dashboard({
             </>
           ) : (
             <>
-              <div className="panel space-y-4">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p>
+                  {jobs.length}{" "}
+                  {jobs.length === 1 ? "ledig oppdrag" : "ledige oppdrag"}
+                </p>
+                {filters > 0 && (
+                  <button
+                    className="minor"
+                    onClick={() => {
+                      exclude([]);
+                      minimum("");
+                      byTime("");
+                      findNeed("");
+                      choose("");
+                      start("");
+                      end("");
+                      search("");
+                    }}
+                  >
+                    Nullstill filtre
+                  </button>
+                )}
+              </div>
+              <details className="rounded-xl border border-stone-200 bg-white p-4">
+                <summary className="cursor-pointer font-medium">
+                  Filtrer oppdrag{filters > 0 && " (" + filters + ")"}
+                </summary>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <label>
                     Område
                     <input
@@ -283,29 +345,12 @@ function Dashboard({
                     {formatDate(day)} ×
                   </button>
                 ))}
-                <div className="flex justify-between">
-                  <b>{jobs.length} ledige oppdrag</b>
-                  <button
-                    className="minor"
-                    onClick={() => {
-                      exclude([]);
-                      minimum("");
-                      byTime("");
-                      findNeed("");
-                      choose("");
-                      start("");
-                      end("");
-                      search("");
-                    }}
-                  >
-                    Nullstill filtre
-                  </button>
-                </div>
-              </div>
+              </details>
               {!jobs.length && (
                 <p>
-                  Ingen åpne forespørsler passer akkurat nå. Datoer som allerede
-                  er registrert som opptatt på profilen, skjules automatisk.
+                  {filters
+                    ? "Ingen treff. Prøv færre filtre."
+                    : "Ingen ledige oppdrag akkurat nå. Datoer markert som opptatt skjules automatisk."}
                 </p>
               )}
               {jobs.map((r) => (
@@ -330,7 +375,7 @@ function Dashboard({
                       tell(
                         "Privat tilbud sendt til bryllup #" +
                           r.id.slice(0, 8) +
-                          ". Paret tar selv kontakt ved interesse.",
+                          ".",
                       );
                       load((x) => x + 1);
                     }}
@@ -342,199 +387,5 @@ function Dashboard({
         </>
       )}
     </div>
-  );
-}
-function BidForm({
-  job,
-  account,
-  profiles,
-  done,
-}: {
-  job: Job;
-  account: string;
-  profiles: Profile[];
-  done: () => void;
-}) {
-  const [fixed, base] = useState(""),
-    [per, rate] = useState("0"),
-    [busy, wait] = useState(false),
-    [error, show] = useState("");
-  const bookable =
-    job.kind === "dj" || job.kind === "photographer" || job.kind === "rental";
-  const times = job.details?.time.match(/(\d{2}:\d{2})–(\d{2}:\d{2})/);
-  const total = Number(fixed) + job.guests * Number(per);
-  return (
-    <details className="border-t border-stone-200 pt-4">
-      <summary className="cursor-pointer font-semibold text-gold-700">
-        Gi privat tilbud →
-      </summary>
-      <form
-        className="mt-4 space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (busy || !total) return;
-          const fields = new FormData(e.currentTarget);
-          const values = Object.fromEntries(fields);
-          if (
-            String(values.included).trim().length < 3 ||
-            String(values.included).length > 600
-          ) {
-            show(
-              "Velg hva som er inkludert, eller skriv 3–600 tegn under Annet.",
-            );
-            return;
-          }
-          if (bookable && values.start === values.finish) {
-            show("Velg ulike klokkeslett for start og slutt.");
-            return;
-          }
-          const lines = readLines(fields, job.details?.requirements || []);
-          if (
-            new Set(lines.map((l) => l.name.toLowerCase())).size !==
-            lines.length
-          ) {
-            show("Bruk et unikt navn for hvert tillegg.");
-            return;
-          }
-          if (
-            !confirm(
-              "Sende tilbud med grunnpris på " +
-                formatNok(total) +
-                " til bryllup #" +
-                job.id.slice(0, 8) +
-                "? Du kan sende ett tilbud per forespørsel.",
-            )
-          )
-            return;
-          wait(true);
-          show("");
-          try {
-            const { error } = await createClient().rpc(
-              bookable ? "no_market_offer" : "no_market_bid",
-              {
-                payload: { ...values, lines, request: job.id },
-              },
-            );
-            if (error) throw error;
-            done();
-          } catch {
-            show(
-              issue(
-                "OFFER-004",
-                "unknown",
-                "Kunne ikke sende. Oppdater listen og sjekk om forespørselen fortsatt er åpen, eller om tilbudet allerede er sendt.",
-              ),
-            );
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label>
-            Profil
-            <select required name="listing">
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Tilbudet gjelder til
-            <input
-              name="valid_until"
-              type="date"
-              min={today()}
-              max={job.day}
-              required
-            />
-          </label>
-          <label>
-            Fast pris inkl. avgifter (kr)
-            <input
-              name="fixed"
-              type="number"
-              required
-              min={0}
-              max={100000000}
-              value={fixed}
-              onChange={(e) => base(e.target.value)}
-            />
-          </label>
-          <label>
-            Per gjest inkl. avgifter (kr)
-            <input
-              name="per"
-              type="number"
-              required
-              min={0}
-              max={1000000}
-              value={per}
-              onChange={(e) => rate(e.target.value)}
-            />
-          </label>
-        </div>
-        <Inclusions kind={job.kind} />
-        <label>
-          Ikke inkludert
-          <textarea
-            name="excluded"
-            required
-            maxLength={400}
-            defaultValue="Ingen"
-          />
-        </label>
-        {bookable && (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>
-              Fra
-              <input
-                type="time"
-                required
-                name="start"
-                defaultValue={times?.[1]}
-              />
-            </label>
-            <label>
-              Til
-              <input
-                type="time"
-                required
-                name="finish"
-                defaultValue={times?.[2]}
-              />
-            </label>
-            <label className="sm:col-span-2">
-              Vilkår
-              <textarea
-                name="terms"
-                required
-                minLength={3}
-                maxLength={900}
-                defaultValue="Privat testbooking uten betaling eller bindende avtale."
-              />
-            </label>
-            <input type="hidden" name="bookable" value="yes" />
-          </div>
-        )}
-        <Breakdown requirements={job.details?.requirements || []} />
-        <p className="rounded-xl bg-gold-50 p-4 font-semibold">
-          Grunnpris uten tillegg ·{formatNok(total)} for {job.guests} gjester
-        </p>
-        <label className="choice">
-          <input type="checkbox" required name="consent" value="yes" />
-          Jeg deler tilbudet, profilnavnet og {account} med paret. Dette er{" "}
-          {bookable
-            ? "en test. Ved aksept blir datoen automatisk reservert i kalenderen min. Ingen betaling eller bindende avtale."
-            : "ingen bestilling."}
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={busy || total <= 0}>
-          Send privat tilbud
-        </button>
-      </form>
-    </details>
   );
 }
