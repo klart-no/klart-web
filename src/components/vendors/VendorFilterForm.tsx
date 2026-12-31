@@ -12,21 +12,38 @@ const label = "text-sm font-medium text-stone-600";
 export default function VendorFilterForm({
   action,
   search,
+  term,
+  sort,
+  hint,
   priceOptions = PRICE_OPTIONS,
   children,
 }: {
   action: string; // f.eks. "/dj"
   search: VendorSearch;
+  term: string;
+  sort: string;
+  hint: string;
   priceOptions?: { value: string; label: string }[];
   children?: React.ReactNode; // ekstra filtre, f.eks. stil for fotografer
 }) {
   return (
     <form
       action={action}
-      className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col"
+      className="grid gap-3 rounded-2xl bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_auto]"
     >
+      <input type="hidden" name="sort" value={sort} />
       <label className={label}>
-        Sted
+        Navn eller søkeord
+        <input
+          className={field}
+          name="q"
+          maxLength={100}
+          placeholder={hint}
+          defaultValue={term}
+        />
+      </label>
+      <label className={label}>
+        Region
         <select
           name="region"
           defaultValue={search.region ?? ""}
@@ -40,7 +57,7 @@ export default function VendorFilterForm({
       </label>
 
       <label className={label}>
-        Estimert pris
+        Maks startpris
         <select
           name="maxPrice"
           defaultValue={search.maxPrice ? String(search.maxPrice) : ""}
@@ -55,7 +72,7 @@ export default function VendorFilterForm({
       </label>
 
       <label className={label}>
-        Ledig dato
+        Dato (valgfritt)
         <input
           type="date"
           name="date"
@@ -65,11 +82,14 @@ export default function VendorFilterForm({
         />
       </label>
 
-      {children}
-
       <button className="self-end rounded-lg bg-navy-900 px-8 py-3 font-semibold text-white hover:bg-navy-700">
         Søk
       </button>
+      {children && (
+        <div className="grid gap-3 sm:grid-cols-2 col-span-full lg:col-span-2">
+          {children}
+        </div>
+      )}
     </form>
   );
 }

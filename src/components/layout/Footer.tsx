@@ -8,7 +8,7 @@ export default function Footer() {
       >
         <Link href="/selskapslokaler">Selskapslokaler</Link>
         <Link href="/mitt-bryllup">Mitt bryllup</Link>
-        <Link href="/favoritter">Lagrede lokaler</Link>
+        <Link href="/favoritter">Lagret</Link>
         <Link href="/leverandor">Bli leverandør</Link>
         <Link href="/personvern">Personvern (utkast)</Link>
       </nav>

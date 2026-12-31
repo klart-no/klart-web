@@ -22,6 +22,9 @@ test("Private pages and APIs require a valid preview session", async () => {
     "/admin/utleie/ny",
     "/api/befaring",
     "/fotograf/registrer",
+    "/favoritter",
+    "/utstyr/utleiere",
+    "/dj/testprofil",
     "/leverandor/min-bedrift/profil/dj",
   ]) {
     const response = await fetch(origin + path);

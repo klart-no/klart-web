@@ -1,5 +1,15 @@
 /** Fetch published supplier listings for public search and detail views. */
 /* eslint-disable @next/next/no-img-element -- Private, expiring Supabase URLs must not be cached by the image optimizer. */
+import Link from "next/link";
+import { SaveButton } from "../venues/Saved";
+import {
+  supplierNames,
+  prices,
+  searchQuery,
+  keywordMatch,
+  summary,
+} from "./discovery";
+import { supplierTypes } from "@/lib/supplier";
 import Enquiry from "../bookings/Enquiry";
 import { issue } from "@/lib/diagnostics";
 import { notFound } from "next/navigation";
@@ -11,7 +21,7 @@ import {
 } from "@/lib/photographers";
 import VendorFilterForm from "@/components/vendors/VendorFilterForm";
 import PhotographerFilters from "@/components/photographer/PhotographerFilters";
-import { formatNok, formatDate } from "@/lib/format";
+import { formatNok } from "@/lib/format";
 import type { Kind } from "@/lib/supplier";
 import {
   type Listing,
@@ -46,45 +56,72 @@ function label(r: Listing) {
           ? "Video"
           : "Foto";
 }
-function price(r: Listing) {
-  return (r.price_min === r.price_max ? "" : "Fra ") + formatNok(r.price_min);
+function filters(kind: Kind, params: Awaited<Search>) {
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
+  const sort = params.sort === "price" ? "price" : "";
+  const search = {
+    ...parseVendorSearch(params),
+    ...(kind === "photographer" ? parsePhotographerSearch(params) : {}),
+    q,
+    sort,
+  };
+  if (
+    search.date &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(search.date) ||
+      !Number.isFinite(Date.parse(search.date)) ||
+      new Date(search.date).toISOString().slice(0, 10) !== search.date)
+  )
+    search.date = undefined;
+  return search;
 }
-async function Card({ row, date }: { row: Listing; date?: string }) {
+async function Card({ row, query }: { row: Listing; query: string }) {
   const [cover] = await sign(row, true);
+  const card = summary(row);
+  const highlights =
+    card.focus ||
+    packages(row.details.packages)
+      .map((p) => p.name)
+      .join(" · ") ||
+    card.includes;
   return (
-    <a
-      className="overflow-hidden rounded-3xl bg-white shadow-sm transition hover:shadow-lg"
-      href={
-        section(row.kind) +
-        "/" +
-        encodeURIComponent(row.slug) +
-        (date ? "?date=" + encodeURIComponent(date) : "")
-      }
-    >
-      {cover?.url ? (
-        <img
-          className="aspect-[4/3] w-full object-cover"
-          alt=""
-          loading="lazy"
-          src={cover.url}
-        />
-      ) : (
-        <div className="grid aspect-[4/3] place-items-center bg-navy-900 font-serif text-6xl text-gold-200">
-          {row.name.slice(0, 1)}
+    <article className="relative min-w-0 overflow-hidden rounded-3xl bg-white shadow-sm transition hover:shadow-lg">
+      <SaveButton supplier slug={row.id} name={row.name} />
+      <a className="flex h-full flex-col" href={card.href + query}>
+        <strong className="absolute left-3 top-3 max-w-[calc(100%-5rem)] rounded-2xl bg-white px-3 py-2 text-sm text-navy-950 shadow-sm">
+          {card.price}
+        </strong>
+        {cover?.url ? (
+          <img
+            className="aspect-[16/9] w-full object-cover"
+            alt=""
+            loading="lazy"
+            src={cover.url}
+          />
+        ) : (
+          <div className="grid aspect-[16/9] place-items-center bg-gradient-to-br from-navy-800 to-navy-950 font-serif text-5xl text-gold-200">
+            <span
+              className="grid size-24 place-items-center rounded-full border border-gold-200/40"
+              aria-hidden="true"
+            >
+              {row.name.slice(0, 1)}
+            </span>
+          </div>
+        )}
+        <div className="flex flex-1 flex-col gap-2 p-5">
+          <p className="text-sm text-gold-700">
+            {label(row)} · {row.region}
+            {card.travel.startsWith("Hele Norge") && " · Hele Norge"}
+          </p>
+          <h2 className="break-words text-3xl">{row.name}</h2>
+          <p className="mb-2 line-clamp-2 break-words text-stone-600">
+            {highlights || row.about}
+          </p>
+          <span className="mt-auto text-sm font-medium text-gold-700">
+            Se profil →
+          </span>
         </div>
-      )}
-      <div className="space-y-2 p-5">
-        <p className="text-sm text-gold-700">
-          {label(row)} · {row.region}
-        </p>
-        <h2 className="break-words text-3xl">{row.name}</h2>
-        <p className="line-clamp-2">{row.about}</p>
-        <p className="flex justify-between border-t border-stone-200 pt-3">
-          {price(row)}
-          <span>Se profil →</span>
-        </p>
-      </div>
-    </a>
+      </a>
+    </article>
   );
 }
 export async function Directory({
@@ -94,89 +131,173 @@ export async function Directory({
   kind: Kind;
   searchParams: Search;
 }) {
-  const params = await searchParams,
+  const search = filters(kind, await searchParams),
     photo = kind === "photographer",
     base = section(kind);
-  const search = {
-    ...parseVendorSearch(params),
-    ...(photo ? parsePhotographerSearch(params) : {}),
-  };
   if (!configured) return unavailable();
   const { data, error } = await publicRows(kind).order("name");
   if (error) return unavailable();
-  const results = (data as Listing[]).filter((r) => matches(r, search));
+  const results = (data as Listing[]).filter(
+    (r) => matches(r, search) && keywordMatch(r, search.q),
+  );
+  if (search.sort === "price")
+    results.sort((a, b) => a.price_min - b.price_min);
+  const query = searchQuery(search);
+  const shared = searchQuery({ region: search.region, date: search.date });
+  const hint = {
+    dj: "F.eks. jazz eller lys",
+    photographer: "F.eks. dokumentarisk",
+    rental: "F.eks. fotoboks",
+  }[kind];
   return (
-    <section className="space-y-7">
-      <header className="flex flex-wrap items-center justify-between gap-5">
+    <section className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="mb-2 text-4xl">
-            {kind === "rental" ? "Utleiere" : photo ? "Fotografer" : "DJ-er"}
-          </h1>
-          <p>Sammenlign priser og porteføljer fra godkjente leverandører.</p>
+          <h1 className="mb-2 text-4xl">{supplierNames[kind]}</h1>
+          <p className="text-stone-600">
+            Bruk hjertet for å{" "}
+            <a href="/favoritter" className="underline underline-offset-4">
+              sammenligne lagrede leverandører
+            </a>
+            .
+          </p>
         </div>
-        <a
-          className="rounded-full bg-navy-900 px-5 py-3 text-white"
-          href={base + "/registrer"}
-        >
-          Registrer{" "}
-          {kind === "rental" ? "utleieprofil" : photo ? "fotograf" : "DJ"}{" "}
-          gratis →
-        </a>
+        <nav aria-label="Velg tjeneste" className="flex flex-wrap gap-2">
+          {Object.entries(supplierTypes).map(([key, item]) => (
+            <a
+              key={key}
+              href={item.path + shared}
+              aria-current={key === kind ? "page" : undefined}
+              className={
+                "rounded-full px-5 py-2 text-sm " +
+                (key === kind
+                  ? "bg-navy-900 text-white"
+                  : "border border-stone-300 hover:bg-white")
+              }
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
       </header>
-      <VendorFilterForm
-        action={base}
-        search={search}
-        priceOptions={photo ? PHOTO_PRICE_OPTIONS : undefined}
-      >
-        {photo && <PhotographerFilters search={search} />}
-      </VendorFilterForm>
+      {!!data.length && (
+        <VendorFilterForm
+          action={base}
+          search={search}
+          term={search.q}
+          sort={search.sort}
+          hint={hint}
+          priceOptions={
+            photo
+              ? PHOTO_PRICE_OPTIONS
+              : kind === "rental"
+                ? [
+                    { value: "", label: "Alle priser" },
+                    { value: "2000", label: "Opptil 2 000 kr" },
+                    { value: "5000", label: "Opptil 5 000 kr" },
+                    { value: "10000", label: "Opptil 10 000 kr" },
+                  ]
+                : undefined
+          }
+        >
+          {photo && <PhotographerFilters search={search} />}
+        </VendorFilterForm>
+      )}
       {!data.length ? (
         <div className="rounded-3xl bg-white p-10 text-center">
           <h2 className="mb-3 text-3xl">
-            Vi åpner for de første{" "}
+            Vi tar imot de første{" "}
             {kind === "rental" ? "utleierne" : photo ? "fotografene" : "DJ-ene"}
           </h2>
           <p>Her vises profilene så snart de er godkjent.</p>
-          <a className="mt-4 inline-block underline" href={base + "/registrer"}>
-            Bli med fra starten
+          <a
+            className="mt-5 inline-block rounded-full bg-navy-900 px-6 py-3 text-white"
+            href={base + "/registrer"}
+          >
+            Registrer deg gratis →
+          </a>
+        </div>
+      ) : !results.length ? (
+        <div className="rounded-2xl bg-white p-8 text-center">
+          <h2 className="text-2xl">Ingen treff med disse filtrene</h2>
+          <a className="mt-3 inline-block underline" href={base}>
+            Vis alle
           </a>
         </div>
       ) : (
         <>
-          <p>
-            {results.length} treff{" "}
-            {search.date && "· Datoen må bekreftes med leverandøren."}{" "}
-            <a href={base} className="underline">
-              Nullstill filtre
-            </a>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p>
+              <strong>{results.length} treff</strong>
+              {search.date && " · Bekreft datoen med leverandøren."}
+            </p>
+            <div className="flex gap-4">
+              {query && (
+                <a href={base} className="underline">
+                  Nullstill
+                </a>
+              )}
+              <a
+                href={
+                  base +
+                  searchQuery({ ...search, sort: search.sort ? "" : "price" })
+                }
+                className="underline"
+              >
+                {search.sort ? "Sorter etter navn" : "Laveste startpris først"}
+              </a>
+            </div>
+          </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {results.map((row) => (
-              <Card key={row.id} row={row} date={search.date} />
+              <Card key={row.id} row={row} query={query} />
             ))}
           </div>
         </>
       )}
+      <div className="flex flex-wrap gap-5 text-sm underline">
+        {kind === "rental" && (
+          <Link href="/utstyr/fotoboks">
+            Se eksempler på utstyr og priser →
+          </Link>
+        )}
+        {!!data.length && (
+          <a href={base + "/registrer"}>Bli leverandør gratis →</a>
+        )}
+      </div>
     </section>
   );
 }
 // Shared by the live profile, supplier preview and moderation queue.
-export async function Profile({ row: r }: { row: Listing }) {
+export async function Profile({
+  row: r,
+  live = false,
+}: {
+  row: Listing;
+  live?: boolean;
+}) {
   const files = await sign(r),
     d = r.details;
   const styles = tags(d.styles ?? d.genres);
   return (
     <article className="space-y-6 rounded-3xl bg-white p-5 break-words shadow-sm sm:p-8">
-      <header className="space-y-2">
+      <header className="relative space-y-2 pr-14">
+        {live && <SaveButton supplier slug={r.id} name={r.name} />}
         <p className="text-sm text-gold-700">
           {label(r)} · {r.region}
         </p>
-        <h2 className="text-4xl">{r.name}</h2>
+        {live ? (
+          <h1 className="text-4xl">{r.name}</h1>
+        ) : (
+          <h2 className="text-4xl">{r.name}</h2>
+        )}
         <p>{styles.join(" · ")}</p>
-        <strong>
-          {price(r)}
-          {r.price_min !== r.price_max && " – " + formatNok(r.price_max)}
-        </strong>
+        <strong>{prices(r)}</strong>
+        {live && packages(d.packages).length > 0 && (
+          <a className="ml-3 inline-block text-sm underline" href="#pakker">
+            Se pakker ↓
+          </a>
+        )}
       </header>
       <p className="whitespace-pre-line">{r.about}</p>
       {!!files.length && (
@@ -206,7 +327,11 @@ export async function Profile({ row: r }: { row: Listing }) {
         </div>
       )}
       {packages(d.packages).map((p, i) => (
-        <section key={i} className="rounded-xl bg-stone-50 p-4">
+        <section
+          key={i}
+          id={live && i === 0 ? "pakker" : undefined}
+          className="scroll-mt-5 rounded-xl bg-stone-50 p-4"
+        >
           <h3 className="text-xl">
             {p.name} · {formatNok(+p.price)}
           </h3>
@@ -265,31 +390,28 @@ export async function Detail({
   if (error) return unavailable();
   if (!data) notFound();
   const row = data as Listing;
-  const { date } = parseVendorSearch(await searchParams);
+  const query = await searchParams;
+  const search = filters(kind, query);
+  const saved = query.from === "saved";
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <a href={section(kind)}>← Tilbake til oversikten</a>
-      <Profile row={row} />
-      <Enquiry
-        listing={row.id}
-        date={date}
-        blocked={row.listing_busy_dates.map((d) => d.date)}
-      />
-      <form className="planner flex flex-wrap items-end gap-4">
-        <label>
-          Sjekk dato
-          <input name="date" required type="date" defaultValue={date} />
-        </label>
-        <button className="secondary">Sjekk</button>
-        {date && Number.isFinite(Date.parse(date)) && (
-          <p>
-            {formatDate(date)} ·{" "}
-            {matches(row, { date })
-              ? "Ikke markert opptatt. Bekreft med leverandøren."
-              : "Opptatt"}
-          </p>
-        )}
-      </form>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <a href={saved ? "/favoritter" : section(kind) + searchQuery(search)}>
+        ← {saved ? "Tilbake til Lagret" : "Tilbake til søkeresultater"}
+      </a>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
+        <Profile row={row} live />
+        <aside className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-auto">
+          <Enquiry
+            key={search.date}
+            listing={row.id}
+            date={search.date}
+            blocked={row.listing_busy_dates.map((d) => d.date)}
+          />
+          <a className="block text-center text-sm underline" href="/favoritter">
+            Sammenlign lagrede leverandører →
+          </a>
+        </aside>
+      </div>
     </div>
   );
 }
