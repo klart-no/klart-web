@@ -228,8 +228,9 @@ export default function Batch(props: InvitationProps) {
                 guests={guests}
                 room={w.seating}
                 busy={busy}
-                add={async (rows) => {
+                add={async (rows, partial) => {
                   if (!(await add(rows))) return false;
+                  if (partial) return true;
                   reset();
                   setGroup("");
                   setReminder(false);
