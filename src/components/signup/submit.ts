@@ -1,4 +1,5 @@
 /** Create or resume the supplier draft, upload its media, then submit the matching version for review. */
+import { submitForReview } from "./submitForReview";
 import { DisplayError, issue, responseIssue } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -130,29 +131,21 @@ export async function submit(
     );
   }
   progress("Sender til godkjenning …");
-  const update = db
-    .from("listings")
-    .update({
-      ...base,
-      details: {
-        ...row.details,
-        media: [...retained, ...entries],
-        consent_at: new Date().toISOString(),
-      },
-      status: "pending",
-    })
-    .eq("id", id)
-    .eq("status", "draft");
-  if (version) update.eq("updated_at", version);
-  const result = await update.select("id").single();
-  if (result.error) {
+  const problem = await submitForReview(
+    id,
+    owner,
+    row,
+    [...retained, ...entries],
+    version,
+  ).catch(() => "failed");
+  if (problem) {
     const check = await find();
     if (check.data?.status === "pending") return;
     if (check.data?.status === "draft" && uploaded.length)
       await storage.remove(uploaded);
     // The database refuses profiles that are not complete (see no_supplier_guard).
-    const reason = result.error.message.startsWith("incomplete submission")
-      ? incomplete(result.error.message, kind)
+    const reason = problem.startsWith("incomplete submission")
+      ? incomplete(problem, kind)
       : "";
     if (reason) throw new DisplayError(issue("SUP-001", "database", reason));
     throw new DisplayError(issue("SUP-001", "database"));

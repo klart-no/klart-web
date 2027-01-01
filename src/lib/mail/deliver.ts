@@ -1,4 +1,5 @@
 import "server-only";
+import { reviewAlert, type Submission } from "./review";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { render, type Notice } from "./render";
 
@@ -96,6 +97,27 @@ async function send(
     (setting === "test" && !testRecipients().includes(email.toLowerCase()))
   )
     return "mail-off";
+  return post(email, channel + "/" + id, notice);
+}
+
+// This channel only delivers to the fixed NordicOccasions review inbox.
+export async function notifyReview(row: Submission) {
+  if (
+    process.env.VERCEL_ENV !== "production" ||
+    process.env.ADMIN_REVIEW_EMAIL_ENABLED === "false"
+  )
+    return;
+  const { recipient, key, notice } = reviewAlert(row);
+  if ((await post(recipient, key, notice)) !== "mail-accepted")
+    console.error(
+      "Supplier review alert failed",
+      process.env.SUPPLIER_RESEND_API_KEY
+        ? "Resend request failed"
+        : "Missing mail key",
+    );
+}
+
+async function post(email: string, idempotencyKey: string, notice: Notice) {
   const key = process.env.SUPPLIER_RESEND_API_KEY;
   if (!key) return "mail-failed";
   try {
@@ -106,7 +128,7 @@ async function send(
       headers: {
         Authorization: "Bearer " + key,
         "Content-Type": "application/json",
-        "Idempotency-Key": channel + "/" + id,
+        "Idempotency-Key": idempotencyKey,
       },
       body: JSON.stringify({
         from: "NordicOccasions <noreply@mail.nordicoccasions.no>",
