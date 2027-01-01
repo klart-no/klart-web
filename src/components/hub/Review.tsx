@@ -1,4 +1,4 @@
-import { notifyApproval } from "./notify";
+import { notifyTransition } from "./notify";
 import { recordFailure } from "@/lib/diagnostics";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -51,7 +51,9 @@ export function Review({
       );
     }
     const result =
-      decision === "approve" ? await notifyApproval(id, version) : decision;
+      decision === "approve"
+        ? await notifyTransition(id, version, "approval")
+        : decision;
     revalidatePath("/admin");
     revalidatePath(home);
     redirect((admin ? "/admin" : home) + "?result=" + result);

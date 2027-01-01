@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { notifyReview } from "@/lib/mail/deliver";
+import { notifyTransition } from "@/components/hub/notify";
 import { supplierTypes, type profile } from "@/lib/supplier";
 
 export async function submitForReview(
@@ -43,13 +43,13 @@ export async function submitForReview(
     .eq("kind", row.kind)
     .eq("status", "draft");
   if (version) update.eq("updated_at", version);
-  const { data, error } = await update
-    .select("id,kind,name,region,updated_at")
-    .single();
+  const { data, error } = await update.select("id,updated_at").single();
   if (error)
     return error.message.startsWith("incomplete submission")
       ? error.message
       : "failed";
-  after(() => notifyReview(data));
+  after(async () => {
+    await notifyTransition(data.id, data.updated_at, "review");
+  });
   return null;
 }
