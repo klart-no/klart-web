@@ -22,6 +22,7 @@ test("Private pages and APIs require a valid preview session", async () => {
     "/home/plan.webp",
     "/selskapslokaler/fjordlaavet",
     "/admin/utleie/ny",
+    "/admin",
     "/api/befaring",
     "/fotograf/registrer",
     "/favoritter",
