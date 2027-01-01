@@ -325,7 +325,11 @@ export default function GuestList({
               guests={guests}
               room={w.seating}
               busy={busy}
-              add={importGuests}
+              add={async (rows) => {
+                const ok = await importGuests(rows);
+                if (ok) filters.resetGuests();
+                return ok;
+              }}
             />
           </div>
           <button className="secondary" onClick={() => invite()}>
