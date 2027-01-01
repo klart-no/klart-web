@@ -5,8 +5,7 @@ import { canRetry, mailStates, type MailRow } from "@/lib/mail/review";
 import { active, checkDelivery, dispatch, ledger } from "./notify";
 import type { Listing } from "./model";
 
-async function manage(form: FormData) {
-  "use server";
+async function requireAdmin() {
   const {
     data: { user },
   } = await (await createClient()).auth.getUser();
@@ -19,12 +18,27 @@ async function manage(form: FormData) {
     .eq("user_id", user.id)
     .maybeSingle();
   if (!admin) redirect("/admin");
-  const action = form.get("action"),
-    id = String(form.get("id") ?? "");
+  return db;
+}
+
+// Delivery lookup has no path to the send or retry actions.
+async function status(id: string) {
+  "use server";
+  await requireAdmin();
+  let outcome = "unavailable";
+  try {
+    outcome = await checkDelivery(id);
+  } catch {
+    // Network errors do not change the existing send receipt.
+  }
+  redirect("/admin?result=history-" + outcome + "#epost");
+}
+
+async function manage(action: "test" | "retry", id: string) {
+  "use server";
+  const db = await requireAdmin();
   let result = "mail-failed";
   try {
-    if (action === "check")
-      result = (await checkDelivery(id)) ? "checked" : "unavailable";
     if (action === "retry") result = await dispatch(id, true);
     if (action === "test" && active("test")) {
       const { data } = await db
@@ -46,8 +60,10 @@ const outcomes: Record<string, string> = {
   "history-mail-accepted": "Resend har mottatt e-posten for sending.",
   "history-mail-off": "E-postvarsling er slått av.",
   "history-checked": "Status hentet fra Resend.",
+  "history-restricted":
+    "Resend tillater ikke oppslag med dagens tilgang. Se leveringsstatus i Resend.",
   "history-unavailable":
-    "Kunne ikke hente leveringsstatus. Sjekk e-posten i Resend.",
+    "Kunne ikke hente ny status. Forrige sendebekreftelse er beholdt.",
 };
 const labels = {
   review: "Til admin",
@@ -85,7 +101,20 @@ export default async function MailHistory({
       </summary>
       <div className="mt-4 space-y-4 text-sm">
         {result?.startsWith("history-") && (
-          <p role="status">{outcomes[result]}</p>
+          <p role="status">
+            {outcomes[result]}{" "}
+            {(result === "history-restricted" ||
+              result === "history-unavailable") && (
+              <a
+                className="minor"
+                href="https://resend.com/emails"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Åpne Resend
+              </a>
+            )}
+          </p>
         )}
         <p>
           Ved innsending · {active("review") ? "Til admin" : "Av"}
@@ -125,26 +154,27 @@ export default async function MailHistory({
                   <p>Profilstatus er endret. Varselet sendes ikke på nytt.</p>
                 )}
               </div>
-              <form action={manage}>
-                <input type="hidden" name="id" value={item.id} />
+              <div>
                 {canRetry(item, now) && active(item.event) && ready && (
-                  <button name="action" value="retry" className="secondary">
-                    {item.attempts ? "Prøv igjen" : "Send varsel"}
-                  </button>
+                  <form action={manage.bind(null, "retry", item.id)}>
+                    <button className="secondary">
+                      {item.attempts ? "Prøv igjen" : "Send varsel"}
+                    </button>
+                  </form>
                 )}
                 {item.provider_id &&
                   ["accepted", "sent", "delayed"].includes(item.state) && (
-                    <button name="action" value="check" className="minor">
-                      Sjekk levering
-                    </button>
+                    <form action={status.bind(null, item.id)}>
+                      <button className="minor">Sjekk levering</button>
+                    </form>
                   )}
-              </form>
+              </div>
             </li>
           ))}
         </ul>
         {ready && active("test") && !items.some((i) => i.event === "test") && (
-          <form action={manage}>
-            <button className="minor" name="action" value="test">
+          <form action={manage.bind(null, "test", "")}>
+            <button className="minor">
               Send én test av godkjenning til admin@mail.nordicoccasions.no
             </button>
           </form>
