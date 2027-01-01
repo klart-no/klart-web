@@ -38,12 +38,14 @@ function visible(page: Section, r: Thread) {
   }
 }
 export default function SupplierDesk({
+  approvals,
   children,
   summary,
   calendar,
   opportunities,
   sent,
 }: {
+  approvals: { name: string; href: string; date: string }[];
   children: ReactNode;
   summary: Summary;
   calendar: ReactNode;
@@ -93,7 +95,30 @@ export default function SupplierDesk({
           <OfferNotices key={page} history={page === "Mine tilbud"} />
         )}
         {page === "Oversikt" && (
-          <Onboarding summary={summary} open={() => select("Min profil")} />
+          <>
+            {approvals.map((item) => (
+              <article
+                key={item.href}
+                className="rounded-2xl bg-emerald-50 p-5 text-emerald-950"
+              >
+                <h3 className="text-xl">Profilen din er godkjent</h3>
+                <p className="my-2">
+                  {item.name} ble publisert{" "}
+                  {new Date(item.date).toLocaleDateString("nb-NO", {
+                    timeZone: "Europe/Oslo",
+                  })}
+                  .
+                </p>
+                <div className="flex flex-wrap gap-4 text-sm font-medium underline">
+                  <a href={item.href}>Se publisert profil</a>
+                  <button onClick={() => select("Kalender")}>
+                    Oppdater kalenderen
+                  </button>
+                </div>
+              </article>
+            ))}
+            <Onboarding summary={summary} open={() => select("Min profil")} />
+          </>
         )}
         {error && <p role="alert">{error}</p>}
         {((page === "Oversikt" && active) || page === "Statistikk") &&

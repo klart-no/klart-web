@@ -1,7 +1,7 @@
 import "server-only";
-import { reviewAlert, type Submission } from "./review";
+import { post } from "./transport";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { render, type Notice } from "./render";
+import { type Notice } from "./render";
 
 type Channel = "booking" | "supplier";
 function mode(channel: Channel) {
@@ -97,47 +97,7 @@ async function send(
     (setting === "test" && !testRecipients().includes(email.toLowerCase()))
   )
     return "mail-off";
-  return post(email, channel + "/" + id, notice);
-}
-
-// This channel only delivers to the fixed NordicOccasions review inbox.
-export async function notifyReview(row: Submission) {
-  if (
-    process.env.VERCEL_ENV !== "production" ||
-    process.env.ADMIN_REVIEW_EMAIL_ENABLED === "false"
-  )
-    return;
-  const { recipient, key, notice } = reviewAlert(row);
-  if ((await post(recipient, key, notice)) !== "mail-accepted")
-    console.error(
-      "Supplier review alert failed",
-      process.env.SUPPLIER_RESEND_API_KEY
-        ? "Resend request failed"
-        : "Missing mail key",
-    );
-}
-
-async function post(email: string, idempotencyKey: string, notice: Notice) {
-  const key = process.env.SUPPLIER_RESEND_API_KEY;
-  if (!key) return "mail-failed";
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      signal: AbortSignal.timeout(6000),
-      redirect: "error",
-      headers: {
-        Authorization: "Bearer " + key,
-        "Content-Type": "application/json",
-        "Idempotency-Key": idempotencyKey,
-      },
-      body: JSON.stringify({
-        from: "NordicOccasions <noreply@mail.nordicoccasions.no>",
-        to: [email],
-        ...render(notice),
-      }),
-    });
-    return response.ok ? "mail-accepted" : "mail-failed";
-  } catch {
-    return "mail-failed";
-  }
+  return (await post(email, channel + "/" + id, notice))
+    ? "mail-accepted"
+    : "mail-failed";
 }

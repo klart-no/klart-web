@@ -1,6 +1,8 @@
 /** Server-side supplier workspace and review actions. Check user identity and role before an admin decision. */
 import { profileProgress } from "@/lib/supplierStart";
 import { issue } from "@/lib/diagnostics";
+import MailHistory from "./MailHistory";
+import { section } from "./model";
 import { TestMail } from "./TestMail";
 import SupplierDesk from "../bookings/SupplierDesk";
 
@@ -81,6 +83,23 @@ export async function Hub({
           .order("id", { ascending: false })
       : { data: [], error: null };
   if (history.error) return failure();
+  const approvals = admin
+    ? []
+    : rows.flatMap((row) => {
+        if (row.status !== "published") return [];
+        const event = (history.data as EventRow[]).find(
+          (item) => item.listing_id === row.id,
+        );
+        return event?.action === "approve"
+          ? [
+              {
+                name: row.name,
+                href: section(row.kind) + "/" + row.slug,
+                date: event.created_at,
+              },
+            ]
+          : [];
+      });
   const feed = admin ? null : await client.rpc("no_market_feed");
   const stats: [string, number][] = [];
   if (admin) {
@@ -142,17 +161,17 @@ export async function Hub({
       )}
       {result === "saved" && <p role="status">Endringen er lagret.</p>}
       {admin && result === "mail-off" && (
-        <p role="status">Endringen er lagret. E-postvarsling er slått av.</p>
+        <p role="status">Profilen er godkjent. E-postvarsling er slått av.</p>
       )}
       {admin && result === "mail-failed" && (
         <p role="alert">
-          Endringen er lagret. Kunne ikke bekrefte sending av e-post. Sjekk
-          Resend før du kontakter leverandøren.
+          Profilen er godkjent. Kunne ikke bekrefte sending. Se E-postvarsler
+          nedenfor.
         </p>
       )}
       {admin && result === "mail-accepted" && (
         <p role="status">
-          Endringen er lagret. Resend har mottatt e-posten for sending.
+          Profilen er godkjent. Resend har mottatt e-posten for sending.
         </p>
       )}
       {drafts?.error && (
@@ -181,6 +200,7 @@ export async function Hub({
       {admin ? (
         <>
           {profiles}
+          <MailHistory rows={rows} result={result} />
           <details open={result?.startsWith("samples-")}>
             <summary className="cursor-pointer text-sm underline">
               Statistikk og verktøy
@@ -197,6 +217,7 @@ export async function Hub({
         </>
       ) : (
         <SupplierDesk
+          approvals={approvals}
           summary={{
             drafts: progress,
             statuses: rows.map((r) => r.status),
