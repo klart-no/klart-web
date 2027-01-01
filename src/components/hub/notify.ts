@@ -102,25 +102,27 @@ export async function checkDelivery(id: string) {
     .select("provider_id,state")
     .eq("id", id)
     .single();
-  const key = process.env.SUPPLIER_RESEND_API_KEY;
-  if (!key || !data?.provider_id) return false;
+  const key =
+    process.env.RESEND_STATUS_API_KEY || process.env.SUPPLIER_RESEND_API_KEY;
+  if (!key || !data?.provider_id) return "unavailable";
   const response = await fetch(
     "https://api.resend.com/emails/" + data.provider_id,
     {
       headers: { Authorization: "Bearer " + key },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(10000),
       redirect: "error",
       cache: "no-store",
     },
   );
-  if (!response.ok) return false;
+  if (response.status === 401 || response.status === 403) return "restricted";
+  if (!response.ok) return "unavailable";
   const mail = await response.json();
   const state = providerStatus(mail.last_event);
-  if (mail.id !== data.provider_id || !state) return false;
+  if (mail.id !== data.provider_id || !state) return "unavailable";
   const { error } = await db
     .from(ledger)
     .update({ state })
     .eq("id", id)
     .eq("state", data.state);
-  return !error;
+  return error ? "unavailable" : "checked";
 }
