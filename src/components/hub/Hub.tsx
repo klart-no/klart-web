@@ -11,6 +11,8 @@ import { columns, configured } from "./server";
 
 import { Calendar, Login, Logout } from "./Controls";
 
+import AdminQueue from "./AdminQueue";
+import { queueStatuses } from "./moderation";
 import { Profiles, type EventRow } from "./Profiles";
 const failure = () => <p role="alert">{issue("SUP-004", "unavailable")}</p>;
 
@@ -59,28 +61,28 @@ export async function Hub({
     .in("kind", ["dj", "photographer", "rental"])
     .not("owner_user_id", "is", null)
     .order("updated_at", { ascending: false });
-  if (!admin) query = query.eq("owner_user_id", user.id);
+  query = admin
+    ? query.in("status", queueStatuses)
+    : query.eq("owner_user_id", user.id);
   const { data, error } = await query;
   if (error) return failure();
   const rows = (data as Listing[]).sort(
     (a, b) => Number(b.status === "pending") - Number(a.status === "pending"),
   );
-  const history = rows.length
-    ? await db
-        .from("no_supplier_events")
-        .select("listing_id,action,reason,created_at")
-        .in(
-          "listing_id",
-          rows.map((r) => r.id),
-        )
-        .order("id", { ascending: false })
-    : { data: [], error: null };
+  const history =
+    !admin && rows.length
+      ? await db
+          .from("no_supplier_events")
+          .select("listing_id,action,reason,created_at")
+          .in(
+            "listing_id",
+            rows.map((r) => r.id),
+          )
+          .order("id", { ascending: false })
+      : { data: [], error: null };
   if (history.error) return failure();
   const feed = admin ? null : await client.rpc("no_market_feed");
-  const stats: [string, number][] = [
-    ["Til vurdering", rows.filter((r) => r.status === "pending").length],
-    ["Publisert", rows.filter((r) => r.status === "published").length],
-  ];
+  const stats: [string, number][] = [];
   if (admin) {
     for (const [name, table] of [
       ["Bryllup", "no_weddings"],
@@ -107,12 +109,12 @@ export async function Hub({
           rows.map((r) => r.kind),
           user.user_metadata?.supplier_start,
         );
-  const profiles = (
+  const profiles = admin ? (
+    <AdminQueue rows={rows} viewer={user.id} />
+  ) : (
     <Profiles
-      admin={admin}
       rows={rows}
       events={history.data as EventRow[]}
-      viewer={user.id}
       drafts={progress.map((d) => d.kind)}
     />
   );
@@ -130,16 +132,6 @@ export async function Hub({
             </span>
           </div>
         </div>
-        {admin && (
-          <dl className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-5">
-            {stats.map(([title, n]) => (
-              <div key={title}>
-                <dt className="text-sm text-gold-200">{title}</dt>
-                <dd className="text-3xl">{n}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
       </header>
       {result && /^error(-[0-9a-f]{8})?$/.test(result) && (
         <p role="alert">
@@ -169,9 +161,40 @@ export async function Hub({
         </p>
       )}
       {feed?.error && <p role="alert">{issue("OFFER-003", "database")}</p>}
-      {admin && <TestMail result={result} />}
+      {result === "reject" && admin && (
+        <p role="status" className="panel">
+          Søknaden er avslått. Profilen og tilbakemeldingen er lagret i
+          leverandørens konto.
+        </p>
+      )}
+      {result === "changes" && admin && (
+        <p role="status">Endringer forespurt. Profilen er nå et utkast.</p>
+      )}
+      {result === "suspend" && admin && (
+        <p role="status">Publiseringen er stanset.</p>
+      )}
+      {result === "edit" && (
+        <p role="status">
+          Profilen er trukket tilbake og lagret som utkast i Min bedrift.
+        </p>
+      )}
       {admin ? (
-        profiles
+        <>
+          {profiles}
+          <details open={result?.startsWith("samples-")}>
+            <summary className="cursor-pointer text-sm underline">
+              Statistikk og verktøy
+            </summary>
+            <div className="my-4 flex flex-wrap gap-5">
+              {stats.map(([title, n]) => (
+                <p key={title}>
+                  {title} · {n}
+                </p>
+              ))}
+            </div>
+            <TestMail result={result} />
+          </details>
+        </>
       ) : (
         <SupplierDesk
           summary={{

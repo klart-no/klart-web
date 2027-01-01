@@ -110,8 +110,8 @@ export default function Onboarding({
       )}
       {rejected && (
         <p>
-          En profil er avslått eller stanset. Du finner begrunnelsen i
-          historikken.
+          En profil er avslått eller stanset. Se tilbakemeldingen under Min
+          profil.
         </p>
       )}
       {!!statuses.length && (

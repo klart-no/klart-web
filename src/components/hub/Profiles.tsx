@@ -25,57 +25,40 @@ export type EventRow = {
 };
 
 export function Profiles({
-  admin,
   rows,
   events: log,
-  viewer,
   drafts = [],
 }: {
-  admin: boolean;
   rows: Listing[];
   events: EventRow[];
-  viewer: string;
   drafts?: string[];
 }) {
   return (
     <>
-      {!admin && (
-        <nav className="flex flex-wrap gap-5 underline">
-          <Link href="/dj/registrer">
-            {drafts.includes("dj") ? "Fortsett DJ-utkast" : "Ny DJ-profil"}
-          </Link>
-          <Link href="/fotograf/registrer">
-            {drafts.includes("photographer")
-              ? "Fortsett fotografutkast"
-              : "Ny fotografprofil"}
-          </Link>
-          <Link href="/utstyr/utleiere/registrer">
-            {drafts.includes("rental")
-              ? "Fortsett utleieutkast"
-              : "Ny utleieprofil"}
-          </Link>
-        </nav>
-      )}
+      <nav className="flex flex-wrap gap-5 underline">
+        <Link href="/dj/registrer">
+          {drafts.includes("dj") ? "Fortsett DJ-utkast" : "Ny DJ-profil"}
+        </Link>
+        <Link href="/fotograf/registrer">
+          {drafts.includes("photographer")
+            ? "Fortsett fotografutkast"
+            : "Ny fotografprofil"}
+        </Link>
+        <Link href="/utstyr/utleiere/registrer">
+          {drafts.includes("rental")
+            ? "Fortsett utleieutkast"
+            : "Ny utleieprofil"}
+        </Link>
+      </nav>
 
       {!rows.length && !drafts.length && (
         <p>
-          {admin
-            ? "Ingen leverandørprofiler å vise."
-            : "Velg en tjeneste ovenfor for å registrere din første profil. Du kan følge godkjenningen her."}
+          Velg en tjeneste ovenfor for å registrere din første profil. Du kan
+          følge godkjenningen her.
         </p>
       )}
       {rows.map((r) => {
         const events = log.filter((e) => e.listing_id === r.id);
-        const similar = admin
-          ? rows.filter(
-              (other) =>
-                other.id !== r.id &&
-                other.kind === r.kind &&
-                (other.name.trim().toLowerCase() ===
-                  r.name.trim().toLowerCase() ||
-                  other.contact_email === r.contact_email),
-            )
-          : [];
         return (
           <article
             className="space-y-5 rounded-3xl border border-stone-200 bg-white p-5 sm:p-7"
@@ -91,13 +74,18 @@ export function Profiles({
               {new Date(r.updated_at).toLocaleDateString("nb-NO")}
             </p>
             <h2 className="break-words text-3xl">{r.name}</h2>
-            {similar.length > 0 && (
-              <p role="alert">
-                Mulig duplikat ·{" "}
-                {similar
-                  .map((s) => s.name + " (" + status[s.status] + ")")
-                  .join(", ")}
-              </p>
+            {events[0]?.reason && (
+              <section className="rounded-2xl bg-gold-50 p-4">
+                <h3 className="text-lg">Tilbakemelding fra NordicOccasions</h3>
+                <p className="whitespace-pre-wrap break-words">
+                  {events[0].reason}
+                </p>
+                {r.status === "rejected" && (
+                  <p className="mt-2 text-sm">
+                    Profilen er lagret i Min bedrift og er ikke publisert.
+                  </p>
+                )}
+              </section>
             )}
             {r.status === "published" && (
               <a className="underline" href={section(r.kind) + "/" + r.slug}>
@@ -105,7 +93,7 @@ export function Profiles({
               </a>
             )}
             {!!events.length && (
-              <details open={r.status === "draft" || r.status === "rejected"}>
+              <details>
                 <summary className="cursor-pointer">
                   Historikk · {labels[events[0].action]}
                 </summary>
@@ -124,15 +112,8 @@ export function Profiles({
               <Profile row={r} />
             </details>
 
-            {!admin && r.status === "draft" && <Editor row={r} />}
-            {admin && r.owner_user_id === viewer ? (
-              <p>
-                Du kan ikke vurdere din egen profil. En annen administrator må
-                behandle den.
-              </p>
-            ) : (
-              <Review row={r} admin={admin} />
-            )}
+            {r.status === "draft" && <Editor row={r} />}
+            <Review row={r} admin={false} />
           </article>
         );
       })}
