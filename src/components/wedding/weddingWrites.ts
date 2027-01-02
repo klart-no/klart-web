@@ -120,6 +120,7 @@ export function weddingWrites(
                   attending: guest.attending,
                   note: guest.note,
                   circle: guest.circle,
+                  language: guest.language ?? "nb",
                   phone: guest.phone,
                   email: guest.email,
                   members: guest.members,

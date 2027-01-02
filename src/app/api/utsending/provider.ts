@@ -1,6 +1,13 @@
 /** Server-only Twilio and Resend adapters. Preserve uncertain outcomes to prevent duplicate sends. */
 import type { Channel } from "@/lib/invitations";
-export type Job = { job: string; guest: string; to: string; text: string };
+export type Job = {
+  job: string;
+  guest: string;
+  to: string;
+  text: string;
+  // Email subject in the guest's language. Falls back to the batch subject.
+  subject?: string;
+};
 type Result = {
   job: string;
   state: "accepted" | "failed" | "unknown";
@@ -102,7 +109,7 @@ async function email(items: Job[], subject: string): Promise<Result[]> {
         items.map((item) => ({
           from: process.env.RESEND_FROM,
           to: [item.to],
-          subject,
+          subject: item.subject ?? subject,
           text: item.text,
         })),
       ),

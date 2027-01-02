@@ -14,7 +14,13 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
         : "Hei {fornavn}! Vi gifter oss {dato} og håper {du} vil feire med oss. Gi beskjed om hvem som kommer og eventuelle allergier innen {svarfrist}. Hilsen {brudepar}";
   return (
     <div className="space-y-2">
-      <LanguageChoice value={flow.language} change={flow.setLanguage} />
+      {flow.present.length > 1 && (
+        <LanguageChoice
+          value={flow.language}
+          change={flow.setLanguage}
+          options={flow.present}
+        />
+      )}
       {flow.language === "en" && (
         <p className="text-sm">
           Engelsk standardtekst og svarskjema. Egne engelske tekster kan legges
@@ -34,11 +40,13 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
       </label>
       <div className="flex flex-wrap gap-3 text-sm">
         {!custom ? (
-          <button className="minor" onClick={() => setMessage(suggestion)}>
-            {flow.language === "en"
-              ? "Bruk engelsk tekstforslag"
-              : "Bruk tekstforslag"}
-          </button>
+          (flow.language === "nb" || flow.language === "en") && (
+            <button className="minor" onClick={() => setMessage(suggestion)}>
+              {flow.language === "en"
+                ? "Bruk engelsk tekstforslag"
+                : "Bruk tekstforslag"}
+            </button>
+          )
         ) : (
           <button className="minor" onClick={() => setMessage("")}>
             Bruk standardmelding
