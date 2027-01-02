@@ -98,22 +98,20 @@ export default function Batch(props: InvitationProps) {
       {panel === "design" ? (
         <>
           {notice && <p role="status">{notice}</p>}
-          <Designer w={w} guests={guests} save={save} demo={demo} busy={busy} />
-          <button
-            className="primary"
-            disabled={busy}
-            onClick={() => {
-              if (document.querySelector("[data-design-changed]")) {
-                setNotice("Lagre invitasjonen før du fortsetter.");
-                return;
-              }
+          <Designer
+            w={w}
+            guests={guests}
+            save={save}
+            demo={demo}
+            busy={busy}
+            onContinue={() => {
               setNotice("");
               setStep("select");
-              document.getElementById("invitation-flow")?.scrollIntoView();
+              requestAnimationFrame(() =>
+                document.getElementById("invitation-flow")?.scrollIntoView(),
+              );
             }}
-          >
-            Velg mottakere fra gjestelisten →
-          </button>
+          />
         </>
       ) : !w.event_date ? (
         datePrompt
