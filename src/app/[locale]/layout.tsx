@@ -2,16 +2,22 @@ import SiteFrame from "@/components/layout/SiteFrame";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import { directionOf, isLocale } from "@/i18n/languages";
 import "../globals.css";
 
-export const metadata: Metadata = {
-  title: "NordicOccasions – Lokaler og tjenester til bryllup og fest",
-  description:
-    "Finn selskapslokaler, DJ, fotograf og utstyr til bryllup, bursdag og fest i hele Norge.",
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = await getTranslations({ locale, namespace: "Meta" });
+  return { title: t("title"), description: t("description") };
+}
 
 export default async function RootLayout({
   children,

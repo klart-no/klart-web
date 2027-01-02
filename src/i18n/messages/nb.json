@@ -38,5 +38,124 @@
       "slow": "Kalenderen er for stor eller treg til å hente. Prøv igjen senere.",
       "other": "Kunne ikke hente kalenderen akkurat nå. Prøv igjen senere."
     }
+  },
+  "Meta": {
+    "title": "NordicOccasions – Lokaler og tjenester til bryllup og fest",
+    "description": "Finn selskapslokaler, DJ, fotograf og utstyr til bryllup, bursdag og fest i hele Norge."
+  },
+  "Shell": {
+    "menu": "Meny",
+    "openMenu": "Åpne meny",
+    "closeMenu": "Lukk meny",
+    "whatToOrder": "Hva vil du bestille?",
+    "myWedding": "Mitt bryllup",
+    "myBusiness": "Min bedrift",
+    "becomeSupplier": "Bli leverandør",
+    "saved": "Lagret",
+    "home": "Nordic Occasions – til forsiden",
+    "mainNav": "Hovedmeny",
+    "venues": "Lokaler",
+    "dj": "DJ",
+    "photographer": "Fotograf",
+    "equipment": "Utstyr",
+    "shortcuts": "Snarveier",
+    "venuesFull": "Selskapslokaler",
+    "privacy": "Personvern (utkast)",
+    "preview": "Privat forhåndsvisning · Eksempeldata · Ingen bestillinger sendes",
+    "soonInline": " · Kommer snart",
+    "soonBadge": "Kommer",
+    "soon": "Kommer snart",
+    "venuesMeanwhile": "Se selskapslokaler i mellomtiden"
+  },
+  "Nav": {
+    "venues": {
+      "label": "Selskapslokaler",
+      "description": "Finn lokalet til bryllup, bursdag og fest"
+    },
+    "dj": {
+      "label": "DJ",
+      "description": "Musikk og stemning hele kvelden"
+    },
+    "photographer": {
+      "label": "Fotograf",
+      "description": "Fang øyeblikkene"
+    },
+    "equipment": {
+      "label": "Utstyrsutleie",
+      "description": "Fotoboks, bryllupsbil og mer"
+    },
+    "findRental": "Finn utleiere",
+    "photobooth": "Fotoboks",
+    "photowall": "Fotovegg og rekvisitter",
+    "weddingCar": "Bryllupsbil",
+    "otherEquipment": "Annet utstyr",
+    "cards": {
+      "label": "Bestilling av bryllupskort",
+      "description": "Invitasjoner, menykort og bordkort"
+    }
+  },
+  "Home": {
+    "metaTitle": "NordicOccasions – Planlegg bryllup, bursdag og selskap",
+    "metaDescription": "Samle gjesteliste, invitasjoner og budsjett i Mitt bryllup. Finn lokaler, DJ, fotograf og utstyr til bryllup, bursdag, konfirmasjon og firmafest.",
+    "heroLine1": "Hele feiringen.",
+    "heroLine2": "På ett sted.",
+    "heroText": "Planlegg bryllupet med gjesteliste, invitasjoner og budsjett. Finn lokaler og leverandører til både bryllup, bursdager og andre selskaper.",
+    "start": "Start planleggingen →",
+    "findSuppliers": "Finn leverandører ↓",
+    "whatCelebrate": "Hva skal du feire?",
+    "wedding": "Bryllup",
+    "birthday": "Bursdag",
+    "confirmation": "Konfirmasjon",
+    "corporate": "Firmafest",
+    "other": "Andre selskaper",
+    "openPlanner": "Åpne Mitt bryllup",
+    "seeVenues": "Se lokaler",
+    "findSuppliersHint": "Finn leverandører",
+    "planTitle": "Fra første gjest til siste detalj",
+    "planText": "Følg sjekklisten, hold styr på budsjettet og send personlige invitasjoner. Når gjestene svarer, oppdateres gjestelisten og dere kan sette opp bordplanen.",
+    "tryPlanner": "Prøv planleggeren →",
+    "withSample": "Med eksempeldata, uten innlogging.",
+    "planAlt": "Eksempel fra Mitt bryllup med gjestesvar, budsjett og neste oppgaver",
+    "demoLink": "Prøv leverandørsøk og booking i demo →",
+    "offersEyebrow": "Tilbud i Mitt bryllup",
+    "offersTitle": "La leverandørene komme til dere",
+    "step1": "Fortell hva dere trenger.",
+    "step2": "Sammenlign pris og innhold.",
+    "step3": "Velg tilbudet som passer dere.",
+    "requestOffer": "Be om tilbud →",
+    "privateTest": "Privat test · Ingen bindende bestillinger eller betaling.",
+    "supplierTitle": "Er du DJ, fotograf eller utleier?",
+    "supplierText": "Vis frem det du tilbyr og motta relevante forespørsler. Gratis registrering i lanseringsperioden, uten provisjon.",
+    "become": "Bli leverandør →"
+  },
+  "HomeSearch": {
+    "title": "Finn leverandører til feiringen",
+    "service": "Tjeneste",
+    "region": "Region",
+    "allNorway": "Hele Norge",
+    "date": "Dato (valgfritt)",
+    "guests": "Antall gjester",
+    "guestsExample": "F.eks. 80",
+    "search": "Søk →",
+    "venues": "Lokaler",
+    "dj": "DJ",
+    "photographer": "Fotograf",
+    "rental": "Utleie",
+    "seeVenues": "Se lokaler",
+    "findDj": "Finn DJ",
+    "findPhotographer": "Finn fotograf",
+    "findRental": "Finn utleier",
+    "equipmentExamples": "Se eksempler på utstyr og priser →"
+  },
+  "NotFound": {
+    "title": "Fant ikke siden",
+    "text": "Adressen finnes ikke, eller siden er flyttet. Sjekk at lenken er skrevet riktig.",
+    "home": "Til forsiden",
+    "venues": "Finn selskapslokaler"
+  },
+  "ErrorPage": {
+    "title": "Noe gikk galt",
+    "help": "Hvis feilen fortsetter, oppgi feilkoden og tidspunktet når du ber om hjelp. Ikke del invitasjonslenker eller personopplysninger.",
+    "retry": "Prøv igjen"
   }
 }
