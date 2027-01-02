@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useTranslations } from "next-intl";
 export const supplierKey = "nordic.saved.suppliers";
 export function useSaved(key = "nordic.saved.venues") {
   const [ids, setIds] = useState<string[] | null>(null);
@@ -49,6 +50,7 @@ export function SaveButton({
   name: string;
   supplier?: boolean;
 }) {
+  const t = useTranslations("Venues");
   const { ids, toggle, error } = useSaved(supplier ? supplierKey : undefined);
   const active = ids?.includes(slug);
   return (
@@ -57,7 +59,7 @@ export function SaveButton({
         type="button"
         disabled={!ids}
         aria-pressed={!!active}
-        aria-label={active ? "Fjern " + name + " fra lagrede" : "Lagre " + name}
+        aria-label={t(active ? "unsave" : "save", { name })}
         onClick={() => toggle(slug)}
         className="grid size-11 place-items-center rounded-full bg-white text-2xl text-navy-900 shadow-sm hover:bg-gold-100"
       >
@@ -65,7 +67,7 @@ export function SaveButton({
       </button>
       {error && (
         <span role="alert" className="bg-white p-1 text-xs">
-          Lagring er blokkert
+          {t("saveBlocked")}
         </span>
       )}
     </div>

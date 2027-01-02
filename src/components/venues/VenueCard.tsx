@@ -4,14 +4,17 @@ import { formatPriceRange } from "@/lib/format";
 import { averageRating } from "@/lib/venues";
 import type { Venue } from "@/types/venue";
 import HoverGallery from "./HoverGallery";
+import { getLocale, getTranslations } from "next-intl/server";
 
-export default function VenueCard({
+export default async function VenueCard({
   venue,
   date,
 }: {
   venue: Venue;
   date?: string;
 }) {
+  const t = await getTranslations("Venues");
+  const locale = await getLocale();
   const rating = averageRating(venue);
   const href = `/selskapslokaler/${venue.slug}${date ? `?date=${date}` : ""}`;
 
@@ -29,14 +32,18 @@ export default function VenueCard({
             {rating && <span className="text-sm">★ {rating}</span>}
           </div>
           <p className="text-sm text-stone-500">
-            {venue.place}, {venue.region} · opptil {venue.capacity} gjester
+            {t("cardLine", {
+              place: venue.place,
+              region: venue.region,
+              capacity: venue.capacity,
+            })}
           </p>
           <p className="mt-2 text-sm text-stone-700">
             {venue.shortDescription}
           </p>
           <p className="mt-3 font-medium">
-            {formatPriceRange(venue.priceMin, venue.priceMax)}
-            <span className="font-normal text-stone-500"> · prisestimat</span>
+            {formatPriceRange(venue.priceMin, venue.priceMax, locale)}
+            <span className="font-normal text-stone-500">{t("estimate")}</span>
           </p>
         </div>
       </Link>

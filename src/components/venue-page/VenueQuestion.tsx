@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { todayIso } from "@/lib/dates";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
+import { useLocale, useTranslations } from "next-intl";
+import { formatDate } from "@/lib/format";
 export default function VenueQuestion({
   name,
   capacity,
@@ -11,6 +13,15 @@ export default function VenueQuestion({
   capacity: number;
   date?: string;
 }) {
+  const t = useTranslations("Venues");
+  const locale = useLocale();
+  const events = [
+    t("eventWedding"),
+    t("eventBirthday"),
+    t("eventCorporate"),
+    t("eventConfirmation"),
+    t("eventOther"),
+  ];
   const [draft, setDraft] = useState("");
   const [copied, setCopied] = useState(false);
   return (
@@ -23,31 +34,32 @@ export default function VenueQuestion({
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
+        const day = String(data.get("date") ?? "");
         setDraft(
-          `Hei! Vi planlegger ${data.get("event")} for ${data.get("guests")} gjester${data.get("date") ? " den " + data.get("date") : " (dato ikke bestemt)"}. Har dere ledig på ${name}, og hva er inkludert i prisen?\n${data.get("message")}`,
+          t("draft", {
+            event: String(data.get("event")),
+            guests: String(data.get("guests")),
+            when: day
+              ? t("draftOn", { date: formatDate(day, locale) })
+              : t("draftUnknown"),
+            name,
+            message: String(data.get("message") ?? ""),
+          }),
         );
       }}
     >
-      <h2 className="text-2xl">Spør om pris og ledighet</h2>
-      <p className="text-sm text-stone-600">
-        Lag et utkast uten å avtale befaring. Ingen melding sendes.
-      </p>
+      <h2 className="text-2xl">{t("askTitle")}</h2>
+      <p className="text-sm text-stone-600">{t("askIntro")}</p>
       <label className={labelClass}>
-        Anledning
+        {t("askEvent")}
         <select name="event" className={fieldClass}>
-          {[
-            "bryllup",
-            "bursdag",
-            "firmafest",
-            "konfirmasjon",
-            "et arrangement",
-          ].map((x) => (
+          {events.map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>
       </label>
       <label className={labelClass}>
-        Dato (valgfritt)
+        {t("askDate")}
         <input
           className={fieldClass}
           name="date"
@@ -57,23 +69,23 @@ export default function VenueQuestion({
         />
       </label>
       <label className={labelClass}>
-        Antall gjester
+        {t("askGuests")}
         <input
           required
           name="guests"
           type="number"
           min="1"
           max={capacity}
-          placeholder={"Maks " + capacity}
+          placeholder={t("askMax", { capacity })}
           className={fieldClass}
         />
       </label>
       <label className={labelClass}>
-        Andre spørsmål
+        {t("askOther")}
         <textarea name="message" rows={2} className={fieldClass} />
       </label>
       <button className="w-full rounded-lg bg-navy-900 p-3 text-white">
-        Lag forespørsel
+        {t("askSubmit")}
       </button>
       {draft && (
         <div aria-live="polite">
@@ -90,7 +102,7 @@ export default function VenueQuestion({
               }
             }}
           >
-            {copied ? "Kopiert" : "Kopier tekst"}
+            {copied ? t("copied") : t("copy")}
           </button>
         </div>
       )}

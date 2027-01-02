@@ -3,6 +3,7 @@
 // "Kontakt eier for befaring": velg dag i kalenderen, fyll inn kontaktinfo, send.
 import { useState } from "react";
 import { formatDate } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
 import BookingCalendar from "./BookingCalendar";
 import BefaringSent from "./BefaringSent";
 
@@ -21,6 +22,8 @@ export default function BefaringForm({
   unavailable,
   eventDate,
 }: Props) {
+  const t = useTranslations("Venues");
+  const locale = useLocale();
   const [viewingDate, setViewingDate] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
@@ -37,7 +40,9 @@ export default function BefaringForm({
     });
     if (res.ok) return setStatus("sent");
     const body = await res.json().catch(() => ({}));
-    setError(body.error ?? "Noe gikk galt. Prøv igjen.");
+    setError(
+      locale === "nb" && body.error ? body.error : t("visitError"),
+    );
     setStatus("idle");
   }
 
@@ -48,11 +53,11 @@ export default function BefaringForm({
       onSubmit={onSubmit}
       className="space-y-4 rounded-2xl bg-white p-6 shadow-sm"
     >
-      <h2 className="text-xl font-semibold">Kontakt eier for befaring</h2>
+      <h2 className="text-xl font-semibold">{t("visitTitle")}</h2>
 
       <div>
         <p className="mb-2 text-sm font-medium text-stone-600">
-          1. Velg dag for befaring
+          {t("visitStep1")}
         </p>
         <BookingCalendar
           unavailable={unavailable}
@@ -61,26 +66,27 @@ export default function BefaringForm({
         />
         {viewingDate && (
           <p className="mt-2 text-sm">
-            Valgt: <strong>{formatDate(viewingDate)}</strong>
+            {t("visitSelected")}{" "}
+            <strong>{formatDate(viewingDate, locale)}</strong>
           </p>
         )}
       </div>
 
       <div className="space-y-3">
         <p className="text-sm font-medium text-stone-600">
-          2. Dine opplysninger
+          {t("visitStep2")}
         </p>
-        <input name="name" required placeholder="Navn" className={input} />
+        <input name="name" required placeholder={t("visitName")} className={input} />
         <input
           name="email"
           type="email"
           required
-          placeholder="E-post"
+          placeholder={t("visitEmail")}
           className={input}
         />
-        <input name="phone" placeholder="Telefon" className={input} />
+        <input name="phone" placeholder={t("visitPhone")} className={input} />
         <label className="block text-sm text-stone-600">
-          Dato for arrangementet
+          {t("visitEventDate")}
           <input
             name="eventDate"
             type="date"
@@ -92,13 +98,13 @@ export default function BefaringForm({
           name="guests"
           type="number"
           min={1}
-          placeholder="Antall gjester"
+          placeholder={t("visitGuests")}
           className={input}
         />
         <textarea
           name="message"
           rows={3}
-          placeholder="Fortell litt om arrangementet"
+          placeholder={t("visitMessage")}
           className={input}
         />
       </div>
@@ -110,10 +116,10 @@ export default function BefaringForm({
         className="w-full rounded-lg bg-navy-900 py-3 font-semibold text-white hover:bg-navy-700 disabled:opacity-40"
       >
         {status === "sending"
-          ? "Sender…"
+          ? t("visitSending")
           : viewingDate
-            ? "Send forespørsel"
-            : "Velg dag for befaring først"}
+            ? t("visitSend")
+            : t("visitPick")}
       </button>
     </form>
   );

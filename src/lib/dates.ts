@@ -1,6 +1,8 @@
 // Datohjelpere for kalenderen. Alle datoer lagres som tekst: ÅÅÅÅ-MM-DD.
 
 export const WEEKDAYS = ["Ma", "Ti", "On", "To", "Fr", "Lø", "Sø"];
+export const weekdays = (locale = "nb") =>
+  locale === "en" ? ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"] : WEEKDAYS;
 
 export function toIso(date: Date): string {
   const y = date.getFullYear();
@@ -13,8 +15,8 @@ export function todayIso(): string {
   return toIso(new Date());
 }
 
-export function monthLabel(year: number, month: number): string {
-  return new Date(year, month, 1).toLocaleDateString("nb-NO", {
+export function monthLabel(year: number, month: number, locale = "nb"): string {
+  return new Date(year, month, 1).toLocaleDateString(locale === "en" ? "en-GB" : "nb-NO", {
     month: "long",
     year: "numeric",
   });
