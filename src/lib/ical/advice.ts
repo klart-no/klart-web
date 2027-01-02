@@ -20,3 +20,24 @@ export function syncAdvice(code: string): string {
       return "Kunne ikke hente kalenderen akkurat nå. Prøv igjen senere.";
   }
 }
+
+// The key of the translated advice for a failure code ("Calendar.advice.<key>").
+export function adviceKey(
+  code: string,
+): "url" | "blocked" | "dns" | "status" | "format" | "slow" | "other" {
+  switch (code) {
+    case "url":
+    case "blocked":
+    case "dns":
+    case "status":
+    case "format":
+      return code;
+    case "timeout":
+    case "size":
+    case "redirects":
+    case "limit":
+      return "slow";
+    default:
+      return "other";
+  }
+}

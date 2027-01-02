@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 export default function Footer() {
   return (
     <footer className="mt-16 bg-navy-950 py-8 text-center text-sm text-gold-200">

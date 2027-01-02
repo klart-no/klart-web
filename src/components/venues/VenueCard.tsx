@@ -1,5 +1,5 @@
 import { SaveButton } from "./Saved";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { formatPriceRange } from "@/lib/format";
 import { averageRating } from "@/lib/venues";
 import type { Venue } from "@/types/venue";

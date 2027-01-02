@@ -1,6 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import MainMenu from "./MainMenu";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 // Toppfeltet: går fra logoens mørke marineblå til en litt lysere tone mot høyre.
 export default function Header() {
@@ -42,6 +43,7 @@ export default function Header() {
         >
           Min bedrift
         </Link>
+        <LanguageSwitcher />
         <Link
           href="/favoritter"
           className="ml-auto lg:ml-0 shrink-0 rounded-full border border-gold-300/50 px-3 py-2 text-sm text-gold-100 hover:bg-white/10"

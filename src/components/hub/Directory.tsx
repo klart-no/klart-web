@@ -1,6 +1,6 @@
 /** Fetch published supplier listings for public search and detail views. */
 /* eslint-disable @next/next/no-img-element -- Private, expiring Supabase URLs must not be cached by the image optimizer. */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { SaveButton } from "../venues/Saved";
 import {
   supplierNames,
@@ -187,9 +187,9 @@ export async function SupplierDirectory({
           ) : (
             <p className="text-stone-600">
               Bruk hjertet for å{" "}
-              <a href="/favoritter" className="underline underline-offset-4">
+              <Link href="/favoritter" className="underline underline-offset-4">
                 sammenligne lagrede leverandører
-              </a>
+              </Link>
               .
             </p>
           )}
@@ -461,9 +461,9 @@ export async function Detail({
             date={search.date}
             blocked={row.listing_busy_dates.map((d) => d.date)}
           />
-          <a className="block text-center text-sm underline" href="/favoritter">
+          <Link className="block text-center text-sm underline" href="/favoritter">
             Sammenlign lagrede leverandører →
-          </a>
+          </Link>
         </aside>
       </div>
     </div>

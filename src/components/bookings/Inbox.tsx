@@ -1,4 +1,5 @@
 "use client";
+import { Link } from "@/i18n/navigation";
 import BookingCard from "./BookingCard";
 import { unread, type Thread } from "./model";
 import { useInbox } from "./useInbox";
@@ -27,9 +28,9 @@ export function CoupleInbox({ compact = false }: { compact?: boolean }) {
   const n = rows.filter(unread).length;
   if (compact)
     return n ? (
-      <a className="panel block" href="/mitt-bryllup?vis=booking#plan-13">
+      <Link className="panel block" href="/mitt-bryllup?vis=booking#plan-13">
         Nytt fra leverandører · {n} samtaler →
-      </a>
+      </Link>
     ) : null;
   return (
     <section className="panel mb-5 space-y-3">

@@ -1,7 +1,7 @@
 "use client";
 
 // Menyknappen øverst til venstre. Innholdet styres fra src/config/navigation.ts.
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useState } from "react";
 import { navigation, type NavItem } from "@/config/navigation";
 import WipBadge from "@/components/ui/WipBadge";

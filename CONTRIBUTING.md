@@ -35,6 +35,17 @@ Add tests for new logic. Name new test files `tests/<topic>.test.ts`; `npm test`
 - Ask the other maintainer for review. Merge with a merge commit, as the history already does.
 - Delete the branch after merging.
 
+## Languages
+
+The site is being prepared for Norwegian (source), English, German, French, Spanish, Tamil, Hindi and Urdu. Norwegian keeps today's addresses (`/dj`); other languages get a prefix (`/en/dj`). Pages live under `src/app/[locale]/`; API routes stay in `src/app/api/`.
+
+- **Texts** live in `src/i18n/messages/<language>.json`. `nb.json` is the source and `en.json` must have exactly the same keys and placeholders (a test fails otherwise). Other languages may leave keys out and then show English.
+- **Use them** with `useTranslations("Namespace")` in a component, or `getTranslations` on the server. See `components/hub/CalendarLink.tsx` for a worked example. New screens should use the dictionary from the start; older screens are moved one area at a time.
+- **Links** should come from `@/i18n/navigation` (`Link`, `useRouter`, `usePathname`), not `next/link`, so the visitor stays in their language.
+- **A language is offered in the switcher** only when `ready: true` in `src/i18n/languages.ts`, which means a native reader has reviewed its texts. Do not switch it on before that.
+- **Only what we write is translated.** Text a supplier or couple types is shown as written.
+- **The password gate** in `src/middleware.ts` understands a language prefix only for the public invitation page (`/en/invitasjon`). Do not widen that.
+
 ## Environments
 
 Local development talks to the **test** Supabase project. Keep `.env.local` pointed at it.

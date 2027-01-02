@@ -4,7 +4,7 @@ import BidForm from "./BidForm";
 import { issue } from "@/lib/diagnostics";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import type { Section } from "../bookings/DeskNavigation";
 type Desk = {
   revision: number;

@@ -2,6 +2,7 @@
 "use client";
 import { issue, explain } from "@/lib/diagnostics";
 import { useState, useRef, useEffect } from "react";
+import { Link } from "@/i18n/navigation";
 import ReviewSummary, { summarize, type ReviewGroup } from "./ReviewSummary";
 import ProgressBar from "./ProgressBar";
 import { createClient } from "@/lib/supabase/client";
@@ -175,12 +176,12 @@ function Registration({
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
-        <a
+        <Link
           className="font-semibold underline underline-offset-4"
           href="/leverandor/min-bedrift"
         >
           ← Min bedrift
-        </a>
+        </Link>
         <span className="break-all">{email}</span>
         <button
           disabled={!!progress}
@@ -206,9 +207,9 @@ function Registration({
           <p className="my-4">
             Vi har mottatt opplysningene dine. Profilen er ikke offentlig ennå.
           </p>
-          <a href="/leverandor/min-bedrift" className="underline">
+          <Link href="/leverandor/min-bedrift" className="underline">
             Følg status i Min bedrift →
-          </a>
+          </Link>
         </section>
       ) : (
         <form

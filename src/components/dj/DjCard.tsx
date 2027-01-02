@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import HoverGallery from "@/components/venues/HoverGallery";
 import { formatPriceRange } from "@/lib/format";
 import { averageVendorRating, mediaSummary } from "@/lib/vendors";

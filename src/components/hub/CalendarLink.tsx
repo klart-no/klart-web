@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormatter, useTranslations } from "next-intl";
 import { issue } from "@/lib/diagnostics";
-import { syncAdvice } from "@/lib/ical/advice";
+import { adviceKey } from "@/lib/ical/advice";
 import { createClient } from "@/lib/supabase/client";
 import {
   connectCalendar,
@@ -28,6 +29,8 @@ export default function CalendarLink({ listing }: { listing: string }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [formKey, setFormKey] = useState(0);
   const router = useRouter();
+  const t = useTranslations("Calendar");
+  const format = useFormatter();
 
   async function load() {
     const { data, error } = await createClient().rpc(
@@ -49,7 +52,10 @@ export default function CalendarLink({ listing }: { listing: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listing]);
 
-  async function act(run: () => Promise<CalendarResult>, done: string) {
+  async function act(
+    run: () => Promise<CalendarResult>,
+    done: "connected" | "refreshed" | "disconnected",
+  ) {
     setBusy(true);
     setMessage("");
     let result: CalendarResult;
@@ -58,7 +64,13 @@ export default function CalendarLink({ listing }: { listing: string }) {
     } catch {
       result = { ok: false, message: issue("CAL-001") };
     }
-    setMessage(result.ok ? done : result.message);
+    setMessage(
+      result.ok
+        ? t(`done.${done}`)
+        : result.code
+          ? t(`advice.${adviceKey(result.code)}`)
+          : result.message,
+    );
     await load();
     // Refresh the busy days from the server without leaving this page.
     if (result.ok) {
@@ -69,7 +81,7 @@ export default function CalendarLink({ listing }: { listing: string }) {
   }
 
   const synced = status?.last_synced_at
-    ? new Date(status.last_synced_at).toLocaleString("nb-NO", {
+    ? format.dateTime(new Date(status.last_synced_at), {
         dateStyle: "medium",
         timeStyle: "short",
       })
@@ -78,22 +90,21 @@ export default function CalendarLink({ listing }: { listing: string }) {
   return (
     <section className="space-y-3" aria-labelledby={`cal-${listing}`}>
       <h4 id={`cal-${listing}`} className="text-lg">
-        Koble kalenderen din
+        {t("title")}
       </h4>
-      <p>
-        Lim inn den private iCal-lenken fra Google, Outlook eller Apple. Vi
-        henter bare datoer du er opptatt, aldri tittel, sted eller deltakere.
-        Avtaler markert som «ledig» blokkerer ikke datoen.
-      </p>
-      {status === undefined && !loadFailed && <p>Henter status…</p>}
+      <p>{t("intro")}</p>
+      {status === undefined && !loadFailed && <p>{t("loading")}</p>}
       {status && (
         <p role="status">
-          Koblet til {status.host}.{" "}
+          {t("connectedTo", { host: status.host })}{" "}
           {status.status === "active" && synced
-            ? `Sist oppdatert ${synced} · ${status.day_count ?? 0} opptatte datoer.`
+            ? t("updated", {
+                date: synced,
+                days: t("busyDays", { count: status.day_count ?? 0 }),
+              })
             : status.status === "error"
-              ? syncAdvice(status.last_error ?? "other")
-              : "Venter på første henting."}
+              ? t(`advice.${adviceKey(status.last_error ?? "other")}`)
+              : t("waiting")}
         </p>
       )}
       {status !== undefined && (
@@ -104,16 +115,11 @@ export default function CalendarLink({ listing }: { listing: string }) {
             e.preventDefault();
             const form = e.currentTarget;
             const link = String(new FormData(form).get("link") ?? "");
-            void act(
-              () => connectCalendar(listing, link),
-              "Kalenderen er koblet til.",
-            );
+            void act(() => connectCalendar(listing, link), "connected");
           }}
         >
           <label className="block space-y-1 font-medium">
-            <span>
-              {status ? "Ny kalenderlenke" : "Privat kalenderlenke (iCal)"}
-            </span>
+            <span>{status ? t("newLink") : t("privateLink")}</span>
             <input
               className="w-full rounded-lg border border-stone-300 bg-white px-3 py-3 font-normal focus:border-gold-500 focus:outline-none"
               required
@@ -129,7 +135,7 @@ export default function CalendarLink({ listing }: { listing: string }) {
               className="rounded-lg bg-navy-900 px-6 py-3 font-medium text-white hover:opacity-90 disabled:opacity-50"
               disabled={busy}
             >
-              {busy ? "Kobler til…" : status ? "Bytt lenke" : "Koble til"}
+              {busy ? t("connecting") : status ? t("replace") : t("connect")}
             </button>
             {status && (
               <>
@@ -138,26 +144,20 @@ export default function CalendarLink({ listing }: { listing: string }) {
                   className="rounded-lg border border-gold-500 bg-white px-5 py-3 font-medium text-navy-900 hover:bg-gold-50 disabled:opacity-50"
                   disabled={busy}
                   onClick={() =>
-                    void act(
-                      () => syncCalendar(listing),
-                      "Kalenderen er oppdatert.",
-                    )
+                    void act(() => syncCalendar(listing), "refreshed")
                   }
                 >
-                  Oppdater nå
+                  {t("refresh")}
                 </button>
                 <button
                   type="button"
                   className="rounded-lg border border-gold-500 bg-white px-5 py-3 font-medium text-navy-900 hover:bg-gold-50 disabled:opacity-50"
                   disabled={busy}
                   onClick={() =>
-                    void act(
-                      () => disconnectCalendar(listing),
-                      "Kalenderen er koblet fra.",
-                    )
+                    void act(() => disconnectCalendar(listing), "disconnected")
                   }
                 >
-                  Koble fra
+                  {t("disconnect")}
                 </button>
               </>
             )}
@@ -166,24 +166,15 @@ export default function CalendarLink({ listing }: { listing: string }) {
       )}
       <details>
         <summary className="cursor-pointer font-medium">
-          Hvor finner jeg lenken?
+          {t("help.title")}
         </summary>
         <ul className="mt-2 list-inside list-disc space-y-1">
-          <li>
-            Google: Innstillinger → velg kalender → «Hemmelig adresse i
-            iCal-format»
-          </li>
-          <li>
-            Outlook: Innstillinger → Kalender → Delte kalendere → Publiser
-          </li>
-          <li>Apple: Kalender i iCloud → Del → Offentlig kalender</li>
+          <li>{t("help.google")}</li>
+          <li>{t("help.outlook")}</li>
+          <li>{t("help.apple")}</li>
         </ul>
       </details>
-      <p className="text-sm">
-        Lenken er hemmelig: alle som har den kan se kalenderen din. Vi lagrer
-        den kryptert og viser den aldri igjen. Du kan når som helst koble fra
-        eller lage en ny lenke hos kalenderleverandøren.
-      </p>
+      <p className="text-sm">{t("secret")}</p>
       {message && <p role="alert">{message}</p>}
     </section>
   );

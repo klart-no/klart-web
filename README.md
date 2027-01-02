@@ -17,7 +17,7 @@ npm run dev
 
 | Oppgave                       | Start her                                                                                      | Hvor data kommer fra                                                                                          |
 | ----------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Meny og forside               | `src/config/navigation.ts`, `src/components/layout`, `src/app/page.tsx`                        | Felles navigasjon og kategorier                                                                               |
+| Meny og forside               | `src/config/navigation.ts`, `src/components/layout`, `src/app/[locale]/page.tsx`                        | Felles navigasjon og kategorier                                                                               |
 | Passordbeskyttelse            | `src/middleware.ts`                                                                            | `SITE_PASSWORD` og en tidsbegrenset informasjonskapsel                                                        |
 | Mitt bryllup                  | [Kart over planleggeren](src/components/wedding/README.md)                                     | Supabase eller nettleserens demo                                                                              |
 | DJ og fotograf                | `src/components/hub/Directory.tsx`, `model.ts`, `server.ts`                                    | Publiserte profiler i `listings` og private mediefiler                                                        |

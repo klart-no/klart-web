@@ -1,0 +1,42 @@
+{
+  "Language": {
+    "label": "Language"
+  },
+  "Calendar": {
+    "title": "Connect your calendar",
+    "intro": "Paste the private iCal link from Google, Outlook or Apple. We only read the dates you are busy, never the title, place or attendees. Events marked “free” do not block the date.",
+    "loading": "Loading status…",
+    "connectedTo": "Connected to {host}.",
+    "updated": "Last updated {date} · {days}.",
+    "busyDays": "{count, plural, one {# busy date} other {# busy dates}}",
+    "waiting": "Waiting for the first import.",
+    "newLink": "New calendar link",
+    "privateLink": "Private calendar link (iCal)",
+    "connect": "Connect",
+    "replace": "Replace link",
+    "connecting": "Connecting…",
+    "refresh": "Refresh now",
+    "disconnect": "Disconnect",
+    "done": {
+      "connected": "The calendar is connected.",
+      "refreshed": "The calendar is up to date.",
+      "disconnected": "The calendar is disconnected."
+    },
+    "help": {
+      "title": "Where do I find the link?",
+      "google": "Google: Settings → choose the calendar → “Secret address in iCal format”",
+      "outlook": "Outlook: Settings → Calendar → Shared calendars → Publish",
+      "apple": "Apple: Calendar in iCloud → Share → Public calendar"
+    },
+    "secret": "The link is secret: anyone who has it can see your calendar. We store it encrypted and never show it again. You can disconnect at any time or make a new link with your calendar provider.",
+    "advice": {
+      "url": "The link does not look right. Paste the whole iCal link (https://…) from your calendar.",
+      "blocked": "The link points to an address we cannot fetch from. Use the public iCal link from Google, Outlook or Apple.",
+      "dns": "We could not find the website in the link. Check that the whole link was copied.",
+      "status": "The calendar did not reply with a calendar file. The link may be switched off or replaced. Make a new one in your calendar.",
+      "format": "The link did not give a valid calendar. Check that it is the iCal link (often ending in .ics).",
+      "slow": "The calendar is too large or too slow to fetch. Try again later.",
+      "other": "We could not fetch the calendar right now. Try again later."
+    }
+  }
+}
