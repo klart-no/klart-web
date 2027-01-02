@@ -1,14 +1,22 @@
 import { useState } from "react";
-import { recipient, smsDraft } from "@/lib/invitations";
+import LanguageChoice from "./LanguageChoice";
+import {
+  invitationPath,
+  type Language,
+  recipient,
+  smsDraft,
+} from "@/lib/invitations";
 import type { Wedding } from "@/lib/wedding";
 import { themes } from "../Stationery";
 
 export default function TestInvitation({ w }: { w: Wedding }) {
   const [phone, setPhone] = useState("");
   const number = recipient({ phone }, "sms");
-  const path =
-    "/invitasjon#test-" +
-    Math.max(0, themes.indexOf(w.invitation?.theme ?? ""));
+  const [language, setLanguage] = useState<Language>("nb");
+  const path = invitationPath(
+    language,
+    "test-" + Math.max(0, themes.indexOf(w.invitation?.theme ?? "")),
+  );
   return (
     <details className="rounded-xl bg-stone-50 p-4">
       <summary className="cursor-pointer">Send testinvitasjon</summary>
@@ -16,6 +24,7 @@ export default function TestInvitation({ w }: { w: Wedding }) {
         Prøv den lagrede malen med en fiktiv familie. Svar lagres ikke. Du
         sender selv fra Meldinger.
       </p>
+      <LanguageChoice value={language} change={setLanguage} />
       <label>
         Ditt mobilnummer
         <input
@@ -35,7 +44,9 @@ export default function TestInvitation({ w }: { w: Wedding }) {
                 navigator.maxTouchPoints > 1);
             location.href = smsDraft(
               number,
-              "TEST – Hei Familien Hansen! Prøv invitasjonen her: " +
+              (language === "en"
+                ? "TEST – Hi Hansen family! Try your invitation here: "
+                : "TEST – Hei Familien Hansen! Prøv invitasjonen her: ") +
                 location.origin +
                 path,
               apple,

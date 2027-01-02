@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Guest, Wedding, GuestAction } from "@/lib/wedding";
-import { invitationText } from "@/lib/invitations";
+import { type Language, invitationText } from "@/lib/invitations";
 export default function Share({
+  language,
   g,
   w,
   url,
@@ -9,6 +10,7 @@ export default function Share({
   busy,
   demo,
 }: {
+  language: Language;
   g: Guest;
   w: Wedding;
   url: string;
@@ -18,9 +20,9 @@ export default function Share({
 }) {
   const [notice, tell] = useState("");
   const reminder = !!g.sent_at && g.attending === null;
-  const body = invitationText(w, g, reminder, url);
+  const body = invitationText(w, g, reminder, url, "", language);
   const email = g.email || "";
-  const title = "Bryllup · " + w.couple;
+  const title = (language === "en" ? "Wedding · " : "Bryllup · ") + w.couple;
   return (
     <details className="my-4 rounded-xl bg-white p-4 text-left">
       <summary className="cursor-pointer">

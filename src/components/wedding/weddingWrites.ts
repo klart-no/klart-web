@@ -96,6 +96,13 @@ export function weddingWrites(
   function change(guest: Guest, action: GuestAction) {
     return run(async () => {
       if (!plan) throw Error();
+      if (
+        guest.invitation_no &&
+        plan.guests.some(
+          (g) => g.id !== guest.id && g.invitation_no === guest.invitation_no,
+        )
+      )
+        throw Error();
       if (!demo && db) {
         const table = db.from("no_guests");
         const patch =
@@ -108,6 +115,7 @@ export function weddingWrites(
                 }
               : {
                   guest_name: guest.guest_name,
+                  invitation_no: guest.invitation_no ?? null,
                   seats: guest.seats,
                   attending: guest.attending,
                   note: guest.note,

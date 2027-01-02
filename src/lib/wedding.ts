@@ -58,6 +58,9 @@ export type Task = {
   rule?: "design" | "sent" | "responses" | "program" | "chairs" | "kitchen";
 };
 export type Design = {
+  headingEn?: string;
+  greetingEn?: string;
+  detailsEn?: string;
   photo?: string;
   frame?: string;
   theme?: string;
@@ -98,6 +101,7 @@ export function fromRow(row: Wedding) {
 }
 
 export type Guest = {
+  invitation_no?: number | null;
   replied_at?: string | null;
   revision?: number;
   members?: Member[];
@@ -180,7 +184,7 @@ export type Member = {
   diet: string;
   consent: boolean;
 };
-export type Slot = { time: string; title: string };
+export type Slot = { titleEn?: string; time: string; title: string };
 export type Chair = { person: number; table: string; seat: number };
 export function readMembers(data: FormData, count: number): Member[] {
   return Array.from({ length: count }, (_, i) => {
@@ -335,6 +339,31 @@ export function allergySummary(food: { allergy: string }[]) {
 }
 
 // Match the database trigger in the offline demo. Never reuse a named chair on an ambiguous change.
+// Attendees come first for seating and catering. A decline clears all food data.
+export function keepInvitees(
+  before: Pick<Guest, "members" | "seats">,
+  attendees: Member[],
+  seats = before.seats,
+) {
+  const rest = (before.members || []).flatMap((m, i) => {
+    const slot = m.slot ?? String(i);
+    if (
+      !m.name.trim() ||
+      attendees.some(
+        (p) =>
+          p.slot === slot ||
+          (p.slot === undefined &&
+            p.name.trim().toLowerCase() === m.name.trim().toLowerCase()),
+      )
+    )
+      return [];
+    return [{ slot, name: m.name, allergy: "", diet: "", consent: false }];
+  });
+  return [
+    ...attendees,
+    ...rest.slice(0, Math.max(0, seats - attendees.length)),
+  ];
+}
 export function preservePeople(before: Guest, next: Member[]) {
   const old = before.members || [];
   const key = (m: Member) => m.name.trim().toLowerCase();

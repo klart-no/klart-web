@@ -40,9 +40,11 @@ export default function GuestExcel({
           "Telefon",
           "E-post",
           "Gruppe",
+          "Invitasjonsnr.",
+          "Navn på invitasjonen",
         ].map((header, i) => ({
           header,
-          width: [34, 15, 14, 20, 45, 46, 22, 34, 22][i],
+          width: [34, 15, 14, 20, 45, 46, 22, 34, 22, 20, 35][i],
         }));
         // Export each seat once, in table order, including pending guests when enabled.
         const household = new Map(
@@ -61,23 +63,37 @@ export default function GuestExcel({
             places.set(owner, positions);
           });
         }
-        for (const g of guests)
-          ws.addRow([
-            g.guest_name,
-            g.seats,
-            g.attending,
-            g.attending === null
-              ? "Venter"
-              : g.attending
-                ? "Kommer"
-                : "Kommer ikke",
-            g.message || "",
-            places.get(g.id)?.join(", ") || "",
-            g.phone || "",
-            g.email || "",
-            g.circle || "",
-          ]);
-        ws.autoFilter = "A1:I1";
+        for (const g of guests) {
+          const numbered =
+            !!g.invitation_no &&
+            g.members?.length === g.seats &&
+            g.members.every((m) => m.name.trim());
+          const rows = numbered
+            ? g.members!.map((m) => m.name)
+            : [g.guest_name];
+          rows.forEach((name, i) => {
+            const reply =
+              g.attending === null
+                ? null
+                : numbered
+                  ? Number(i < g.attending)
+                  : g.attending;
+            ws.addRow([
+              name,
+              numbered ? 1 : g.seats,
+              reply,
+              reply === null ? "Venter" : reply ? "Kommer" : "Kommer ikke",
+              i ? "" : g.message || "",
+              i ? "" : places.get(g.id)?.join(", ") || "",
+              i ? "" : g.phone || "",
+              i ? "" : g.email || "",
+              g.circle || "",
+              numbered ? g.invitation_no : "",
+              numbered ? g.guest_name : "",
+            ]);
+          });
+        }
+        ws.autoFilter = "A1:K1";
       }
       ws.getRow(1).eachCell((cell) => {
         cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -144,8 +160,10 @@ export default function GuestExcel({
       </summary>
       <div className="mt-4 space-y-4">
         <p className="text-sm">
-          Én rad per husstand. Bare navn er påkrevd. Tomt antall betyr én
-          invitert.
+          Bare navn er påkrevd. For en felles invitasjon bruker dere én rad per
+          person med samme invitasjonsnr. La antall stå tomt. Fyll inn telefon
+          på mottakerens rad og eventuelt «Navn på invitasjonen», f.eks.
+          Familien Hansen. Uten nummer gjelder én rad per husstand.
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <button

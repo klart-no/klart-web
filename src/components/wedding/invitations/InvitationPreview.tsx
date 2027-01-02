@@ -53,7 +53,12 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
             Se invitasjonen til {example.guest_name}
           </summary>
           <div className="mx-auto max-w-lg">
-            <Stationery w={w} guest={example.guest_name} link={link(example)} />
+            <Stationery
+              language={flow.language}
+              w={w}
+              guest={example.guest_name}
+              link={link(example)}
+            />
           </div>
           <p className="text-sm">
             På svarskjemaet kan gjestene melde om de kommer, oppgi matbehov og
@@ -70,7 +75,7 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
                 {g.guest_name} · {recipient(g, channel)}
               </b>
               <p className="whitespace-pre-line wrap-anywhere">
-                {invitationText(w, g, reminder, link(g), custom)}
+                {invitationText(w, g, reminder, link(g), custom, flow.language)}
               </p>
               <a
                 className="minor"

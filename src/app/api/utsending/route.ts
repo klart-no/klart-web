@@ -3,6 +3,8 @@ import { failureResponse, recordFailure } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
+  invitationPath,
+  type Language,
   destinationOwners,
   batchLimit,
   canInvite,
@@ -55,6 +57,7 @@ export async function POST(req: Request) {
       reminder,
       confirm,
       template = "",
+      language = "nb",
     }: {
       channel: Channel;
       owner: string;
@@ -63,9 +66,11 @@ export async function POST(req: Request) {
       reminder: boolean;
       confirm: boolean;
       template?: string;
+      language?: Language;
     } = await req.json();
     if (
       confirm !== true ||
+      !["nb", "en"].includes(language) ||
       typeof template !== "string" ||
       template.length > 600 ||
       !["sms", "email"].includes(channel) ||
@@ -174,8 +179,10 @@ export async function POST(req: Request) {
             w.data,
             g,
             reminder,
-            "https://www.nordicoccasions.no/invitasjon#" + g.token,
+            "https://www.nordicoccasions.no" +
+              invitationPath(language, g.token),
             template,
+            language,
           ),
         };
       },
@@ -185,7 +192,8 @@ export async function POST(req: Request) {
     const results = await deliver(
       channel,
       jobs,
-      "Bryllup · " + w.data.couple.replace(/[\r\n]/g, " "),
+      (language === "en" ? "Wedding · " : "Bryllup · ") +
+        w.data.couple.replace(/[\r\n]/g, " "),
       async (results) => {
         const { error } = await admin.rpc("no_dispatch_finish", { results });
         if (error) reconciliationFailed = true;

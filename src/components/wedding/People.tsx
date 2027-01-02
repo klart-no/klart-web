@@ -23,7 +23,30 @@ const choices = [
   "Lupin",
   "Sulfitter",
 ];
+const englishChoices: Record<string, string> = {
+  Peanøtter: "Peanuts",
+  Fisk: "Fish",
+  Laktose: "Lactose",
+  Melk: "Milk",
+  Egg: "Egg",
+  Gluten: "Gluten",
+  Hvete: "Wheat",
+  Mandler: "Almonds",
+  Hasselnøtter: "Hazelnuts",
+  Cashewnøtter: "Cashews",
+  Valnøtter: "Walnuts",
+  Pistasjnøtter: "Pistachios",
+  Skalldyr: "Crustaceans",
+  Bløtdyr: "Molluscs",
+  Soya: "Soy",
+  Sesam: "Sesame",
+  Selleri: "Celery",
+  Sennep: "Mustard",
+  Lupin: "Lupin",
+  Sulfitter: "Sulphites",
+};
 function Person({
+  en,
   i,
   member,
   guest,
@@ -31,6 +54,7 @@ function Person({
   i: number;
   member?: Member;
   guest: boolean;
+  en: boolean;
 }) {
   const [name, rename] = useState(member?.name || "");
   const changed =
@@ -57,9 +81,11 @@ function Person({
       : "";
   return (
     <fieldset className="grid gap-3 rounded-xl bg-stone-50 p-4 text-left">
-      <legend className="font-semibold">Gjest {i + 1}</legend>
+      <legend className="font-semibold">
+        {name.trim() || (en ? "Guest " : "Gjest ") + (i + 1)}
+      </legend>
       <label>
-        Fullt navn
+        {en ? "Full name" : "Fullt navn"}
         <input
           name={"person" + i}
           required={guest || !!(allergy || diet)}
@@ -71,15 +97,25 @@ function Person({
       {changed && (
         <label className="choice text-sm rounded-lg bg-amber-50 p-3">
           {!guest && <input required type="checkbox" key={name} />}
-          {guest
-            ? "Kontroller matbehov for"
-            : "Jeg har kontrollert matbehov og samtykke for"}{" "}
-          {name || "gjesten"}. Ved navnebytte må bordplassen kontrolleres.
+          {en ? (
+            "Please check dietary requirements and seating for " +
+            (name || "this guest") +
+            "."
+          ) : (
+            <>
+              {guest
+                ? "Kontroller matbehov for"
+                : "Jeg har kontrollert matbehov og samtykke for"}{" "}
+              {name || "gjesten"}. Ved navnebytte må bordplassen kontrolleres.
+            </>
+          )}
         </label>
       )}
       <fieldset className="space-y-3">
         <legend className="font-medium">
-          Har du allergier eller intoleranser?
+          {en
+            ? "Do you have any allergies or intolerances?"
+            : "Har du allergier eller intoleranser?"}
         </legend>
         <div className="grid grid-cols-2 gap-2">
           {["no", "yes"].map((value) => (
@@ -100,7 +136,7 @@ function Person({
                 checked={answer === value}
                 onChange={() => respond(value)}
               />
-              {value === "yes" ? "Ja" : "Nei"}
+              {value === "yes" ? (en ? "Yes" : "Ja") : en ? "No" : "Nei"}
             </label>
           ))}
         </div>
@@ -108,12 +144,14 @@ function Person({
         {answer === "yes" && (
           <>
             <p className="text-sm">
-              Velg alle som gjelder, eller skriv inn andre behov.
+              {en
+                ? "Select all that apply or enter other requirements below."
+                : "Velg alle som gjelder, eller skriv inn andre behov."}
             </p>
             <div className="flex flex-wrap gap-2">
               {choices.map((item) => (
                 <button
-                  key={item}
+                  key={en ? englishChoices[item] : item}
                   type="button"
                   aria-pressed={checked.includes(item)}
                   className="rounded-full border border-stone-300 bg-white px-3 py-2 text-sm aria-pressed:bg-navy-900 aria-pressed:text-white"
@@ -125,35 +163,43 @@ function Person({
                     )
                   }
                 >
-                  {item}
+                  {en ? englishChoices[item] : item}
                 </button>
               ))}
             </div>
             <label>
-              Andre allergier eller presiseringer
+              {en
+                ? "Other allergies or details"
+                : "Andre allergier eller presiseringer"}
               <input
                 value={other}
                 required={!checked.length}
                 pattern={checked.length ? undefined : ".*[^,;\\s].*"}
                 onChange={(e) => typeOther(e.target.value)}
                 maxLength={250}
-                placeholder="Skill flere med komma"
+                placeholder={
+                  en ? "Separate items with commas" : "Skill flere med komma"
+                }
               />
             </label>
             {allergy.length > 250 && (
-              <p role="alert">Kort ned opplysningene til 250 tegn.</p>
+              <p role="alert">
+                {en
+                  ? "Please use 250 characters or fewer."
+                  : "Kort ned opplysningene til 250 tegn."}
+              </p>
             )}
           </>
         )}
       </fieldset>
       <label>
-        Matønsker (valgfritt)
+        {en ? "Dietary preferences (optional)" : "Matønsker (valgfritt)"}
         <input
           name={"diet" + i}
           value={diet}
           onChange={(e) => change(e.target.value)}
           maxLength={250}
-          placeholder="F.eks. vegetar"
+          placeholder={en ? "E.g. vegetarian" : "F.eks. vegetar"}
         />
       </label>
       {!guest && (allergy || diet) && (
@@ -175,12 +221,16 @@ export default function People({
   members,
   count,
   guest = false,
+  en = false,
 }: {
   members?: Member[];
   count: number;
   guest?: boolean;
+  en?: boolean;
 }) {
-  const [picks, pick] = useState<number[]>([]);
+  const [picks, pick] = useState<number[]>(() =>
+    Array.from({ length: count }, (_, i) => i),
+  );
   const named = (members || [])
     .map((m, i) => ({ i, name: m.name }))
     .filter((m) => m.name);
@@ -251,15 +301,22 @@ export default function People({
               i={i}
               member={members?.[selecting ? picks[i] : i]}
               guest={guest}
+              en={en}
             />
           )}
         </div>
       ))}
       {count > 0 && (
         <p className="text-sm">
-          Alle med husstandens invitasjonslenke kan se og endre svaret. Velg
-          «Nei» og tøm matønsker for å fjerne opplysningene, og lagre på nytt.
-          Etter fristen kan du kontakte brudeparet.
+          {en ? (
+            "Anyone with this household link can view and edit your reply. To remove dietary information, select No, clear the preferences and save again. After the deadline, contact the couple."
+          ) : (
+            <>
+              Alle med husstandens invitasjonslenke kan se og endre svaret. Velg
+              «Nei» og tøm matønsker for å fjerne opplysningene, og lagre på
+              nytt. Etter fristen kan du kontakte brudeparet.
+            </>
+          )}
         </p>
       )}
     </div>

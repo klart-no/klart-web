@@ -89,6 +89,7 @@ export default function GuestList({
         (!group || group === g.circle) &&
         [
           g.guest_name,
+          String(g.invitation_no || ""),
           g.phone,
           g.email,
           g.circle,
@@ -179,6 +180,7 @@ export default function GuestList({
                   {selected === g.id ? "▾ " : "▸ "}
                   {g.guest_name}
                   <small className="block font-normal text-stone-600">
+                    {g.invitation_no && "Nr. " + g.invitation_no + " · "}
                     {g.seats} invitert {g.circle && " · " + g.circle}
                     {g.attending === null &&
                       (g.reminded_at
@@ -306,6 +308,7 @@ export default function GuestList({
               + Legg til gjest
             </summary>
             <NewGuestForm
+              guests={guests}
               invite={invite}
               busy={busy}
               onAdd={async (newGuest) => {

@@ -1,13 +1,27 @@
+import LanguageChoice from "./LanguageChoice";
 import type { InvitationFlow } from "./useInvitationFlow";
 
 // The editable text is shared. Names and private links are resolved separately per household.
 export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
   const { reminder, custom, setMessage } = flow;
-  const suggestion = reminder
-    ? "Hei {fornavn}! Husk å svare på invitasjonen vår innen {svarfrist}. Hilsen {brudepar}"
-    : "Hei {fornavn}! Vi gifter oss {dato} og håper {du} vil feire med oss. Gi beskjed om hvem som kommer og eventuelle allergier innen {svarfrist}. Hilsen {brudepar}";
+  const suggestion =
+    flow.language === "en"
+      ? reminder
+        ? "Hi {fornavn}! Please remember to RSVP by {svarfrist}. With love, {brudepar}"
+        : "Hi {fornavn}! We’re getting married on {dato} and would love you to join us. Please let us know who can attend and about any allergies by {svarfrist}. With love, {brudepar}"
+      : reminder
+        ? "Hei {fornavn}! Husk å svare på invitasjonen vår innen {svarfrist}. Hilsen {brudepar}"
+        : "Hei {fornavn}! Vi gifter oss {dato} og håper {du} vil feire med oss. Gi beskjed om hvem som kommer og eventuelle allergier innen {svarfrist}. Hilsen {brudepar}";
   return (
     <div className="space-y-2">
+      <LanguageChoice value={flow.language} change={flow.setLanguage} />
+      {flow.language === "en" && (
+        <p className="text-sm">
+          Engelsk standardtekst og svarskjema. Egne engelske tekster kan legges
+          inn under «Utform invitasjonen». Praktisk informasjon og program vises
+          på originalspråket til dere har lagt inn engelsk tekst.
+        </p>
+      )}
       <label>
         Personlig melding
         <textarea
@@ -21,7 +35,9 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
       <div className="flex flex-wrap gap-3 text-sm">
         {!custom ? (
           <button className="minor" onClick={() => setMessage(suggestion)}>
-            Bruk tekstforslag
+            {flow.language === "en"
+              ? "Bruk engelsk tekstforslag"
+              : "Bruk tekstforslag"}
           </button>
         ) : (
           <button className="minor" onClick={() => setMessage("")}>

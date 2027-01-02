@@ -1,3 +1,4 @@
+import HouseholdNames from "@/components/wedding/guests/HouseholdNames";
 /** The wedding's guest list is the only address book. A search only narrows the visible rows. */
 import MessageEditor from "./MessageEditor";
 import { useState } from "react";
@@ -33,7 +34,17 @@ export default function RecipientSelection({
   } = flow;
   const term = query.trim().toLowerCase().replace(/\s/g, "");
   const visible = eligible.filter((g) =>
-    (g.guest_name + " " + (g.phone || "") + " " + recipient(g, "sms"))
+    (
+      [
+        g.invitation_no,
+        g.guest_name,
+        ...(g.members || []).map((m) => m.name),
+      ].join(" ") +
+      " " +
+      (g.phone || "") +
+      " " +
+      recipient(g, "sms")
+    )
       .toLowerCase()
       .replace(/\s/g, "")
       .includes(term),
@@ -192,8 +203,12 @@ export default function RecipientSelection({
                 }
               />
               <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4 wrap-anywhere">
-                <span>{g.guest_name}</span>
+                <span>
+                  {g.invitation_no && "Nr. " + g.invitation_no + " · "}
+                  {g.guest_name}
+                </span>
                 <span className="text-sm">{phone || g.phone}</span>
+                <HouseholdNames guest={g} />
                 {!ok && (
                   <small className="w-full text-amber-900">
                     {phone

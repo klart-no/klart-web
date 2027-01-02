@@ -29,7 +29,7 @@ test("filled template survives Excel serialization including empty styled rows",
   ]);
   ws.getCell("A2000").numFmt = "@";
   const saved = await reload(ws);
-  assert.equal(saved.columnCount, 5);
+  assert.equal(saved.columnCount, 7);
   assert.equal(saved.getColumn(2).numFmt, "@");
   const result = reviewRows(readSheet(saved), []);
   assert.equal(result.length, 3);
@@ -129,4 +129,50 @@ test("limit applies to populated rows only", () => {
   assert.equal(readSheet(ws).length, 1000);
   ws.addRow(["Extra"]);
   assert.throws(() => readSheet(ws), /1 000/);
+});
+
+test("one numbered invitation keeps all five names and only the chosen contact", async () => {
+  const ws = sheet();
+  ws.addRows([
+    ["Anna", "91234567", "", "", "", 1],
+    ["Bo", "", "", "", "", 1],
+    ["Unrelated"],
+    ["Cam", "92345678", "", "", "", 1],
+    ["Dana", "", "", "", "", 1],
+    ["Eva", "", "", "", "", 1, "Charles family"],
+  ]);
+  const rows = readSheet(await reload(ws));
+  assert.ok(reviewRows(rows, [])[0].errors.phone);
+  const review = reviewRows(rows, [], { 2: 5 });
+  assert.equal(review.length, 2);
+  const family = review[0].guest!;
+  assert.equal(family.phone, "+4792345678");
+  assert.equal(family.guest_name, "Charles family");
+  assert.equal(family.invitation_no, 1);
+  assert.equal(family.seats, 5);
+  assert.deepEqual(
+    family.members?.map((m) => m.name),
+    ["Anna", "Bo", "Cam", "Dana", "Eva"],
+  );
+  assert.ok(
+    reviewRows(rows, [{ ...family, id: "x", token: "t" }], { 2: 5 })[0].errors
+      .number,
+  );
+  rows[1].seats = "2";
+  assert.equal(reviewRows(rows, [], { 2: 5 })[0].guest, null);
+});
+test("numbered households support individual replies and contact as default salutation", () => {
+  const ws = sheet();
+  ws.getRow(1).values = ["Navn", "Telefon", "Invitasjon nr", "Kommer"];
+  ws.addRows([
+    ["Anna", "", "07", "nei"],
+    ["Bo", "91234567", 7, "ja"],
+  ]);
+  const guest = reviewRows(readSheet(ws), [])[0].guest!;
+  assert.equal(guest.guest_name, "Bo");
+  assert.equal(guest.attending, 1);
+  assert.deepEqual(
+    guest.members?.map((m) => m.name),
+    ["Bo", "Anna"],
+  );
 });
