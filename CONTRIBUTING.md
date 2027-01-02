@@ -47,6 +47,8 @@ Migrations live in `supabase/migrations/` and are applied to the live project, s
 6. **Test on an empty, disposable Supabase project first**, never on the live one: apply all migrations in order, then run the scripts in `supabase/tests/`.
 7. **Check which project is linked before any push**: `cat supabase/.temp/project-ref`. Run `npx supabase db push --remote --dry-run` first and read the list. It should contain only your new file. If it lists older files or errors about missing versions, stop and ask.
 8. Never replay old migration files on a populated database.
+9. **Apply migrations only with the CLI, and only after the PR is merged.** The order is: merge the PR into `main`, `git pull`, check the linked project, `npx supabase db push --remote --dry-run`, read the list, then `npx supabase db push --remote`. Do not paste migration SQL into the Supabase SQL editor or have an AI tool apply it through the dashboard. Those record the migration under the time you ran it, not the version in the filename, and the next `db push` then refuses with "Remote migration versions not found in local migrations directory". If that happens, stop and ask before running `migration repair`.
+10. **Test project first.** Push to the disposable test project and run the SQL tests before the live push. The live push is a separate, deliberate step.
 
 ## Secrets and data
 
