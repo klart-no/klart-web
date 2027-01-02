@@ -1,8 +1,9 @@
 /** Read guest spreadsheets for review before import and export the current guest list with seating. */
 import { issue } from "@/lib/diagnostics";
 import { readSheet, setupTemplate, type SheetRow } from "@/lib/guestExcel";
+import TemplateGuide from "./guests/TemplateGuide";
 import GuestPreview from "./guests/GuestPreview";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Guest } from "@/lib/wedding";
 import { people, type Room } from "@/lib/floor";
 export default function GuestExcel({
@@ -16,6 +17,8 @@ export default function GuestExcel({
   add: (rows: Guest[], partial: boolean) => Promise<boolean>;
   busy: boolean;
 }) {
+  const guideId = useId();
+  const [showGuide, setShowGuide] = useState(false);
   const [rows, preview] = useState<SheetRow[]>([]);
   const [message, tell] = useState("");
   const [working, wait] = useState(false);
@@ -160,10 +163,7 @@ export default function GuestExcel({
       </summary>
       <div className="mt-4 space-y-4">
         <p className="text-sm">
-          Bare navn er påkrevd. For en felles invitasjon bruker dere én rad per
-          person med samme invitasjonsnr. La antall stå tomt. Fyll inn telefon
-          på mottakerens rad og eventuelt «Navn på invitasjonen», f.eks.
-          Familien Hansen. Uten nummer gjelder én rad per husstand.
+          Bare navn er påkrevd. Dere kan sjekke og rette listen før import.
         </p>
         <div className="flex flex-wrap items-center gap-4">
           <button
@@ -176,12 +176,37 @@ export default function GuestExcel({
           </button>
           <button
             type="button"
+            className="minor inline-flex items-center gap-2 py-2"
+            aria-expanded={showGuide}
+            aria-controls={guideId}
+            onClick={() => setShowGuide((open) => !open)}
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 11v5M12 7.5v.2" />
+            </svg>
+            {showGuide ? "Skjul veiledningen" : "Slik fyller dere ut malen"}
+          </button>
+          <button
+            type="button"
             className="minor"
             disabled={working}
             onClick={() => download(false)}
           >
             Eksporter gjesteliste
           </button>
+        </div>
+        <div id={guideId} hidden={!showGuide}>
+          <TemplateGuide />
         </div>
         <label>
           Velg Excel-fil (.xlsx)
