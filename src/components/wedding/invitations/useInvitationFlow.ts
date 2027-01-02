@@ -1,6 +1,10 @@
 /** Keep drafts, delivery quota and preview state in one mounted hook across invitation steps. */
 import { issue, responseIssue } from "@/lib/diagnostics";
-import { guestLanguageOf, type GuestLanguage } from "@/i18n/languages";
+import {
+  isGuestLanguage,
+  guestLanguageOf,
+  type GuestLanguage,
+} from "@/i18n/languages";
 import {
   invitationPath,
   invitationText,
@@ -75,7 +79,15 @@ export function useInvitationFlow({
         : {}),
     };
   });
-  const [picked, setLanguage] = useState<GuestLanguage>("nb");
+  // An explicit choice applies to this draft only. Never change the guest records.
+  const [batchLanguage, setBatchLanguage] = useState<GuestLanguage | undefined>(
+    () =>
+      !target && !follow && isGuestLanguage(restored?.batchLanguage)
+        ? restored.batchLanguage
+        : undefined,
+  );
+  const languageFor = (g: Guest) =>
+    batchLanguage ?? guestLanguageOf(g.language);
   const [input, setContacts] = useState<Contact[]>(
       () => restored?.input || Array.from({ length: 3 }, blank),
     ),
@@ -112,6 +124,7 @@ export function useInvitationFlow({
   useEffect(() => {
     try {
       if (
+        batchLanguage ||
         dirty ||
         Object.values(templates).some(Boolean) ||
         groupName ||
@@ -121,6 +134,7 @@ export function useInvitationFlow({
           key,
           JSON.stringify({
             input,
+            batchLanguage,
             templates,
             groupName,
             selected,
@@ -136,6 +150,7 @@ export function useInvitationFlow({
     }
   }, [
     input,
+    batchLanguage,
     templates,
     groupName,
     dirty,
@@ -256,18 +271,19 @@ export function useInvitationFlow({
     (g) => selected.includes(g.id) && (reminder ? g.reminded_at : g.sent_at),
   ).length;
   const example = chosen.find((g) => g.id === sample) || chosen[0];
-  const present = [
-    ...new Set(chosen.map((g) => guestLanguageOf(g.language))),
-  ] as GuestLanguage[];
+  const present = [...new Set(chosen.map(languageFor))] as GuestLanguage[];
   // The language being edited is always one that some chosen guest reads.
-  const language: GuestLanguage = present.includes(picked)
-    ? picked
-    : (present[0] ?? "nb");
+  const language = example ? languageFor(example) : (batchLanguage ?? "nb");
+  function selectExampleLanguage(lang: GuestLanguage) {
+    const match = chosen.find((g) => languageFor(g) === lang);
+    if (match) setSample(match.id);
+  }
   const custom = templates[language] ?? "";
   const setMessage = (text: string) =>
     setTemplates((old) => ({ ...old, [language]: text }));
   const version = JSON.stringify([
     w.revision,
+    batchLanguage,
     present.map((l) => [l, templates[l] ?? ""]),
     channel,
     reminder,
@@ -285,14 +301,11 @@ export function useInvitationFlow({
   function link(g: Guest) {
     return (
       (live ? "https://www.nordicoccasions.no" : location.origin) +
-      invitationPath(
-        guestLanguageOf(g.language),
-        (demo ? "demo-" : "") + g.token,
-      )
+      invitationPath(languageFor(g), (demo ? "demo-" : "") + g.token)
     );
   }
   function text(g: Guest) {
-    const lang = guestLanguageOf(g.language);
+    const lang = languageFor(g);
     return invitationText(w, g, reminder, link(g), templates[lang] ?? "", lang);
   }
   async function send() {
@@ -336,6 +349,7 @@ export function useInvitationFlow({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           confirm: true,
+          batchLanguage,
           templates: Object.fromEntries(
             present.map((l) => [l, templates[l] ?? ""]),
           ),
@@ -401,7 +415,10 @@ export function useInvitationFlow({
     whatsapp,
     language,
     present,
-    setLanguage,
+    batchLanguage,
+    setBatchLanguage,
+    selectExampleLanguage,
+    languageFor,
     text,
     method,
     setMethod,

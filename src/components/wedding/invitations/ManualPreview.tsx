@@ -1,5 +1,4 @@
 import HouseholdNames from "@/components/wedding/guests/HouseholdNames";
-import { guestLanguageOf } from "@/i18n/languages";
 import { recipient } from "@/lib/invitations";
 import { Stationery } from "../Stationery";
 import MessageEditor from "./MessageEditor";
@@ -83,7 +82,7 @@ export default function ManualPreview({
           </summary>
           <div className="mx-auto mt-3 max-w-lg">
             <Stationery
-              language={guestLanguageOf(g.language)}
+              language={flow.languageFor(g)}
               w={w}
               guest={g.guest_name}
               link={url}

@@ -10,10 +10,16 @@ import {
 import type { Wedding } from "@/lib/wedding";
 import { themes } from "../Stationery";
 
-export default function TestInvitation({ w }: { w: Wedding }) {
+export default function TestInvitation({
+  w,
+  initialLanguage,
+}: {
+  w: Wedding;
+  initialLanguage: Language;
+}) {
   const [phone, setPhone] = useState("");
   const number = recipient({ phone }, "sms");
-  const [language, setLanguage] = useState<Language>("nb");
+  const [language, setLanguage] = useState<Language>(initialLanguage);
   const path = invitationPath(
     language,
     "test-" + Math.max(0, themes.indexOf(w.invitation?.theme ?? "")),

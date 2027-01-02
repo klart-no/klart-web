@@ -1,5 +1,4 @@
 /** Preview a single guest or review the full selection before the final confirmation. */
-import { guestLanguageOf } from "@/i18n/languages";
 import { recipient } from "@/lib/invitations";
 import { Stationery } from "../Stationery";
 import type { InvitationFlow, InvitationProps } from "./useInvitationFlow";
@@ -53,7 +52,7 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
           </summary>
           <div className="mx-auto max-w-lg">
             <Stationery
-              language={guestLanguageOf(example.language)}
+              language={flow.languageFor(example)}
               w={w}
               guest={example.guest_name}
               link={link(example)}

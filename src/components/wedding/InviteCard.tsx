@@ -26,7 +26,7 @@ export default function InviteCard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState("");
   const [editing, setEditing] = useState(false);
-  const [language, setLanguage] = useState<Language>("nb");
+  const [language, setLanguage] = useState<Language>(g.language ?? "nb");
   const url =
     location.origin + invitationPath(language, (demo ? "demo-" : "") + g.token);
   function download() {
