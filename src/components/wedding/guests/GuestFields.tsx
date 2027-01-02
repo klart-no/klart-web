@@ -132,7 +132,7 @@ export default function GuestFields({
         <fieldset className="grid min-w-0 gap-2">
           <legend className="font-medium">Hvem inviterer dere?</legend>
           <p className="mb-1 text-sm text-stone-600">
-            Én SMS til nummeret over. Skriv ett navn per person, også
+            Én invitasjon til nummeret over. Skriv ett navn per person, også
             mottakeren. Navnene vises i svarskjemaet.
           </p>
           {Array.from({ length: count }, (_, i) => (

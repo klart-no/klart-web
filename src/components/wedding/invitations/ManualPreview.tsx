@@ -41,7 +41,9 @@ export default function ManualPreview({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-2xl">Skriv og del SMS</h2>
+        <h2 className="text-2xl">
+          {flow.whatsapp ? "Del i WhatsApp" : "Skriv og del SMS"}
+        </h2>
         <span
           role="status"
           className="rounded-full bg-gold-100 px-3 py-1 text-sm"
@@ -52,7 +54,7 @@ export default function ManualPreview({
       <MessageEditor flow={flow} />
       <div className="space-y-3 rounded-xl border border-stone-200 p-4">
         <label>
-          Mottaker · én SMS om gangen
+          Mottaker · én {flow.whatsapp ? "chat" : "SMS"} om gangen
           <select value={g.id} onChange={(e) => setSample(e.target.value)}>
             {chosen.map((person) => (
               <option key={person.id} value={person.id}>
@@ -90,7 +92,10 @@ export default function ManualPreview({
         </details>
         <p className="text-sm">
           Når gjesten svarer via lenken, oppdateres gjestelisten og Mat og
-          allergier automatisk. Svar på selve SMS-en går bare til telefonen din.
+          allergier automatisk.{" "}
+          {flow.whatsapp
+            ? "Svar i WhatsApp blir i chatten."
+            : "Svar på selve SMS-en går bare til telefonen din."}
         </p>
         {expired ? (
           <p role="alert">
@@ -102,7 +107,8 @@ export default function ManualPreview({
           </a>
         ) : (
           <PhoneMessage
-            key={JSON.stringify([g.id, g.revision, text])}
+            whatsapp={flow.whatsapp}
+            key={JSON.stringify([g.id, g.revision, phone, flow.method, text])}
             phone={phone}
             text={text}
             busy={busy}

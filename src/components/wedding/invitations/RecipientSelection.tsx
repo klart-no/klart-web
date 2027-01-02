@@ -56,32 +56,38 @@ export default function RecipientSelection({
     <div className="space-y-4">
       <fieldset>
         <legend className="mb-2 font-medium">Hvordan vil dere sende?</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {(["phone", flow.canBatch ? "batch" : "practice"] as const).map(
-            (method) => (
-              <button
-                type="button"
-                key={method}
-                aria-pressed={flow.method === method}
-                className="rounded-xl border border-stone-200 p-4 text-left text-sm aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
-                onClick={() => {
-                  setPreviewVersion("");
-                  setNotice("");
-                  setResults([]);
-                  flow.setMethod(method);
-                }}
-              >
-                <strong className="mb-1 block text-base">
-                  {method === "phone" ? "Fra egen mobil" : "Samlet utsending"}
-                </strong>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {(
+            ["phone", "whatsapp", flow.canBatch ? "batch" : "practice"] as const
+          ).map((method) => (
+            <button
+              type="button"
+              key={method}
+              aria-pressed={flow.method === method}
+              className="rounded-xl border border-stone-200 p-4 text-left text-sm aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
+              onClick={() => {
+                setPreviewVersion("");
+                setNotice("");
+                setResults([]);
+                flow.setMethod(method);
+              }}
+            >
+              <strong className="mb-1 block text-base">
                 {method === "phone"
-                  ? "Én om gangen i Meldinger."
+                  ? "SMS fra egen mobil"
+                  : method === "whatsapp"
+                    ? "WhatsApp"
+                    : "Samlet SMS"}
+              </strong>
+              {method === "phone"
+                ? "Én om gangen i Meldinger."
+                : method === "whatsapp"
+                  ? "Velg flere og send én privat melding om gangen."
                   : method === "batch"
                     ? "NordicOccasions sender én privat SMS til hver husstand."
                     : "Prøv med flere gjester. Ingen SMS sendes."}
-              </button>
-            ),
-          )}
+            </button>
+          ))}
         </div>
       </fieldset>
       <div className="rounded-xl bg-stone-50 p-4 text-sm">
@@ -149,7 +155,7 @@ export default function RecipientSelection({
         <strong role="status">
           {chosen.length} {chosen.length === 1 ? "husstand" : "husstander"} ·{" "}
           {chosen.reduce((n, g) => n + g.seats, 0)} personer · {chosen.length}{" "}
-          SMS
+          {flow.whatsapp ? "WhatsApp" : "SMS"}
         </strong>
         {flow.completed > 0 && chosen.length > 0 && (
           <p>Fortsett der dere slapp. {flow.completed} er merket sendt.</p>
@@ -238,7 +244,11 @@ export default function RecipientSelection({
           document.getElementById("invitation-flow")?.scrollIntoView();
         }}
       >
-        {flow.bulk ? "Se personlige SMS-er" : "Skriv og del SMS"}{" "}
+        {flow.whatsapp
+          ? "Klargjør WhatsApp-meldinger"
+          : flow.bulk
+            ? "Se personlige SMS-er"
+            : "Skriv og del SMS"}{" "}
         {chosen.length ? "(" + chosen.length + ")" : ""} →
       </button>
     </div>

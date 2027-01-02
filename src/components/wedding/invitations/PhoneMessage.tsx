@@ -1,26 +1,48 @@
 /** Hand off exactly one message. Opening the app is never proof of delivery. */
 import { useState } from "react";
-import { smsDraft } from "@/lib/invitations";
+import { smsDraft, whatsappDraft } from "@/lib/invitations";
 type Props = {
+  whatsapp: boolean;
   phone: string;
   text: string;
   busy: boolean;
   mark: () => Promise<boolean>;
 };
-export default function PhoneMessage({ phone, text, busy, mark }: Props) {
+export default function PhoneMessage({
+  whatsapp,
+  phone,
+  text,
+  busy,
+  mark,
+}: Props) {
   const [opened, setOpened] = useState(false);
   const [feedback, notify] = useState("");
   return (
     <div className="space-y-3">
       <p className="text-sm">
-        Åpne Meldinger på telefonen, sjekk nummer og tekst, og trykk Send der.
-        Hvis teksten mangler, kopier den her og lim den inn.
+        {whatsapp ? (
+          "Sjekk mottakeren i WhatsApp og trykk Send. Gå tilbake hit for å merke meldingen som sendt."
+        ) : (
+          <>
+            Åpne Meldinger på telefonen, sjekk nummer og tekst, og trykk Send
+            der. Hvis teksten mangler, kopier den her og lim den inn.
+          </>
+        )}
       </p>
       <div className="flex flex-wrap gap-3">
         <button
           className="primary"
           disabled={busy}
           onClick={() => {
+            if (whatsapp) {
+              window.open(
+                whatsappDraft(phone, text),
+                "_blank",
+                "noopener,noreferrer",
+              );
+              setOpened(true);
+              return;
+            }
             const apple =
               /iPhone|iPad|iPod/.test(navigator.userAgent) ||
               (navigator.platform === "MacIntel" &&
@@ -29,7 +51,7 @@ export default function PhoneMessage({ phone, text, busy, mark }: Props) {
             window.location.href = smsDraft(phone, text, apple);
           }}
         >
-          Åpne Meldinger
+          {whatsapp ? "Åpne WhatsApp" : "Åpne Meldinger"}
         </button>
         <button
           className="secondary"
@@ -38,14 +60,19 @@ export default function PhoneMessage({ phone, text, busy, mark }: Props) {
             try {
               await navigator.clipboard.writeText(text);
               setOpened(true);
-              notify("Kopiert. Lim inn teksten i en SMS til " + phone + ".");
+              notify(
+                "Kopiert. Lim inn teksten i " +
+                  (whatsapp ? "WhatsApp-chatten med " : "en SMS til ") +
+                  phone +
+                  ".",
+              );
             } catch {
               notify("Marker og kopier teksten ovenfor manuelt.");
               setOpened(true);
             }
           }}
         >
-          Kopier SMS
+          {whatsapp ? "Kopier melding" : "Kopier SMS"}
         </button>
       </div>
       {opened && (
