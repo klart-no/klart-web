@@ -1,5 +1,7 @@
 /** Sign-in, confirmation and password recovery screens. Session changes are handled by Planner. */
 "use client";
+import ConfirmEmail, { useConfirmation } from "@/components/auth/ConfirmEmail";
+import { confirmationFor } from "@/lib/signupConfirmation";
 import { issue, issueUnlessFixable } from "@/lib/diagnostics";
 import { createClient } from "@/lib/supabase/client";
 import { useState } from "react";
@@ -31,6 +33,19 @@ export default function PlannerAuth({
   const [forgot, reset] = useState(false);
   const [signup, setSignup] = useState(false);
   const [accountEmail, emailForLogin] = useState("");
+  const { pending, setPending, resume, backToLogin } = useConfirmation();
+  const redirectTo = () => location.origin + "/mitt-bryllup";
+  if (pending && !owner)
+    return (
+      <ConfirmEmail
+        pending={pending}
+        redirectTo={redirectTo()}
+        onLogin={(retryAt) => {
+          backToLogin(retryAt);
+          setSignup(false);
+        }}
+      />
+    );
   if (recover && db && owner)
     return (
       <form
@@ -152,14 +167,31 @@ export default function PlannerAuth({
                     );
                     return;
                   }
+                  if (signup && resume(credentials.email)) return;
                   const result = signup
                     ? await db.auth.signUp({
                         ...credentials,
                         options: {
-                          emailRedirectTo: location.origin + "/mitt-bryllup",
+                          emailRedirectTo: redirectTo(),
                         },
                       })
                     : await db.auth.signInWithPassword(credentials);
+                  const next = confirmationFor(
+                    credentials.email,
+                    signup,
+                    result.error,
+                    !!result.data?.session,
+                    Date.now(),
+                  );
+                  if (next) {
+                    if (
+                      next.reason === "unconfirmed" &&
+                      resume(credentials.email)
+                    )
+                      return;
+                    setPending(next);
+                    return;
+                  }
                   if (result.error)
                     setError(
                       issueUnlessFixable(
@@ -167,19 +199,11 @@ export default function PlannerAuth({
                         signup ? "AUTH-001" : "AUTH-002",
                         result.error.status === 429
                           ? "For mange forsøk. Vent litt før du prøver igjen."
-                          : result.error.code === "email_not_confirmed"
-                            ? "Bekreft e-postadressen før du logger inn. Sjekk også søppelpost."
-                            : signup
-                              ? "Kunne ikke opprette konto. Sjekk opplysningene eller prøv å logge inn hvis du allerede har konto."
-                              : "Sjekk e-post, passord og om kontoen er bekreftet.",
+                          : signup
+                            ? "Kunne ikke opprette konto. Sjekk opplysningene eller prøv å logge inn hvis du allerede har konto."
+                            : "Sjekk e-post, passord og om kontoen er bekreftet.",
                       ),
                     );
-                  else if (signup && !result.data.session) {
-                    setSignup(false);
-                    setInfo(
-                      "Sjekk innboksen og søppelpost. For en ny konto må du bekrefte e-posten og deretter logge inn her. Har du allerede konto, kan du logge inn nå.",
-                    );
-                  }
                 } catch {
                   setError(
                     issue(
@@ -197,6 +221,7 @@ export default function PlannerAuth({
                 E-post
                 <input
                   type="email"
+                  readOnly={busy}
                   value={accountEmail}
                   onChange={(e) => emailForLogin(e.target.value)}
                   autoComplete="email"

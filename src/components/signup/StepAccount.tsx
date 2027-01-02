@@ -1,4 +1,6 @@
 "use client";
+import ConfirmEmail, { useConfirmation } from "@/components/auth/ConfirmEmail";
+import { confirmationFor } from "@/lib/signupConfirmation";
 import { issue, issueUnlessFixable } from "@/lib/diagnostics";
 import Link from "next/link";
 import { regions } from "@/data/regions";
@@ -16,6 +18,20 @@ export default function StepAccount({
     [notice, show] = useState("");
   const [forgot, setForgot] = useState(false);
   const [email, setEmail] = useState("");
+  const { pending, setPending, resume, backToLogin } = useConfirmation();
+  const redirectTo = () =>
+    location.origin + (kind ? location.pathname : "/leverandor/min-bedrift");
+  if (pending)
+    return (
+      <ConfirmEmail
+        pending={pending}
+        redirectTo={redirectTo()}
+        onLogin={(retryAt) => {
+          backToLogin(retryAt);
+          toggle(false);
+        }}
+      />
+    );
   return (
     <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
       <h2 className="text-3xl">
@@ -95,15 +111,30 @@ export default function StepAccount({
               }
               return;
             }
+            if (signup && resume(credentials.email)) return;
             const result = signup
               ? await db.auth.signUp({
                   ...credentials,
                   options: {
                     data: { supplier_start: start },
-                    emailRedirectTo: location.origin + location.pathname,
+                    emailRedirectTo: redirectTo(),
                   },
                 })
               : await db.auth.signInWithPassword(credentials);
+            const next = confirmationFor(
+              credentials.email,
+              signup,
+              result.error,
+              !!result.data?.session,
+              Date.now(),
+            );
+            if (next) {
+              if (next.reason === "unconfirmed" && resume(credentials.email))
+                return;
+              setEmail(credentials.email);
+              setPending(next);
+              return;
+            }
             if (result.error)
               show(
                 issueUnlessFixable(
@@ -116,12 +147,7 @@ export default function StepAccount({
                       : "Sjekk e-post og passord og at du har bekreftet e-postadressen.",
                 ),
               );
-            else if (!result.data.session) {
-              toggle(false);
-              show(
-                "Sjekk innboksen og bekreft e-postadressen. Åpne Min bedrift derfra, eller logg inn her.",
-              );
-            } else if (kind) {
+            else if (kind) {
               location.assign("/leverandor/min-bedrift");
             }
           } catch {
