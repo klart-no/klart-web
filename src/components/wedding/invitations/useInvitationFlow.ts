@@ -1,8 +1,9 @@
 /** Keep drafts, delivery quota and preview state in one mounted hook across invitation steps. */
 import { issue, responseIssue } from "@/lib/diagnostics";
+import { guestLanguageOf, type GuestLanguage } from "@/i18n/languages";
 import {
-  type Language,
   invitationPath,
+  invitationText,
   batchLimit,
   canInvite,
   destinationOwners,
@@ -56,19 +57,25 @@ export function useInvitationFlow({
   const target = guests.find((g) => g.id === initialGuest);
   const [groupName, setGroupName] = useState<string>(restored?.groupName || "");
   const [group, setGroup] = useState("");
-  const [language, setLanguage] = useState<Language>(
-    !target && restored?.language === "en" ? "en" : "nb",
-  );
-  const [english, setEnglish] = useState<string>(
-    target ? "" : restored?.english || "",
-  );
-  const [norwegian, setNorwegian] = useState<string>(
-    target ? "" : restored?.custom || "",
-  );
-  const [custom, setMessage] =
-    language === "en"
-      ? ([english, setEnglish] as const)
-      : ([norwegian, setNorwegian] as const);
+  // One message per language. Each guest gets the message in their own language.
+  const [templates, setTemplates] = useState<Record<string, string>>(() => {
+    if (target) return {};
+    const saved = restored?.templates;
+    if (saved && typeof saved === "object" && !Array.isArray(saved))
+      return Object.fromEntries(
+        Object.entries(saved).filter(([, v]) => typeof v === "string"),
+      ) as Record<string, string>;
+    // Drafts saved before guests had a language of their own.
+    return {
+      ...(typeof restored?.custom === "string" && restored.custom
+        ? { nb: restored.custom }
+        : {}),
+      ...(typeof restored?.english === "string" && restored.english
+        ? { en: restored.english }
+        : {}),
+    };
+  });
+  const [picked, setLanguage] = useState<GuestLanguage>("nb");
   const [input, setContacts] = useState<Contact[]>(
       () => restored?.input || Array.from({ length: 3 }, blank),
     ),
@@ -104,14 +111,17 @@ export function useInvitationFlow({
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     try {
-      if (dirty || norwegian || english || groupName || selected.length)
+      if (
+        dirty ||
+        Object.values(templates).some(Boolean) ||
+        groupName ||
+        selected.length
+      )
         sessionStorage.setItem(
           key,
           JSON.stringify({
             input,
-            custom: norwegian,
-            english,
-            language,
+            templates,
             groupName,
             selected,
             reminder,
@@ -126,9 +136,7 @@ export function useInvitationFlow({
     }
   }, [
     input,
-    norwegian,
-    english,
-    language,
+    templates,
     groupName,
     dirty,
     key,
@@ -248,10 +256,19 @@ export function useInvitationFlow({
     (g) => selected.includes(g.id) && (reminder ? g.reminded_at : g.sent_at),
   ).length;
   const example = chosen.find((g) => g.id === sample) || chosen[0];
+  const present = [
+    ...new Set(chosen.map((g) => guestLanguageOf(g.language))),
+  ] as GuestLanguage[];
+  // The language being edited is always one that some chosen guest reads.
+  const language: GuestLanguage = present.includes(picked)
+    ? picked
+    : (present[0] ?? "nb");
+  const custom = templates[language] ?? "";
+  const setMessage = (text: string) =>
+    setTemplates((old) => ({ ...old, [language]: text }));
   const version = JSON.stringify([
     w.revision,
-    language,
-    custom,
+    present.map((l) => [l, templates[l] ?? ""]),
     channel,
     reminder,
     method,
@@ -268,8 +285,15 @@ export function useInvitationFlow({
   function link(g: Guest) {
     return (
       (live ? "https://www.nordicoccasions.no" : location.origin) +
-      invitationPath(language, (demo ? "demo-" : "") + g.token)
+      invitationPath(
+        guestLanguageOf(g.language),
+        (demo ? "demo-" : "") + g.token,
+      )
     );
+  }
+  function text(g: Guest) {
+    const lang = guestLanguageOf(g.language);
+    return invitationText(w, g, reminder, link(g), templates[lang] ?? "", lang);
   }
   async function send() {
     if (
@@ -312,8 +336,9 @@ export function useInvitationFlow({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           confirm: true,
-          template: custom,
-          language,
+          templates: Object.fromEntries(
+            present.map((l) => [l, templates[l] ?? ""]),
+          ),
           channel,
           reminder,
           owner: w.owner_id,
@@ -375,7 +400,9 @@ export function useInvitationFlow({
     completed,
     whatsapp,
     language,
+    present,
     setLanguage,
+    text,
     method,
     setMethod,
     bulk,

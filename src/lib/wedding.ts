@@ -1,5 +1,6 @@
 /** Wedding data contracts and pure planning rules. Keep readers compatible with older JSON stored in Supabase. */
 import { taskTemplates, type TaskId } from "./taskCatalog.ts";
+import type { GuestLanguage } from "../i18n/languages.ts";
 export type { TaskId } from "./taskCatalog.ts";
 export type Cost = {
   target?: number;
@@ -101,6 +102,7 @@ export function fromRow(row: Wedding) {
 }
 
 export type Guest = {
+  language?: GuestLanguage;
   invitation_no?: number | null;
   replied_at?: string | null;
   revision?: number;

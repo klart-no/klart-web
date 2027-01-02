@@ -1,5 +1,6 @@
 /** Preview a single guest or review the full selection before the final confirmation. */
-import { invitationText, recipient } from "@/lib/invitations";
+import { guestLanguageOf } from "@/i18n/languages";
+import { recipient } from "@/lib/invitations";
 import { Stationery } from "../Stationery";
 import type { InvitationFlow, InvitationProps } from "./useInvitationFlow";
 type Props = Pick<InvitationProps, "w" | "busy"> & {
@@ -13,8 +14,6 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
     example,
     setSample,
     link,
-    reminder,
-    custom,
     live,
     summary,
     capacity,
@@ -54,7 +53,7 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
           </summary>
           <div className="mx-auto max-w-lg">
             <Stationery
-              language={flow.language}
+              language={guestLanguageOf(example.language)}
               w={w}
               guest={example.guest_name}
               link={link(example)}
@@ -75,7 +74,7 @@ export default function InvitationPreview({ flow, w, busy }: Props) {
                 {g.guest_name} · {recipient(g, channel)}
               </b>
               <p className="whitespace-pre-line wrap-anywhere">
-                {invitationText(w, g, reminder, link(g), custom, flow.language)}
+                {flow.text(g)}
               </p>
               <a
                 className="minor"

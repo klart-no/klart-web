@@ -1,5 +1,6 @@
 import HouseholdNames from "@/components/wedding/guests/HouseholdNames";
-import { invitationText, recipient } from "@/lib/invitations";
+import { guestLanguageOf } from "@/i18n/languages";
+import { recipient } from "@/lib/invitations";
 import { Stationery } from "../Stationery";
 import MessageEditor from "./MessageEditor";
 import PhoneMessage from "./PhoneMessage";
@@ -20,7 +21,6 @@ export default function ManualPreview({
     setSample,
     link,
     reminder,
-    custom,
     expired,
     setStep,
     setNotice,
@@ -36,7 +36,7 @@ export default function ManualPreview({
     );
   const next = chosen[(chosen.indexOf(g) + 1) % chosen.length];
   const url = link(g);
-  const text = invitationText(w, g, reminder, url, custom, flow.language);
+  const text = flow.text(g);
   const phone = recipient(g, "sms");
   return (
     <div className="space-y-4">
@@ -83,7 +83,7 @@ export default function ManualPreview({
           </summary>
           <div className="mx-auto mt-3 max-w-lg">
             <Stationery
-              language={flow.language}
+              language={guestLanguageOf(g.language)}
               w={w}
               guest={g.guest_name}
               link={url}

@@ -2,6 +2,11 @@ import People from "../People";
 import { readMembers } from "@/lib/wedding";
 import { useState } from "react";
 import type { Guest } from "@/lib/wedding";
+import {
+  guestLanguageOf,
+  guestLanguages,
+  readyGuestLanguages,
+} from "@/i18n/languages";
 
 export const maxSeats = 12;
 
@@ -32,6 +37,7 @@ export function readGuestFields(form: HTMLFormElement) {
     attending,
     note,
     circle: String(data.get("circle") || "").trim(),
+    language: guestLanguageOf(String(data.get("language") ?? "")),
     phone: String(data.get("phone") || "").trim(),
     email: String(data.get("email") || "").trim(),
     members,
@@ -97,6 +103,19 @@ export default function GuestFields({
           placeholder="+47 000 00 000"
           defaultValue={guest?.phone}
         />
+      </label>
+      <label>
+        Språk for invitasjonen
+        <select
+          name="language"
+          defaultValue={guestLanguageOf(guest?.language)}
+        >
+          {readyGuestLanguages.map((l) => (
+            <option key={l} value={l}>
+              {guestLanguages[l].name}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         Invitasjonsnr. (valgfritt)

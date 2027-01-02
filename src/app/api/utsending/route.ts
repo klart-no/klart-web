@@ -4,7 +4,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   invitationPath,
-  type Language,
   destinationOwners,
   batchLimit,
   canInvite,
@@ -12,6 +11,13 @@ import {
   recipient,
   type Channel,
 } from "@/lib/invitations";
+import { guestSubject } from "@/lib/guestMessages";
+import {
+  guestLanguageOf,
+  guestLanguages,
+  guestLocales,
+  isGuestLanguage,
+} from "@/i18n/languages";
 import type { Guest } from "@/lib/wedding";
 import { allowedDestinations, channels, deliver, type Job } from "./provider";
 export const maxDuration = 300;
@@ -39,6 +45,19 @@ export async function GET() {
     return failureResponse("INV-003", 503);
   }
 }
+// At most one custom message per guest language, each a plain string up to 600
+// characters. Anything else, including unknown languages, is refused.
+function validTemplates(value: unknown): value is Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length <= guestLocales.length &&
+    entries.every(
+      ([lang, text]) =>
+        isGuestLanguage(lang) && typeof text === "string" && text.length <= 600,
+    )
+  );
+}
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 type Target = { id: string; revision: number };
 export async function POST(req: Request) {
@@ -56,8 +75,7 @@ export async function POST(req: Request) {
       targets,
       reminder,
       confirm,
-      template = "",
-      language = "nb",
+      templates = {},
     }: {
       channel: Channel;
       owner: string;
@@ -65,14 +83,11 @@ export async function POST(req: Request) {
       targets: Target[];
       reminder: boolean;
       confirm: boolean;
-      template?: string;
-      language?: Language;
+      templates?: Record<string, string>;
     } = await req.json();
     if (
       confirm !== true ||
-      !["nb", "en"].includes(language) ||
-      typeof template !== "string" ||
-      template.length > 600 ||
+      !validTemplates(templates) ||
       !["sms", "email"].includes(channel) ||
       !uuid.test(owner) ||
       !Number.isInteger(revision) ||
@@ -105,7 +120,7 @@ export async function POST(req: Request) {
           db
             .from("no_guests")
             .select(
-              "id,guest_name,seats,phone,email,token,attending,sent_at,reminded_at,revision",
+              "id,guest_name,seats,phone,email,token,attending,sent_at,reminded_at,revision,language",
             )
             .eq("owner_id", owner)
             .in(
@@ -132,6 +147,9 @@ export async function POST(req: Request) {
     )
       return reply(null, 409);
     if (new Set(rows.map((g) => recipient(g, channel))).size !== rows.length)
+      return reply(null, 409);
+    // A draft translation must never reach a real guest.
+    if (rows.some((g) => !guestLanguages[guestLanguageOf(g.language)].ready))
       return reply(null, 409);
     // Include other groups and prior recipients in the server-side duplicate check.
     const contacts: Pick<Guest, "id" | "phone" | "email">[] = [];
@@ -171,6 +189,7 @@ export async function POST(req: Request) {
     const jobs: Job[] = data.map(
       ({ job, guest }: { job: string; guest: string }) => {
         const g = rows.find((row) => row.id === guest)!;
+        const language = guestLanguageOf(g.language);
         return {
           job,
           guest,
@@ -181,9 +200,10 @@ export async function POST(req: Request) {
             reminder,
             "https://www.nordicoccasions.no" +
               invitationPath(language, g.token),
-            template,
+            templates[language] ?? "",
             language,
           ),
+          subject: guestSubject(w.data.couple, language),
         };
       },
     );
@@ -192,8 +212,7 @@ export async function POST(req: Request) {
     const results = await deliver(
       channel,
       jobs,
-      (language === "en" ? "Wedding · " : "Bryllup · ") +
-        w.data.couple.replace(/[\r\n]/g, " "),
+      guestSubject(w.data.couple, "nb"),
       async (results) => {
         const { error } = await admin.rpc("no_dispatch_finish", { results });
         if (error) reconciliationFailed = true;
