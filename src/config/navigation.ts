@@ -1,44 +1,33 @@
-// Menyen på siden. Legg til / fjern kategorier her – menyen og forsiden oppdateres automatisk.
+// Menyen på siden. Legg til / fjern kategorier her – menyen oppdateres automatisk.
+// Tekstene ligger i src/i18n/messages (Nav), slik at de kan oversettes.
 
+export type NavParent = "venues" | "dj" | "photographer" | "equipment" | "cards";
+export type NavChild =
+  | "findRental"
+  | "photobooth"
+  | "photowall"
+  | "weddingCar"
+  | "otherEquipment";
 export type NavItem = {
-  label: string;
+  id: NavParent;
   href: string;
-  description?: string;
-  wip?: boolean; // vises som "Kommer"
-  children?: NavItem[];
+  children?: { id: NavChild; href: string }[];
 };
 
 export const navigation: NavItem[] = [
+  { id: "venues", href: "/selskapslokaler" },
+  { id: "dj", href: "/dj" },
+  { id: "photographer", href: "/fotograf" },
   {
-    label: "Selskapslokaler",
-    href: "/selskapslokaler",
-    description: "Finn lokalet til bryllup, bursdag og fest",
-  },
-  {
-    label: "DJ",
-    href: "/dj",
-    description: "Musikk og stemning hele kvelden",
-  },
-  {
-    label: "Fotograf",
-    href: "/fotograf",
-    description: "Fang øyeblikkene",
-  },
-  {
-    label: "Utstyrsutleie",
+    id: "equipment",
     href: "/utstyr",
-    description: "Fotoboks, bryllupsbil og mer",
     children: [
-      { label: "Finn utleiere", href: "/utstyr/utleiere" },
-      { label: "Fotoboks", href: "/utstyr/fotoboks" },
-      { label: "Fotovegg og rekvisitter", href: "/utstyr/fotovegg" },
-      { label: "Bryllupsbil", href: "/utstyr/bryllupsbil" },
-      { label: "Annet utstyr", href: "/utstyr/annet" },
+      { id: "findRental", href: "/utstyr/utleiere" },
+      { id: "photobooth", href: "/utstyr/fotoboks" },
+      { id: "photowall", href: "/utstyr/fotovegg" },
+      { id: "weddingCar", href: "/utstyr/bryllupsbil" },
+      { id: "otherEquipment", href: "/utstyr/annet" },
     ],
   },
-  {
-    label: "Bestilling av bryllupskort",
-    href: "/bryllupskort",
-    description: "Invitasjoner, menykort og bordkort",
-  },
+  { id: "cards", href: "/bryllupskort" },
 ];

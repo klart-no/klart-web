@@ -5,36 +5,44 @@ import { regions } from "@/data/regions";
 import { todayIso } from "@/lib/dates";
 import { supplierTypes } from "@/lib/supplier";
 import CategoryGrid from "./CategoryGrid";
+import { useTranslations } from "next-intl";
 
-const categories = [
-  {
-    label: "Lokaler",
-    image: "lokaler",
-    href: "/selskapslokaler",
-    hint: "Se lokaler",
-  },
-  { label: "DJ", image: "dj", href: supplierTypes.dj.path, hint: "Finn DJ" },
-  {
-    label: "Fotograf",
-    image: "fotograf",
-    href: supplierTypes.photographer.path,
-    hint: "Finn fotograf",
-  },
-  {
-    label: "Utleie",
-    image: "utleie",
-    href: supplierTypes.rental.path,
-    hint: "Finn utleier",
-  },
-];
+const venuesPath = "/selskapslokaler";
 const field =
   "mt-1 block h-12 w-full min-w-0 rounded-lg border border-stone-300 bg-white px-3 text-base font-normal text-navy-950";
 export default function SupplierSearch() {
-  const [action, setAction] = useState(categories[0].href);
-  const venue = action === categories[0].href;
+  const t = useTranslations("HomeSearch");
+  const categories = [
+    {
+      label: t("venues"),
+      image: "lokaler",
+      href: venuesPath,
+      hint: t("seeVenues"),
+    },
+    {
+      label: t("dj"),
+      image: "dj",
+      href: supplierTypes.dj.path,
+      hint: t("findDj"),
+    },
+    {
+      label: t("photographer"),
+      image: "fotograf",
+      href: supplierTypes.photographer.path,
+      hint: t("findPhotographer"),
+    },
+    {
+      label: t("rental"),
+      image: "utleie",
+      href: supplierTypes.rental.path,
+      hint: t("findRental"),
+    },
+  ];
+  const [action, setAction] = useState(venuesPath);
+  const venue = action === venuesPath;
   return (
     <section id="leverandorer" className="scroll-mt-8">
-      <h2 className="text-3xl sm:text-4xl">Finn leverandører til feiringen</h2>
+      <h2 className="text-3xl sm:text-4xl">{t("title")}</h2>
       <form
         method="get"
         action={action}
@@ -46,7 +54,7 @@ export default function SupplierSearch() {
         }
       >
         <label>
-          Tjeneste
+          {t("service")}
           <select
             className={field}
             value={action}
@@ -60,31 +68,31 @@ export default function SupplierSearch() {
           </select>
         </label>
         <label>
-          Region
+          {t("region")}
           <select name="region" className={field}>
-            <option value="">Hele Norge</option>
+            <option value="">{t("allNorway")}</option>
             {regions.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </label>
         <label className="min-w-0">
-          Dato (valgfritt)
+          {t("date")}
           <input className={field} name="date" type="date" min={todayIso()} />
         </label>
         <label hidden={!venue}>
-          Antall gjester
+          {t("guests")}
           <input
             disabled={!venue}
             className={field}
             type="number"
             name="guests"
             min={1}
-            placeholder="F.eks. 80"
+            placeholder={t("guestsExample")}
           />
         </label>
         <button className="h-12 rounded-xl bg-navy-900 px-8 text-base font-semibold text-white hover:bg-navy-700">
-          Søk →
+          {t("search")}
         </button>
       </form>
       <CategoryGrid cards={categories} />
@@ -92,7 +100,7 @@ export default function SupplierSearch() {
         href="/utstyr"
         className="mt-4 inline-block text-sm underline underline-offset-4"
       >
-        Se eksempler på utstyr og priser →
+        {t("equipmentExamples")}
       </Link>
     </section>
   );

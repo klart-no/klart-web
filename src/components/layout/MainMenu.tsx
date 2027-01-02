@@ -4,9 +4,10 @@
 import { Link } from "@/i18n/navigation";
 import { useState } from "react";
 import { navigation, type NavItem } from "@/config/navigation";
-import WipBadge from "@/components/ui/WipBadge";
+import { useTranslations } from "next-intl";
 
 export default function MainMenu() {
+  const t = useTranslations("Shell");
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -14,10 +15,10 @@ export default function MainMenu() {
     <>
       <button
         onClick={() => setOpen(true)}
-        aria-label="Åpne meny"
+        aria-label={t("openMenu")}
         className="flex items-center gap-2 rounded-full border border-gold-400/60 px-4 py-2 text-sm font-medium text-gold-100 hover:bg-white/10"
       >
-        <span className="text-lg leading-none">☰</span> Meny
+        <span className="text-lg leading-none">☰</span> {t("menu")}
       </button>
 
       {open && (
@@ -25,11 +26,11 @@ export default function MainMenu() {
           <nav className="h-full w-80 max-w-[85vw] overflow-y-auto bg-white p-6 shadow-xl">
             <div className="mb-6 flex items-center justify-between">
               <span className="text-lg font-semibold">
-                Hva vil du bestille?
+                {t("whatToOrder")}
               </span>
               <button
                 onClick={close}
-                aria-label="Lukk meny"
+                aria-label={t("closeMenu")}
                 className="text-2xl"
               >
                 ×
@@ -42,7 +43,7 @@ export default function MainMenu() {
                   onClick={close}
                   className="block rounded-lg bg-navy-900 p-3 text-white"
                 >
-                  Mitt bryllup
+                  {t("myWedding")}
                 </Link>
               </li>
               <li>
@@ -51,7 +52,7 @@ export default function MainMenu() {
                   onClick={close}
                   className="block rounded-lg p-3"
                 >
-                  Min bedrift
+                  {t("myBusiness")}
                 </Link>
               </li>
               {navigation.map((item) => (
@@ -63,13 +64,13 @@ export default function MainMenu() {
                   onClick={close}
                   className="block rounded-lg bg-gold-100 p-3"
                 >
-                  Bli leverandør
+                  {t("becomeSupplier")}
                 </Link>
               </li>
             </ul>
           </nav>
           <button
-            aria-label="Lukk meny"
+            aria-label={t("closeMenu")}
             onClick={close}
             className="flex-1 bg-black/30"
           />
@@ -86,6 +87,8 @@ function MenuItem({
   item: NavItem;
   onNavigate: () => void;
 }) {
+  const t = useTranslations("Shell");
+  const nav = useTranslations("Nav");
   const [expanded, setExpanded] = useState(false);
 
   if (!item.children) {
@@ -96,8 +99,8 @@ function MenuItem({
           onClick={onNavigate}
           className="block rounded-lg px-3 py-3 hover:bg-stone-100"
         >
-          {item.label}
-          {item.href === "/bryllupskort" && " · Kommer snart"}
+          {nav(`${item.id}.label`)}
+          {item.href === "/bryllupskort" && t("soonInline")}
         </Link>
       </li>
     );
@@ -108,9 +111,9 @@ function MenuItem({
       <button
         onClick={() => setExpanded(!expanded)}
         aria-expanded={expanded}
-        className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left hover:bg-stone-100"
+        className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-start hover:bg-stone-100"
       >
-        {item.label}
+        {nav(`${item.id}.label`)}
         <span className={`transition ${expanded ? "rotate-180" : ""}`}>▾</span>
       </button>
       {expanded && (
@@ -122,18 +125,17 @@ function MenuItem({
                 onClick={onNavigate}
                 className="flex items-center justify-between rounded-lg px-3 py-2 text-stone-700 hover:bg-stone-100"
               >
-                {child.label}
-                {child.wip && <WipBadge />}
+                {nav(child.id)}
               </Link>
             </li>
           ))}
           <li>
             <Link
               href="/leverandor"
-              onClick={close}
+              onClick={onNavigate}
               className="block rounded-lg bg-gold-100 p-3"
             >
-              Bli leverandør
+              {t("becomeSupplier")}
             </Link>
           </li>
         </ul>

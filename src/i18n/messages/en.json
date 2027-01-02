@@ -38,5 +38,124 @@
       "slow": "The calendar is too large or too slow to fetch. Try again later.",
       "other": "We could not fetch the calendar right now. Try again later."
     }
+  },
+  "Meta": {
+    "title": "NordicOccasions – Venues and services for weddings and parties",
+    "description": "Find venues, DJs, photographers and equipment for weddings, birthdays and parties across Norway."
+  },
+  "Shell": {
+    "menu": "Menu",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "whatToOrder": "What would you like to book?",
+    "myWedding": "My wedding",
+    "myBusiness": "My business",
+    "becomeSupplier": "Become a supplier",
+    "saved": "Saved",
+    "home": "Nordic Occasions – to the front page",
+    "mainNav": "Main menu",
+    "venues": "Venues",
+    "dj": "DJ",
+    "photographer": "Photographer",
+    "equipment": "Equipment",
+    "shortcuts": "Shortcuts",
+    "venuesFull": "Venues",
+    "privacy": "Privacy (draft)",
+    "preview": "Private preview · Sample data · No bookings are sent",
+    "soonInline": " · Coming soon",
+    "soonBadge": "Soon",
+    "soon": "Coming soon",
+    "venuesMeanwhile": "See venues in the meantime"
+  },
+  "Nav": {
+    "venues": {
+      "label": "Venues",
+      "description": "Find the venue for your wedding, birthday or party"
+    },
+    "dj": {
+      "label": "DJ",
+      "description": "Music and atmosphere all evening"
+    },
+    "photographer": {
+      "label": "Photographer",
+      "description": "Capture the moments"
+    },
+    "equipment": {
+      "label": "Equipment hire",
+      "description": "Photo booth, wedding car and more"
+    },
+    "findRental": "Find rental companies",
+    "photobooth": "Photo booth",
+    "photowall": "Photo wall and props",
+    "weddingCar": "Wedding car",
+    "otherEquipment": "Other equipment",
+    "cards": {
+      "label": "Order wedding stationery",
+      "description": "Invitations, menu cards and place cards"
+    }
+  },
+  "Home": {
+    "metaTitle": "NordicOccasions – Plan your wedding, birthday or party",
+    "metaDescription": "Bring your guest list, invitations and budget together in My wedding. Find venues, DJs, photographers and equipment for weddings, birthdays, confirmations and company parties.",
+    "heroLine1": "The whole celebration.",
+    "heroLine2": "In one place.",
+    "heroText": "Plan your wedding with a guest list, invitations and a budget. Find venues and suppliers for weddings, birthdays and other parties.",
+    "start": "Start planning →",
+    "findSuppliers": "Find suppliers ↓",
+    "whatCelebrate": "What are you celebrating?",
+    "wedding": "Wedding",
+    "birthday": "Birthday",
+    "confirmation": "Confirmation",
+    "corporate": "Company party",
+    "other": "Other parties",
+    "openPlanner": "Open My wedding",
+    "seeVenues": "See venues",
+    "findSuppliersHint": "Find suppliers",
+    "planTitle": "From the first guest to the last detail",
+    "planText": "Follow the checklist, keep track of the budget and send personal invitations. When guests reply, the guest list updates and you can set up the seating plan.",
+    "tryPlanner": "Try the planner →",
+    "withSample": "With sample data, no login needed.",
+    "planAlt": "Example from My wedding with guest replies, budget and next tasks",
+    "demoLink": "Try supplier search and booking in the demo →",
+    "offersEyebrow": "Offers in My wedding",
+    "offersTitle": "Let the suppliers come to you",
+    "step1": "Tell us what you need.",
+    "step2": "Compare price and content.",
+    "step3": "Choose the offer that suits you.",
+    "requestOffer": "Request offers →",
+    "privateTest": "Private test · No binding bookings or payments.",
+    "supplierTitle": "Are you a DJ, photographer or rental company?",
+    "supplierText": "Show what you offer and receive relevant requests. Free registration during the launch period, with no commission.",
+    "become": "Become a supplier →"
+  },
+  "HomeSearch": {
+    "title": "Find suppliers for your celebration",
+    "service": "Service",
+    "region": "Region",
+    "allNorway": "All of Norway",
+    "date": "Date (optional)",
+    "guests": "Number of guests",
+    "guestsExample": "E.g. 80",
+    "search": "Search →",
+    "venues": "Venues",
+    "dj": "DJ",
+    "photographer": "Photographer",
+    "rental": "Rental",
+    "seeVenues": "See venues",
+    "findDj": "Find a DJ",
+    "findPhotographer": "Find a photographer",
+    "findRental": "Find a rental company",
+    "equipmentExamples": "See equipment examples and prices →"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "text": "The address doesn’t exist, or the page has moved. Check that the link is spelled correctly.",
+    "home": "To the front page",
+    "venues": "Find venues"
+  },
+  "ErrorPage": {
+    "title": "Something went wrong",
+    "help": "If the problem continues, give the error code and the time when you ask for help. Don’t share invitation links or personal information.",
+    "retry": "Try again"
   }
 }
