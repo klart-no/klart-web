@@ -1,38 +1,38 @@
 import DjAboutStep from "@/components/dj/DjAboutStep";
 import SignupWizard from "@/components/signup/SignupWizard";
 import StepMedia from "@/components/signup/StepMedia";
+import { getTranslations } from "next-intl/server";
 
-export default function DjSignupPage() {
+export default async function DjSignupPage() {
+  const t = await getTranslations("Signup.dj");
   return (
     <div className="mx-auto max-w-2xl">
       <SignupWizard
         kind="dj"
         steps={[
           {
-            title: "DJ-profil",
-            label: "Profil",
-            intro:
-              "Fyll inn artistnavn, region og priser. Resten er valgfritt.",
+            title: t("step1Title"),
+            label: t("step1Label"),
+            intro: t("step1Intro"),
             content: <DjAboutStep />,
           },
           {
-            title: "Bilder og video",
-            label: "Bilder",
+            title: t("step2Title"),
+            label: t("step2Label"),
             media: true,
-            intro:
-              "Valgfritt. Velg filer du har rett til å dele, eller gå rett til oppsummeringen.",
+            intro: t("step2Intro"),
             content: (
               <StepMedia
                 maxImages={10}
                 maxVideos={3}
-                videoHint="Last opp video (maks 1 minutt)"
+                videoHint={t("videoHint")}
               />
             ),
           },
           {
-            title: "Se over profilen",
-            label: "Sjekk",
-            intro: "Du kan endre opplysningene før du sender inn.",
+            title: t("step3Title"),
+            label: t("step3Label"),
+            intro: t("step3Intro"),
             content: null,
           },
         ]}

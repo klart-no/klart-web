@@ -6,7 +6,8 @@ import { Link } from "@/i18n/navigation";
 import ReviewSummary, { summarize, type ReviewGroup } from "./ReviewSummary";
 import ProgressBar from "./ProgressBar";
 import { createClient } from "@/lib/supabase/client";
-import { type Kind, supplierTypes, media, profile } from "@/lib/supplier";
+import { type Kind, media, profile } from "@/lib/supplier";
+import { useTranslations } from "next-intl";
 import { DraftDefaults, useRegistrationDraft } from "./Draft";
 import StepAccount from "./StepAccount";
 import { submit } from "./submit";
@@ -24,6 +25,7 @@ export default function SignupWizard({
   steps: WizardStep[];
   kind: Kind;
 }) {
+  const t = useTranslations("Signup");
   const [owner, setOwner] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const configured = !!(
@@ -38,17 +40,17 @@ export default function SignupWizard({
     });
     return () => data.subscription.unsubscribe();
   }, [configured]);
-  if (!configured) return <p>Registreringen er midlertidig utilgjengelig.</p>;
-  if (owner === null) return <p>Åpner registreringen …</p>;
+  if (!configured) return <p>{t("unavailable")}</p>;
+  if (owner === null) return <p>{t("opening")}</p>;
   if (!owner)
     return (
       <>
         <h1 className="mb-6 text-4xl">
           {kind === "rental"
-            ? "Utleieprofil"
+            ? t("profileRental")
             : kind === "dj"
-              ? "DJ-profil"
-              : "Fotografprofil"}
+              ? t("profileDj")
+              : t("profilePhotographer")}
         </h1>
         <StepAccount loginFirst />
       </>
@@ -74,9 +76,11 @@ function Registration({
   steps: WizardStep[];
   kind: Kind;
 }) {
+  const t = useTranslations("Signup");
+  const tab = useTranslations("Suppliers");
   const working = useRegistrationDraft(owner, kind);
   async function save() {
-    report("Lagrer utkast …");
+    report(t("savingDraft"));
     try {
       return await working.save();
     } finally {
@@ -108,11 +112,11 @@ function Registration({
       )
         return;
       if (!(await save())) return;
-      report("Lagrer profil …");
+      report(t("savingProfile"));
       try {
         await submit(form, kind, owner, working.draft.submission_id, report);
         if (!(await working.remove()))
-          fail("Profilen er sendt, men utkastet kunne ikke fjernes.");
+          fail(t("draftNotRemoved"));
         finish(true);
       } catch (err) {
         fail(explain(err, "SUP-001"));
@@ -131,12 +135,12 @@ function Registration({
     if (max && min)
       max.setCustomValidity(
         max.valueAsNumber < min.valueAsNumber
-          ? "Maksprisen må være minst like høy som minsteprisen."
+          ? t("priceMax")
           : "",
       );
     for (const field of fields) {
       if (field.name === "name")
-        field.setCustomValidity(field.value.trim() ? "" : "Skriv inn et navn.");
+        field.setCustomValidity(field.value.trim() ? "" : t("nameRequired"));
       if (!field.validity.valid) {
         const details = field.closest("details");
         if (details) details.open = true;
@@ -158,6 +162,13 @@ function Registration({
         summarize(
           form,
           steps.map((step) => step.title),
+          {
+            style: t("revStyle"),
+            included: t("revIncluded"),
+            files: t("revFiles"),
+            oneFile: t("revOneFile"),
+            manyFiles: (count) => t("revFilesN", { count }),
+          },
         ),
       );
     }
@@ -166,13 +177,13 @@ function Registration({
   if (working.failed)
     return (
       <p role="alert">
-        Kunne ikke hente utkastet.{" "}
+        {t("loadDraftFailed")}{" "}
         <button className="underline" onClick={() => location.reload()}>
-          Prøv igjen
+          {t("retry")}
         </button>
       </p>
     );
-  if (!working.draft) return <p role="status">Henter utkast …</p>;
+  if (!working.draft) return <p role="status">{t("loadingDraft")}</p>;
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -180,7 +191,7 @@ function Registration({
           className="font-semibold underline underline-offset-4"
           href="/leverandor/min-bedrift"
         >
-          ← Min bedrift
+          {t("backToBusiness")}
         </Link>
         <span className="break-all">{email}</span>
         <button
@@ -197,18 +208,16 @@ function Registration({
             }
           }}
         >
-          Logg ut
+          {t("signOut")}
         </button>
       </div>
       {sent && problem && <p role="alert">{problem}</p>}
       {sent ? (
         <section className="rounded-2xl bg-white p-7 shadow-sm" role="status">
-          <h1 className="text-3xl">Profilen er sendt til godkjenning</h1>
-          <p className="my-4">
-            Vi har mottatt opplysningene dine. Profilen er ikke offentlig ennå.
-          </p>
+          <h1 className="text-3xl">{t("sentTitle")}</h1>
+          <p className="my-4">{t("sentText")}</p>
           <Link href="/leverandor/min-bedrift" className="underline">
-            Følg status i Min bedrift →
+            {t("followStatus")}
           </Link>
         </section>
       ) : (
@@ -229,7 +238,11 @@ function Registration({
         >
           <div>
             <p className="text-sm font-medium text-gold-700">
-              {supplierTypes[kind].label} · Steg {index + 1} av {steps.length}
+              {t("stepOf", {
+                kind: tab(`tab.${kind}`),
+                n: index + 1,
+                total: steps.length,
+              })}
             </p>
             <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl">
               {steps[index].title}
@@ -258,9 +271,7 @@ function Registration({
               </DraftDefaults>
             </fieldset>
             {steps[index].media && (
-              <p className="mt-4 text-sm">
-                Maks 50 MB per fil. JPG, PNG, WebP, AVIF, MP4, MOV eller WebM.
-              </p>
+              <p className="mt-4 text-sm">{t("maxFile")}</p>
             )}
             {last && (
               <ReviewSummary
@@ -274,8 +285,7 @@ function Registration({
           {last && (
             <label className="flex items-start gap-3 text-sm">
               <input type="checkbox" name="consent" required className="mt-1" />
-              Jeg har rett til å dele filene og godtar at profilen og
-              kontaktadressen vises offentlig etter godkjenning.
+              {t("consent")}
             </label>
           )}
           {problem && (
@@ -290,7 +300,7 @@ function Registration({
               disabled={!!progress}
               onClick={() => void save()}
             >
-              Lagre utkast
+              {t("saveDraft")}
             </button>
             <button
               type="button"
@@ -300,12 +310,9 @@ function Registration({
                 if (await save()) location.assign("/leverandor/min-bedrift");
               }}
             >
-              Lagre og avslutt
+              {t("saveExit")}
             </button>
-            <p className="text-stone-600">
-              Vi lagrer når du går videre. Velg filer og gi samtykke på nytt
-              hvis du avslutter.
-            </p>
+            <p className="text-stone-600">{t("autosave")}</p>
             <p role="status">{progress || working.message}</p>
           </aside>
           <div className="flex flex-wrap justify-between gap-3 rounded-xl border border-stone-200 bg-white p-2 shadow-sm sm:sticky sm:bottom-2 sm:z-10">
@@ -316,7 +323,7 @@ function Registration({
               onClick={() => move(index - 1)}
               className="rounded-lg border border-stone-300 bg-white px-5 py-3 disabled:opacity-40"
             >
-              Tilbake
+              {t("prev")}
             </button>
             <button
               disabled={!!progress}
@@ -324,10 +331,10 @@ function Registration({
               className="ml-auto rounded-lg bg-navy-900 px-5 py-3 text-white disabled:opacity-50"
             >
               {last
-                ? "Send til godkjenning"
+                ? t("submit")
                 : index === steps.length - 2
-                  ? "Se over profilen"
-                  : "Neste · " + steps[index + 1].label}
+                  ? t("review")
+                  : t("next", { label: steps[index + 1].label })}
             </button>
           </div>
         </form>

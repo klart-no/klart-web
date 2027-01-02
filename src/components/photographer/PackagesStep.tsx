@@ -4,16 +4,18 @@
 import { useDraftDefaults } from "@/components/signup/Draft";
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
+import { useTranslations } from "next-intl";
 
 const MAX_PACKAGES = 5;
-const EXAMPLES = [
-  { name: "Vielse", includes: "2 timer, 150 bilder" },
-  { name: "Hel dag", includes: "10 timer, 700 bilder" },
-];
 
 export default function PackagesStep({
   rental = false,
 }: { rental?: boolean } = {}) {
+  const t = useTranslations("Signup.packages");
+  const examples = [
+    { name: t("ex1"), includes: t("ex1Inc") },
+    { name: t("ex2"), includes: t("ex2Inc") },
+  ];
   const defaults = useDraftDefaults();
   const [count, setCount] = useState(() =>
     Math.max(
@@ -27,33 +29,33 @@ export default function PackagesStep({
   return (
     <>
       <p className="text-stone-700">
-        Start med én pakke. Navn og pris er påkrevd. Du kan legge til opptil fem
-        pakker.
+        {t("intro")}
       </p>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="grid gap-3 sm:grid-cols-[1.2fr_2fr_1fr]">
           <label className={labelClass}>
-            Pakke {i + 1}
+            {t("pack", { n: i + 1 })}
             <input
               name={`package-${i}-name`}
-              placeholder={(rental ? "Fotoboks" : EXAMPLES[i]?.name) ?? "Navn"}
-              className={fieldClass}
-            />
-          </label>
-          <label className={labelClass}>
-            Inkluderer
-            <input
-              name={`package-${i}-includes`}
               placeholder={
-                (rental
-                  ? "4 timer, levering og rigging"
-                  : EXAMPLES[i]?.includes) ?? "Timer, antall bilder"
+                (rental ? t("rentalName") : examples[i]?.name) ?? t("name")
               }
               className={fieldClass}
             />
           </label>
           <label className={labelClass}>
-            Pris fra (kr)
+            {t("includes")}
+            <input
+              name={`package-${i}-includes`}
+              placeholder={
+                (rental ? t("rentalInc") : examples[i]?.includes) ??
+                t("includesHint")
+              }
+              className={fieldClass}
+            />
+          </label>
+          <label className={labelClass}>
+            {t("priceFrom")}
             <input
               name={`package-${i}-price`}
               type="number"
@@ -69,7 +71,7 @@ export default function PackagesStep({
           onClick={() => setCount(count + 1)}
           className="self-start rounded-lg border border-stone-300 bg-white px-4 py-2.5 font-semibold hover:bg-stone-50"
         >
-          + Legg til pakke
+          {t("add")}
         </button>
       )}
     </>

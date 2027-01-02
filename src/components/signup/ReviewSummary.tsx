@@ -1,10 +1,20 @@
 type Row = { label: string; value: string };
 export type ReviewGroup = { title: string; rows: Row[] };
 
+export type ReviewLabels = {
+  style: string;
+  included: string;
+  files: string;
+  oneFile: string;
+  manyFiles: (count: number) => string;
+};
+import { useTranslations } from "next-intl";
+
 // Read the visible labels from the same fields used for submission.
 export function summarize(
   form: HTMLFormElement,
   titles: string[],
+  words: ReviewLabels,
 ): ReviewGroup[] {
   return Array.from(form.querySelectorAll<HTMLElement>("[data-active]"))
     .slice(0, -1)
@@ -17,13 +27,13 @@ export function summarize(
           .filter(Boolean)
           .join(", ");
       const tags = selected("button[aria-pressed=true]");
-      if (tags) rows.push({ label: "Stil og sjanger", value: tags });
+      if (tags) rows.push({ label: words.style, value: tags });
       const included = Array.from(
         step.querySelectorAll<HTMLInputElement>("input[name=included]:checked"),
         (el) => el.value,
       );
       if (included.length)
-        rows.push({ label: "Inkludert", value: included.join(", ") });
+        rows.push({ label: words.included, value: included.join(", ") });
       step
         .querySelectorAll<
           HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
@@ -33,8 +43,8 @@ export function summarize(
             const count = field.files?.length ?? 0;
             if (count)
               rows.push({
-                label: field.getAttribute("aria-label") ?? "Filer",
-                value: count === 1 ? "1 fil" : count + " filer",
+                label: field.getAttribute("aria-label") ?? words.files,
+                value: count === 1 ? words.oneFile : words.manyFiles(count),
               });
             return;
           }
@@ -64,6 +74,7 @@ export default function ReviewSummary({
   edit: (step: number) => void;
   disabled: boolean;
 }) {
+  const t = useTranslations("Signup");
   return (
     <div className="divide-y divide-stone-200">
       {groups.map(({ title, rows }, i) => (
@@ -74,16 +85,14 @@ export default function ReviewSummary({
               type="button"
               className="text-sm underline underline-offset-4"
               disabled={disabled}
-              aria-label={"Endre " + title}
+              aria-label={t("revChangeAria", { title })}
               onClick={() => edit(i)}
             >
-              Endre
+              {t("revChange")}
             </button>
           </div>
           {!rows.length && (
-            <p className="text-sm text-stone-500">
-              Ingen opplysninger lagt til.
-            </p>
+            <p className="text-sm text-stone-500">{t("revNone")}</p>
           )}
           <dl className="space-y-2 text-sm">
             {rows.map(({ label, value }, n) => (
@@ -98,7 +107,7 @@ export default function ReviewSummary({
         </section>
       ))}
       <p className="break-words pt-4 text-sm">
-        Offentlig kontaktadresse etter godkjenning <strong>{email}</strong>
+        {t("revContact")} <strong>{email}</strong>
       </p>
     </div>
   );

@@ -1,5 +1,18 @@
 import SupplierStart from "@/components/signup/SupplierStart";
-export const metadata = { title: "Utleieprofil | NordicOccasions" };
+import { getTranslations } from "next-intl/server";
+import { isLocale } from "@/i18n/languages";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = await getTranslations({ locale, namespace: "Signup" });
+  return { title: t("metaRental") };
+}
+
 export default function Page() {
   return <SupplierStart kind="rental" />;
 }

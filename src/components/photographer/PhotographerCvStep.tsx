@@ -1,30 +1,19 @@
 // Steg 4 for fotografer: CV og kompetanse. Lister skrives én per linje.
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
+import { getTranslations } from "next-intl/server";
 
-const LISTS = [
-  {
-    name: "education",
-    label: "Utdanning og kurs",
-    hint: "Én per linje: skole eller kurs, år",
-  },
-  {
-    name: "awards",
-    label: "Priser og utmerkelser",
-    hint: "Én per linje: pris eller konkurranse, år",
-  },
-  {
-    name: "published",
-    label: "Publisert i",
-    hint: "Magasiner, blogger eller nettsider – med lenke hvis mulig",
-  },
-];
-
-export default function PhotographerCvStep() {
+export default async function PhotographerCvStep() {
+  const p = await getTranslations("Signup.photo");
+  const LISTS = [
+    { name: "education", label: p("education"), hint: p("educationHint") },
+    { name: "awards", label: p("awards"), hint: p("awardsHint") },
+    { name: "published", label: p("published"), hint: p("publishedHint") },
+  ];
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className={labelClass}>
-          År med erfaring
+          {p("years")}
           <input
             name="yearsExperience"
             type="number"
@@ -34,7 +23,7 @@ export default function PhotographerCvStep() {
           />
         </label>
         <label className={labelClass}>
-          Bryllup fotografert
+          {p("weddings")}
           <input
             name="weddingsShot"
             type="number"
@@ -44,10 +33,10 @@ export default function PhotographerCvStep() {
           />
         </label>
         <label className={labelClass}>
-          Leveringstid
+          {p("delivery")}
           <input
             name="deliveryTime"
-            placeholder="4–6 uker"
+            placeholder={p("deliveryExample")}
             className={fieldClass}
           />
         </label>
@@ -64,24 +53,24 @@ export default function PhotographerCvStep() {
         </label>
       ))}
       <label className={labelClass}>
-        Medlemskap og sertifisering
+        {p("memberships")}
         <input
           name="memberships"
-          placeholder="Fotografforbund, mesterbrev, nettverk"
+          placeholder={p("membershipsExample")}
           className={fieldClass}
         />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
-          Instagram
+          {p("instagram")}
           <input
             name="instagram"
-            placeholder="@dittnavn"
+            placeholder={p("instagramExample")}
             className={fieldClass}
           />
         </label>
         <label className={labelClass}>
-          Nettside
+          {p("website")}
           <input
             name="website"
             type="url"
@@ -90,19 +79,19 @@ export default function PhotographerCvStep() {
           />
         </label>
         <label className={labelClass}>
-          Utstyr
+          {p("equipment")}
           <input
             name="equipment"
-            placeholder="Kamera, backup, drone"
+            placeholder={p("equipmentExample")}
             className={fieldClass}
           />
         </label>
         <label className={labelClass}>
-          Ekstra fotograf
+          {p("second")}
           <select name="secondShooter" className={fieldClass}>
-            <option value="">Ikke oppgitt</option>
-            <option value="ja">Ja, ved behov</option>
-            <option value="nei">Nei</option>
+            <option value="">{p("notGiven")}</option>
+            <option value="ja">{p("yes")}</option>
+            <option value="nei">{p("no")}</option>
           </select>
         </label>
       </div>

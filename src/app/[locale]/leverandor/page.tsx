@@ -1,61 +1,73 @@
 import { Link } from "@/i18n/navigation";
 import CategoryGrid from "@/components/home/CategoryGrid";
 import { supplierTypes } from "@/lib/supplier";
-export const metadata = { title: "Bli leverandør | NordicOccasions" };
-export default function Supplier() {
+import { getTranslations } from "next-intl/server";
+import { isLocale } from "@/i18n/languages";
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = await getTranslations({ locale, namespace: "Signup" });
+  return { title: t("metaTitle") };
+}
+export default async function Supplier() {
+  const t = await getTranslations("Signup");
+  const tab = await getTranslations("Suppliers");
   return (
     <section className="mx-auto max-w-6xl py-3 text-center">
       <p className="text-xs font-semibold uppercase tracking-[.18em] text-gold-700">
-        For leverandører
+        {t("forSuppliers")}
       </p>
       <h1 className="mt-4 text-4xl leading-tight sm:text-6xl">
-        Få flere oppdrag. <em className="text-gold-700">Helt gratis.</em>
+        {t("heroA")} <em className="text-gold-700">{t("heroB")}</em>
       </h1>
       <p className="mx-auto mt-4 max-w-2xl text-lg text-stone-700">
-        Vis frem det du tilbyr og få forespørsler fra folk som planlegger
-        bryllup og andre feiringer.
+        {t("heroText")}
       </p>
       <ul className="my-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-medium">
-        {[
-          "Gratis i lanseringsperioden",
-          "Ingen provisjon",
-          "Ingen bindingstid",
-        ].map((t) => (
-          <li key={t}>
+        {[t("perk1"), t("perk2"), t("perk3")].map((perk) => (
+          <li key={perk}>
             <span className="text-gold-700" aria-hidden="true">
               ✓{" "}
             </span>
-            {t}
+            {perk}
           </li>
         ))}
       </ul>
       <div className="mt-9 text-left">
-        <h2 className="mb-4 text-3xl">Hva tilbyr du?</h2>
+        <h2 className="mb-4 text-3xl">{t("whatOffer")}</h2>
         <CategoryGrid
-          cards={Object.values(supplierTypes).map(({ label, path, slug }) => ({
-            label,
+          cards={(
+            Object.entries(supplierTypes) as [
+              keyof typeof supplierTypes,
+              (typeof supplierTypes)[keyof typeof supplierTypes],
+            ][]
+          ).map(([key, { path, slug }]) => ({
+            label: tab(`tab.${key}`),
             href: path + "/registrer",
             image: slug,
-            hint: "Registrer deg",
+            hint: t("registerHint"),
           }))}
         />
       </div>
       <p className="mt-5 text-stone-700">
-        Legg til priser og bilder i Min bedrift når det passer deg. Vi
-        godkjenner profilen før den blir synlig.
+        {t("afterText")}
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-5">
         <Link
           href="/leverandor/min-bedrift"
           className="font-semibold underline underline-offset-4"
         >
-          Logg inn på Min bedrift →
+          {t("loginLink")}
         </Link>
         <Link
           href="/leverandor/oppdrag"
           className="underline underline-offset-4"
         >
-          Se ledige oppdrag →
+          {t("openJobs")}
         </Link>
       </div>
     </section>

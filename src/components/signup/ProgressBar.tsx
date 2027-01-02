@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 export default function ProgressBar({
   current,
   labels,
@@ -9,8 +10,9 @@ export default function ProgressBar({
   disabled: boolean;
   back: (index: number) => void;
 }) {
+  const t = useTranslations("Signup");
   return (
-    <ol className="flex gap-2" aria-label="Steg i registreringen">
+    <ol className="flex gap-2" aria-label={t("progress")}>
       {labels.map((label, i) => (
         <li
           key={label}

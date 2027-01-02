@@ -10,6 +10,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { supplierStart } from "@/lib/supplierStart";
 import { detailKeys, type Kind } from "@/lib/supplier";
+import { useTranslations } from "next-intl";
 
 const table = "no_supplier_registration_drafts";
 const allowed = new Set<string>([
@@ -61,6 +62,8 @@ function restore(form: HTMLFormElement, fields: Fields) {
   }
 }
 export function useRegistrationDraft(owner: string, kind: Kind) {
+  const t = useTranslations("Signup");
+  const fetched = t("draftFetched");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [failed, fail] = useState(false);
   const [message, show] = useState("");
@@ -104,9 +107,7 @@ export function useRegistrationDraft(owner: string, kind: Kind) {
           submission_id: data?.submission_id ?? crypto.randomUUID(),
         });
         if (data)
-          show(
-            "Utkast hentet. Se gjennom stegene og velg eventuelle filer på nytt.",
-          );
+          show(fetched);
       } catch {
         if (current) fail(true);
       }
@@ -115,7 +116,7 @@ export function useRegistrationDraft(owner: string, kind: Kind) {
     return () => {
       current = false;
     };
-  }, [owner, kind]);
+  }, [owner, kind, fetched]);
   useEffect(() => {
     if (draft && form.current) restore(form.current, draft.fields);
   }, [draft]);
@@ -141,12 +142,10 @@ export function useRegistrationDraft(owner: string, kind: Kind) {
       const { error } = await write.select("revision").single();
       if (error) throw error;
       version.current = revision;
-      show("Utkast lagret på kontoen din.");
+      show(t("draftSaved"));
       return true;
     } catch {
-      show(
-        "Ikke lagret. Sjekk nettet. Hvis du har lagret på en annen enhet, last siden på nytt før du fortsetter.",
-      );
+      show(t("draftNotSaved"));
       return false;
     }
   }
@@ -172,7 +171,7 @@ export function useRegistrationDraft(owner: string, kind: Kind) {
     message,
     save,
     remove,
-    dirty: () => show("Ulagrede endringer"),
+    dirty: () => show(t("unsaved")),
   };
 }
 

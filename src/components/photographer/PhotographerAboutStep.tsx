@@ -6,10 +6,14 @@ import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { regions } from "@/data/regions";
 import { STYLES } from "@/lib/photographers";
+import { useTranslations } from "next-intl";
 
 const MAX_STYLES = 3;
 
 export default function PhotographerAboutStep() {
+  const t = useTranslations("Signup");
+  const p = useTranslations("Signup.photo");
+  const s = useTranslations("Suppliers");
   const defaults = useDraftDefaults();
   const [styles, setStyles] = useState<string[]>(() =>
     STYLES.filter((tag) => defaults.tags?.includes(tag)).slice(0, MAX_STYLES),
@@ -22,45 +26,45 @@ export default function PhotographerAboutStep() {
   return (
     <>
       <label className={labelClass}>
-        Navn eller firmanavn
+        {p("name")}
         <input
           required
           name="name"
-          placeholder="F.eks. Lysglimt Foto"
+          placeholder={p("nameExample")}
           className={fieldClass}
         />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
-          Hjemsted (region)
+          {t("home")}
           <select required name="region" className={fieldClass}>
-            <option value="">Velg region</option>
+            <option value="">{t("chooseRegion")}</option>
             {regions.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </label>
         <label className={labelClass}>
-          Reiser til
+          {t("travelsTo")}
           <select name="travel" className={fieldClass}>
-            <option>Kun egen region</option>
-            <option>Hele Norge</option>
-            <option>Hele Norge og utlandet</option>
+            <option value="Kun egen region">{t("travelOwn")}</option>
+            <option value="Hele Norge">{t("travelAll")}</option>
+            <option value="Hele Norge og utlandet">{t("travelAbroad")}</option>
           </select>
         </label>
         <label className={labelClass}>
-          Tjeneste
+          {p("service")}
           <select name="service" className={fieldClass}>
-            <option value="foto">Foto</option>
-            <option value="video">Video</option>
-            <option value="begge">Foto og video</option>
+            <option value="foto">{s("label.photo")}</option>
+            <option value="video">{s("label.video")}</option>
+            <option value="begge">{s("label.both")}</option>
           </select>
         </label>
         <label className={labelClass}>
-          Språk
+          {p("languages")}
           <input
             name="languages"
-            placeholder="Norsk, engelsk"
+            placeholder={p("languagesExample")}
             className={fieldClass}
           />
         </label>
@@ -70,36 +74,36 @@ export default function PhotographerAboutStep() {
         open={!!(defaults.tags?.length || defaults.about?.[0])}
       >
         <summary className="cursor-pointer font-medium">
-          Bildestil og om meg (valgfritt)
+          {p("styleSummary")}
         </summary>
         <div className="mt-4 space-y-4">
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-stone-700">
-              Stil (velg opptil {MAX_STYLES})
+              {p("styleLegend", { max: MAX_STYLES })}
             </legend>
             <div className="flex flex-wrap gap-2">
-              {STYLES.map((s) => {
-                const on = styles.includes(s);
+              {STYLES.map((st) => {
+                const on = styles.includes(st);
                 return (
                   <button
-                    key={s}
+                    key={st}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => toggle(s)}
+                    onClick={() => toggle(st)}
                     className={`rounded-full border px-4 py-2 text-sm ${on ? "border-gold-500 bg-gold-50 font-semibold text-gold-800" : "border-stone-300 bg-white"}`}
                   >
-                    {s}
+                    {s(`styles.${st}`)}
                   </button>
                 );
               })}
             </div>
           </fieldset>
           <label className={labelClass}>
-            Om meg
+            {p("about")}
             <textarea
               name="about"
               rows={4}
-              placeholder="Bakgrunn, hvordan du jobber på dagen, hva som gjør stilen din særegen"
+              placeholder={p("aboutHint")}
               className={fieldClass}
             />
           </label>
