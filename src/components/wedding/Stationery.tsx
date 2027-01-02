@@ -2,7 +2,7 @@
 import { type Wedding, type Design, type Guest } from "@/lib/wedding";
 import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 
 import { invitationPath, type Language } from "@/lib/invitations";
 import { directionOf } from "@/i18n/languages";
@@ -226,13 +226,17 @@ export function Designer({
   demo,
   save,
   busy,
+  onContinue,
 }: {
   w: Wedding;
   guests: Guest[];
   demo: boolean;
   busy: boolean;
+  onContinue: () => void;
   save: (w: Wedding) => Promise<boolean>;
 }) {
+  const formId = useId();
+  const [saveError, setSaveError] = useState("");
   const draftKey = "no-design-" + (demo ? "demo" : w.owner_id);
   const [local] = useState(() => {
     try {
@@ -244,9 +248,13 @@ export function Designer({
   const [d, set] = useState<Design>(local?.invitation || w.invitation || {});
   const [issue, notice] = useState("");
   const [text, write] = useState<string>(local?.greeting ?? w.greeting);
+  // Postgres may return these flat design fields in a different order.
+  const original = w.invitation || {};
   const changed =
-    JSON.stringify(d) !== JSON.stringify(w.invitation || {}) ||
-    text !== w.greeting;
+    text !== w.greeting ||
+    (Object.keys({ ...original, ...d }) as (keyof Design)[]).some(
+      (key) => d[key] !== original[key],
+    );
   useEffect(() => {
     try {
       if (changed)
@@ -285,18 +293,44 @@ export function Designer({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <form
+        id={formId}
         data-design-changed={changed || undefined}
         className="panel space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
           const form = e.currentTarget;
+          if (busy) return;
+          const proceed =
+            (e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") ===
+            "chooseRecipients";
+          if (proceed && !changed) {
+            onContinue();
+            return;
+          }
+          setSaveError("");
           const version = form.dataset.draft;
           const ok = await save(draft);
-          if (ok && version === form.dataset.draft) {
-            delete form.dataset.draft;
-            set(draft.invitation);
+          if (!ok || version !== form.dataset.draft) {
+            mark(false);
+            setSaveError(
+              ok
+                ? "Du endret invitasjonen under lagring. Lagre på nytt."
+                : "Kunne ikke lagre invitasjonen. Sjekk feilmeldingen og prøv igjen.",
+            );
+            return;
           }
-          mark(ok);
+          delete form.dataset.draft;
+          set(draft.invitation);
+          mark(true);
+          if (proceed) {
+            // The designer unmounts before its draft-cleanup effect can run.
+            try {
+              sessionStorage.removeItem(draftKey);
+            } catch {
+              /* Storage may be disabled. */
+            }
+            onContinue();
+          }
         }}
       >
         <h2 className="text-3xl" id="designer">
@@ -616,6 +650,26 @@ export function Designer({
           neste steg.
           {demo && " Demokoder virker bare i denne nettleseren."}
         </p>
+      </div>
+      <div className="space-y-2 lg:col-span-2">
+        <button
+          type="submit"
+          form={formId}
+          name="chooseRecipients"
+          className="primary"
+          disabled={busy}
+        >
+          {busy
+            ? "Lagrer …"
+            : changed
+              ? "Lagre og velg mottakere fra gjestelisten →"
+              : "Velg mottakere fra gjestelisten →"}
+        </button>
+        {saveError && (
+          <p role="alert" className="text-sm text-red-800">
+            {saveError}
+          </p>
+        )}
       </div>
     </div>
   );
