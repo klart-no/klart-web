@@ -604,8 +604,8 @@ export function Designer({
           Skriv ut / lagre som PDF
         </button>
         <p className="text-sm">
-          Valget her gjelder bare forhåndsvisning og utskrift. Velg
-          SMS-mottakere i neste steg.
+          Valget her gjelder bare forhåndsvisning og utskrift. Velg mottakere i
+          neste steg.
           {demo && " Demokoder virker bare i denne nettleseren."}
         </p>
       </div>

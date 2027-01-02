@@ -228,3 +228,11 @@ export function smsDraft(phone: string, body: string, apple: boolean) {
     "sms:" + phone + (apple ? "&" : "?") + "body=" + encodeURIComponent(body)
   );
 }
+
+/** One prefilled chat per household. Never send the token to a group or a contact picker. */
+export function whatsappDraft(phone: string, body: string) {
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error("Ugyldig mobilnummer");
+  return (
+    "https://wa.me/" + phone.slice(1) + "?text=" + encodeURIComponent(body)
+  );
+}

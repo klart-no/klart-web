@@ -83,7 +83,11 @@ export default function Batch(props: InvitationProps) {
                 {
                   design: "Utform",
                   select: "Velg gjester",
-                  preview: bulk ? "Se SMS" : "Skriv og del SMS",
+                  preview: flow.whatsapp
+                    ? "Del i WhatsApp"
+                    : bulk
+                      ? "Se SMS"
+                      : "Skriv og del SMS",
                   send: live ? "Send" : "Prøvevisning",
                   follow: "Følg opp",
                 }[step]
@@ -267,13 +271,17 @@ export default function Batch(props: InvitationProps) {
           )}
           {(panel === "preview" || panel === "select" || panel === "send") && (
             <p className="rounded-xl bg-gold-100 p-3 text-sm">
-              {live
-                ? "Hver husstand får én SMS."
-                : bulk
-                  ? "Prøvevisning · Ingen SMS sendes. Svar via ekte invitasjonslenker lagres i gjestelisten."
-                  : demo
-                    ? "Demo · prøv svarlenken i denne nettleseren. Ingen SMS sendes."
-                    : "Du sender selv fra telefonen."}
+              {flow.whatsapp
+                ? demo
+                  ? "Demo · Ingen WhatsApp-meldinger sendes."
+                  : "Du sender fra din egen WhatsApp-konto. Bekreft hver melding her før du går videre."
+                : live
+                  ? "Hver husstand får én SMS."
+                  : bulk
+                    ? "Prøvevisning · Ingen SMS sendes. Svar via ekte invitasjonslenker lagres i gjestelisten."
+                    : demo
+                      ? "Demo · prøv svarlenken i denne nettleseren. Ingen SMS sendes."
+                      : "Du sender selv fra telefonen."}
             </p>
           )}
           {notice && (
