@@ -1,6 +1,6 @@
 import type { GuestDictionary } from "./nb.ts";
 
-// DRAFT: not yet reviewed by a native reader. Keep `ready: false` in languages.ts.
+// DRAFT: not yet reviewed by a native reader. Switched on before review at the owner's request; corrections welcome.
 const es: GuestDictionary = {
   message: {
     invite:
