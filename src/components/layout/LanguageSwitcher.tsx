@@ -1,10 +1,10 @@
 "use client";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { isLocale, languages, readyLocales } from "@/i18n/languages";
+import { isLocale, locales, siteLanguages } from "@/i18n/languages";
 
-// Only languages a native reader has reviewed are offered here. The others
-// still work by address (/de/dj) and are switched on in languages.ts.
+// The site is shown in Norwegian and English. The guest pages have their own,
+// longer list of languages (see languages.ts).
 export default function LanguageSwitcher() {
   const current = useLocale();
   const t = useTranslations("Language");
@@ -28,9 +28,9 @@ export default function LanguageSwitcher() {
         }}
         className="rounded-full border border-gold-300/50 bg-transparent px-3 py-2 hover:bg-white/10"
       >
-        {readyLocales.map((l) => (
+        {locales.map((l) => (
           <option key={l} value={l} className="text-navy-950">
-            {languages[l].name}
+            {siteLanguages[l].name}
           </option>
         ))}
       </select>
