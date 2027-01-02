@@ -6,8 +6,19 @@ import {
   isRentalCategory,
   RENTAL_CATEGORIES,
 } from "@/lib/rentals";
+import { getTranslations } from "next-intl/server";
+import { isLocale } from "@/i18n/languages";
 
-export const metadata = { title: "Leie av utstyr – NordicOccasions" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = await getTranslations({ locale, namespace: "Rental" });
+  return { title: t("metaTitle") };
+}
 
 export function generateStaticParams() {
   return RENTAL_CATEGORIES.map((c) => ({ kategori: c.id }));
@@ -22,28 +33,27 @@ export default async function RentalPage({
 }) {
   const { kategori } = await params;
   if (!isRentalCategory(kategori)) notFound();
+  const t = await getTranslations("Rental");
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Leie av utstyr</h1>
-          <p className="mt-1 text-stone-600">
-            Sammenlign eksempler her, eller kontakt en godkjent utleier.
-          </p>
+          <h1 className="text-3xl font-bold">{t("title")}</h1>
+          <p className="mt-1 text-stone-600">{t("intro")}</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link className="primary" href="/utstyr/utleiere">
-            Se godkjente utleiere
+            {t("approved")}
           </Link>
           <Link className="secondary" href="/utstyr/utleiere/registrer">
-            Lei ut utstyr eller bil
+            {t("offer")}
           </Link>
         </div>
       </div>
       <RentalBrowser items={getAllRentalItems()} initialCategory={kategori} />
       <p className="text-sm text-stone-500">
-        Alle produkter, biler, spesifikasjoner og priser er eksempler.
+        {t("examplesNote")}
       </p>
     </div>
   );

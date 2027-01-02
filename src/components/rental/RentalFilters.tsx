@@ -3,6 +3,7 @@ import { fieldClass } from "@/components/ui/formStyles";
 import { todayIso } from "@/lib/dates";
 import { RENTAL_CATEGORIES, RENTAL_REGIONS } from "@/lib/rentals";
 import type { RentalCategory } from "@/types/rental";
+import { useTranslations } from "next-intl";
 
 type Props = {
   category: RentalCategory;
@@ -16,10 +17,11 @@ type Props = {
 const label = "text-sm font-medium text-stone-600";
 
 export default function RentalFilters(props: Props) {
+  const t = useTranslations("Rental");
   return (
     <div className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-3">
       <label className={label}>
-        Hva vil du leie?
+        {t("whatRent")}
         <select
           value={props.category}
           onChange={(e) => props.onCategory(e.target.value as RentalCategory)}
@@ -27,13 +29,13 @@ export default function RentalFilters(props: Props) {
         >
           {RENTAL_CATEGORIES.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.label}
+              {t(`cat.${c.id}.label`)}
             </option>
           ))}
         </select>
       </label>
       <label className={label}>
-        Dato for arrangementet
+        {t("eventDate")}
         <input
           type="date"
           min={todayIso()}
@@ -43,7 +45,7 @@ export default function RentalFilters(props: Props) {
         />
       </label>
       <label className={label}>
-        Sted
+        {t("place")}
         <select
           value={props.region}
           onChange={(e) => props.onRegion(e.target.value)}

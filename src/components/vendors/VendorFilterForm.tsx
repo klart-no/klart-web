@@ -4,12 +4,13 @@ import { regions } from "@/data/regions";
 import { todayIso } from "@/lib/dates";
 import { PRICE_OPTIONS } from "@/lib/vendors";
 import type { VendorSearch } from "@/types/vendor";
+import { getTranslations } from "next-intl/server";
 
 const field =
   "w-full rounded-lg border border-stone-300 bg-white px-3 py-3 focus:border-gold-500 focus:outline-none";
 const label = "text-sm font-medium text-stone-600";
 
-export default function VendorFilterForm({
+export default async function VendorFilterForm({
   action,
   demoKind,
   search,
@@ -28,6 +29,7 @@ export default function VendorFilterForm({
   priceOptions?: { value: string; label: string }[];
   children?: React.ReactNode; // ekstra filtre, f.eks. stil for fotografer
 }) {
+  const t = await getTranslations("Suppliers");
   return (
     <form
       action={action}
@@ -36,7 +38,7 @@ export default function VendorFilterForm({
       {demoKind && <input type="hidden" name="kind" value={demoKind} />}
       <input type="hidden" name="sort" value={sort} />
       <label className={label}>
-        Navn eller søkeord
+        {t("search")}
         <input
           className={field}
           name="q"
@@ -46,13 +48,13 @@ export default function VendorFilterForm({
         />
       </label>
       <label className={label}>
-        Region
+        {t("region")}
         <select
           name="region"
           defaultValue={search.region ?? ""}
           className={field}
         >
-          <option value="">Hele Norge</option>
+          <option value="">{t("allNorway")}</option>
           {regions.map((r) => (
             <option key={r}>{r}</option>
           ))}
@@ -60,7 +62,7 @@ export default function VendorFilterForm({
       </label>
 
       <label className={label}>
-        Maks startpris
+        {t("maxPrice")}
         <select
           name="maxPrice"
           defaultValue={search.maxPrice ? String(search.maxPrice) : ""}
@@ -75,7 +77,7 @@ export default function VendorFilterForm({
       </label>
 
       <label className={label}>
-        Dato (valgfritt)
+        {t("date")}
         <input
           type="date"
           name="date"
@@ -86,7 +88,7 @@ export default function VendorFilterForm({
       </label>
 
       <button className="self-end rounded-lg bg-navy-900 px-8 py-3 font-semibold text-white hover:bg-navy-700">
-        Søk
+        {t("submit")}
       </button>
       {children && (
         <div className="grid gap-3 sm:grid-cols-2 col-span-full lg:col-span-2">

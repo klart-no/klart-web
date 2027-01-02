@@ -5,6 +5,7 @@ import BookingCalendar from "@/components/venue-page/BookingCalendar";
 import { inboxUrl } from "./model";
 import { todayIso } from "@/lib/dates";
 import { formatDate } from "@/lib/format";
+import { useLocale, useTranslations } from "next-intl";
 
 type Props = {
   listing?: string;
@@ -20,6 +21,8 @@ export default function Enquiry({
   blocked = [],
   suggestion,
 }: Props) {
+  const t = useTranslations("Suppliers");
+  const locale = useLocale();
   const [day, setDay] = useState(date || ""),
     [notice, report] = useState(""),
     [busy, set] = useState(false),
@@ -27,7 +30,7 @@ export default function Enquiry({
   if (sent)
     return (
       <p role="status">
-        Forespørsel sendt.{" "}
+        {t("enquirySent")}{" "}
         <a
           href={inboxUrl}
           className="underline"
@@ -35,7 +38,7 @@ export default function Enquiry({
             if (bid) window.location.reload();
           }}
         >
-          Åpne samtalen i Mine tilbud →
+          {t("openInbox")}
         </a>
       </p>
     );
@@ -43,7 +46,7 @@ export default function Enquiry({
     <div className="planner space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
       {!bid && (
         <>
-          <h2 className="text-2xl">Sjekk dato</h2>
+          <h2 className="text-2xl">{t("checkDate")}</h2>
           <BookingCalendar
             unavailable={blocked}
             selected={day}
@@ -51,14 +54,14 @@ export default function Enquiry({
           />
           <p className="text-sm" role="status">
             {day
-              ? formatDate(day) +
+              ? formatDate(day, locale) +
                 " · " +
                 (blocked.includes(day)
-                  ? "Opptatt"
+                  ? t("busy")
                   : day < todayIso()
-                    ? "Velg en fremtidig dato"
-                    : "Bekreft ledighet med leverandøren.")
-              : "Velg datoen fra Mitt bryllup"}
+                    ? t("pickFuture")
+                    : t("confirmAvail"))
+              : t("pickDate")}
           </p>
         </>
       )}
@@ -70,7 +73,7 @@ export default function Enquiry({
               : "primary cursor-pointer list-none text-center"
           }
         >
-          {bid ? "Be om endelig tilbud" : "Send forespørsel"}
+          {bid ? t("finalOffer") : t("sendRequest")}
         </summary>
         <form
           className="mt-4 grid gap-4"
@@ -90,22 +93,18 @@ export default function Enquiry({
                 finish(true);
               }
             } catch {
-              report("Sjekk nettforbindelsen.");
+              report(t("network"));
             } finally {
               set(false);
             }
           }}
         >
-          <p>
-            Test · Uforpliktende. Leverandøren får datoen og teksten i
-            innboksen. E-postvarsler er valgfrie. Utelat personlige
-            gjesteopplysninger.
-          </p>
+          <p>{t("testNote")}</p>
           {bid && (
-            <p>{day ? formatDate(day) : "Velg datoen fra Mitt bryllup"}</p>
+            <p>{day ? formatDate(day, locale) : t("pickDate")}</p>
           )}
           <label>
-            Sted, gjesteantall, klokkeslett og ønsker
+            {t("brief")}
             <textarea
               required
               minLength={3}
@@ -119,7 +118,7 @@ export default function Enquiry({
             <p role="alert">
               {notice}{" "}
               <a className="underline" href={inboxUrl}>
-                Mitt bryllup
+                {t("myWedding")}
               </a>
             </p>
           )}
@@ -132,7 +131,7 @@ export default function Enquiry({
               busy
             }
           >
-            {busy ? "Sender …" : "Send testforespørsel"}
+            {busy ? t("sending") : t("sendTest")}
           </button>
         </form>
       </details>

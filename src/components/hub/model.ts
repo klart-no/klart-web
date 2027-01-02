@@ -86,7 +86,7 @@ export function matches(
     (!s.style || tags(row.details.styles).includes(s.style))
   );
 }
-export const fields: Record<string, string> = {
+export const fields = {
   travel: "Reiseområde",
   languages: "Språk",
   yearsExperience: "År med erfaring",
@@ -99,10 +99,12 @@ export const fields: Record<string, string> = {
   equipment: "Utstyr",
   secondShooter: "Ekstra fotograf",
   instagram: "Instagram",
-};
-export const links: Record<string, string> = {
+} as const;
+export type FieldKey = keyof typeof fields;
+export const links = {
   website: "Nettside",
   albumLink: "Galleri",
   filmLink: "Film",
   videoLink: "Video",
-};
+} as const;
+export type LinkKey = keyof typeof links;
