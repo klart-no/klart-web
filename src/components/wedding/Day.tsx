@@ -58,6 +58,7 @@ export default function Day({
           const slot = {
             time: String(f.get("time")),
             title: String(f.get("title")).trim(),
+            titleEn: String(f.get("titleEn")).trim(),
           };
           if (
             slot.title &&
@@ -92,6 +93,15 @@ export default function Day({
             defaultValue={edit === null ? "" : slots[edit]?.title}
             name="title"
             placeholder="Vielse i Stavanger domkirke"
+          />
+        </label>
+        <label className="sm:col-start-2">
+          Engelsk tekst (valgfritt)
+          <input
+            name="titleEn"
+            maxLength={160}
+            disabled={busy}
+            defaultValue={edit === null ? "" : slots[edit]?.titleEn}
           />
         </label>
         <button className="primary" disabled={busy}>

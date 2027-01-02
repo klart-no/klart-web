@@ -19,20 +19,35 @@ export function canInvite(g: Guest, reminder: boolean) {
     (reminder ? !!g.sent_at && !g.reminded_at : !g.sent_at)
   );
 }
+export type Language = "nb" | "en";
+export function invitationPath(language: Language, token: string) {
+  return (language === "en" ? "/invitasjon?lang=en#" : "/invitasjon#") + token;
+}
+export function englishDate(iso: string) {
+  return iso
+    ? new Date(iso + "T12:00:00").toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "Date to be confirmed";
+}
 export function invitationText(
   w: Pick<Wedding, "couple" | "event_date" | "deadline">,
   g: Guest,
   reminder: boolean,
   link: string,
   template = "",
+  language: Language = "nb",
 ) {
-  const date = (iso: string) => iso.split("-").reverse().join(".");
+  const date = (iso: string) =>
+    language === "en" ? englishDate(iso) : iso.split("-").reverse().join(".");
   const plural = g.seats > 1 || /^familien\s/i.test(g.guest_name);
   if (template.trim()) {
     const vars: Record<string, string> = {
       navn: g.guest_name,
       fornavn: plural ? g.guest_name : g.guest_name.split(/\s+/)[0],
-      du: plural ? "dere" : "du",
+      du: language === "en" ? "you" : plural ? "dere" : "du",
       dato: date(w.event_date),
       svarfrist: date(w.deadline || w.event_date),
       brudepar: w.couple,
@@ -45,6 +60,24 @@ export function invitationText(
         (_, key: string) => vars[key],
       );
     return text + (template.includes("{lenke}") ? "" : "\n" + link);
+  }
+  if (language === "en") {
+    const event = date(w.event_date);
+    const intro = reminder
+      ? "Just a reminder about our wedding on " + event + "."
+      : "We’re getting married on " + event + " and would love you to join us!";
+    return (
+      "Hi " +
+      g.guest_name +
+      "! " +
+      intro +
+      " Please RSVP by " +
+      date(w.deadline || w.event_date) +
+      ": " +
+      link +
+      " — " +
+      w.couple
+    );
   }
   return (
     "Hei " +

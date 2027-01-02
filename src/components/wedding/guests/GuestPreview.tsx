@@ -21,13 +21,14 @@ export default function GuestPreview({
   save: (ready: Guest[], remaining: SheetRow[]) => Promise<void>;
 }) {
   const [editing, edit] = useState<number | null>(null);
-  const reviewed = reviewRows(rows, guests);
+  const [recipients, setRecipients] = useState<Record<number, number>>({});
+  const reviewed = reviewRows(rows, guests, recipients);
   const ready = reviewed.flatMap((item) => (item.guest ? [item.guest] : []));
   const remaining = reviewed
     .filter((item) => !item.guest)
-    .map((item) => item.row);
+    .flatMap((item) => item.group);
   const duplicates = reviewed.filter((item) => item.duplicate).length;
-  const errors = remaining.length - duplicates;
+  const errors = reviewed.length - ready.length - duplicates;
   const people = ready.reduce((sum, g) => sum + g.seats, 0);
   const full = ready.length + guests.length > 1000;
   const [legacy] = useState(() => rows.some((row) => row.reply || row.note));
@@ -39,7 +40,8 @@ export default function GuestPreview({
         role="status"
       >
         <strong className="text-emerald-900">
-          {people} {people === 1 ? "gjest klar" : "gjester klare"} for import
+          {people} {people === 1 ? "gjest klar" : "gjester klare"} for import ·{" "}
+          {ready.length} {ready.length === 1 ? "invitasjon" : "invitasjoner"}
         </strong>
         {duplicates > 0 && (
           <span className="text-amber-900">
@@ -66,31 +68,93 @@ export default function GuestPreview({
         </p>
       )}
       <ul className="max-h-80 overflow-y-auto divide-y divide-stone-200 rounded-xl border border-stone-200">
-        {reviewed.map(({ row, guest, errors, duplicate }) => {
-          const open = editing === row.line;
-          if (onlyIssues && remaining.length && guest && !open) return null;
-          return (
-            <li key={row.line} className="p-3 text-sm">
-              <div className="flex items-center gap-3">
-                <span className="shrink-0 text-stone-500">Rad {row.line}</span>
-                <div className="min-w-0 flex-1">
-                  <strong>{row.name || "Mangler navn"}</strong>
-                  <p className="text-stone-600">
-                    {[
-                      guest?.phone || row.phone,
-                      guest?.email || row.email,
-                      row.circle,
-                      (row.seats || 1) +
-                        " invitert" +
-                        ((row.seats || "1") === "1" ? "" : "e"),
-                      row.reply && "Svar " + row.reply,
-                      row.note,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  {!open &&
-                    Object.entries(errors).map(([key, error]) => (
+        {reviewed.map(
+          ({ row, group, options, contact, guest, errors, duplicate }) => {
+            const open = editing === row.line;
+            if (onlyIssues && remaining.length && guest && !open) return null;
+            return (
+              <li key={row.line} className="p-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 text-stone-500">
+                    {row.number ? "Nr. " + row.number : "Rad " + row.line}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <strong>
+                      {guest?.guest_name ||
+                        row.label ||
+                        contact.name ||
+                        "Mangler navn"}
+                    </strong>
+                    <p className="text-stone-600">
+                      {[
+                        guest?.phone || contact.phone,
+                        guest?.email || contact.email,
+                        row.circle,
+                        (row.number ? group.length : row.seats || 1) +
+                          " invitert" +
+                          ((row.number
+                            ? group.length
+                            : Number(row.seats || 1)) === 1
+                            ? ""
+                            : "e"),
+                        row.reply && "Svar " + row.reply,
+                        row.note,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {row.number && (
+                      <p>
+                        {group.map((r) => r.name || "Mangler navn").join(" · ")}
+                      </p>
+                    )}
+                    {options.length > 1 && (
+                      <label>
+                        Mottaker · kun valgt kontakt lagres
+                        <select
+                          disabled={busy}
+                          value={recipients[row.line] || ""}
+                          onChange={(e) =>
+                            setRecipients({
+                              ...recipients,
+                              [row.line]: Number(e.target.value),
+                            })
+                          }
+                        >
+                          <option value="">Velg mottaker</option>
+                          {options.map((r) => (
+                            <option key={r.line} value={r.line}>
+                              {r.name} · {r.phone} {r.email}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {row.number && (
+                      <label className="mt-2">
+                        Navn på invitasjonen
+                        <input
+                          disabled={busy}
+                          maxLength={100}
+                          value={group.find((r) => r.label)?.label || ""}
+                          placeholder={contact.name}
+                          onChange={(e) =>
+                            change(
+                              rows.map((r) =>
+                                group.includes(r)
+                                  ? {
+                                      ...r,
+                                      label: r === row ? e.target.value : "",
+                                    }
+                                  : r,
+                              ),
+                            )
+                          }
+                        />
+                      </label>
+                    )}
+
+                    {Object.entries(errors).map(([key, error]) => (
                       <p
                         className={
                           duplicate ? "text-amber-900" : "text-red-800"
@@ -100,64 +164,70 @@ export default function GuestPreview({
                         {fields[key as Field]} · {error}
                       </p>
                     ))}
-                </div>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-expanded={open}
-                  className="minor"
-                  onClick={() => edit(open ? null : row.line)}
-                >
-                  {open ? "Ferdig" : "Endre"}
-                </button>
-              </div>
-              {open && (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {(Object.keys(fields) as Field[]).map((key) => {
-                    if ((key === "reply" || key === "note") && !legacy)
-                      return null;
-                    return (
-                      <label key={key}>
-                        {fields[key]}
-                        <input
-                          disabled={busy}
-                          value={row[key]}
-                          placeholder={key === "seats" ? "1" : undefined}
-                          aria-invalid={!!errors[key]}
-                          onChange={(e) =>
-                            change(
-                              rows.map((item) =>
-                                item === row
-                                  ? { ...row, [key]: e.target.value }
-                                  : item,
-                              ),
-                            )
-                          }
-                        />
-                        {errors[key] && (
-                          <span className="text-sm text-red-800">
-                            {errors[key]}
-                          </span>
-                        )}
-                      </label>
-                    );
-                  })}
+                  </div>
                   <button
                     type="button"
-                    className="minor justify-self-start"
                     disabled={busy}
-                    onClick={() => {
-                      edit(null);
-                      change(rows.filter((item) => item !== row));
-                    }}
+                    aria-expanded={open}
+                    className="minor"
+                    onClick={() => edit(open ? null : row.line)}
                   >
-                    Fjern rad fra importen
+                    {open ? "Ferdig" : "Endre"}
                   </button>
                 </div>
-              )}
-            </li>
-          );
-        })}
+                {open &&
+                  group.map((row) => (
+                    <div
+                      key={row.line}
+                      className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                    >
+                      <strong>Rad {row.line}</strong>
+                      {(Object.keys(fields) as Field[]).map((key) => {
+                        if ((key === "reply" || key === "note") && !legacy)
+                          return null;
+                        return (
+                          <label key={key}>
+                            {fields[key]}
+                            <input
+                              disabled={busy}
+                              value={row[key]}
+                              placeholder={key === "seats" ? "1" : undefined}
+                              aria-invalid={!!errors[key]}
+                              onChange={(e) =>
+                                change(
+                                  rows.map((item) =>
+                                    item === row
+                                      ? { ...row, [key]: e.target.value }
+                                      : item,
+                                  ),
+                                )
+                              }
+                            />
+                            {errors[key] && (
+                              <span className="text-sm text-red-800">
+                                {errors[key]}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        className="minor justify-self-start"
+                        disabled={busy}
+                        onClick={() => {
+                          edit(null);
+                          change(rows.filter((item) => item !== row));
+                        }}
+                      >
+                        Fjern rad fra importen
+                      </button>
+                    </div>
+                  ))}
+              </li>
+            );
+          },
+        )}
       </ul>
       {remaining.length > 0 && (
         <p className="text-sm">

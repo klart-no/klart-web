@@ -6,10 +6,12 @@ import GuestFields, { readGuestFields } from "./GuestFields";
 // "Legg til gjest": either a personal QR code from us, or a guest the couple
 // invited themselves (paper, SMS, phone) whose reply they register by hand.
 export default function NewGuestForm({
+  guests,
   invite,
   busy,
   onAdd,
 }: {
+  guests: Guest[];
   invite: (id: string) => void;
   busy: boolean;
   onAdd: (guest: Guest) => Promise<boolean>;
@@ -29,6 +31,19 @@ export default function NewGuestForm({
         const fields = readGuestFields(e.currentTarget);
         if (!fields) {
           setError("Sjekk navn, antall og svar.");
+          return;
+        }
+        const existing =
+          fields.invitation_no &&
+          guests.find((g) => g.invitation_no === fields.invitation_no);
+        if (existing) {
+          setError(
+            "Invitasjon nr. " +
+              fields.invitation_no +
+              " tilhører " +
+              existing.guest_name +
+              ". Åpne den i gjestelisten og øk antallet for å legge til flere.",
+          );
           return;
         }
         setError("");

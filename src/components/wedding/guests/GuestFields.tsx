@@ -27,6 +27,7 @@ export function readGuestFields(form: HTMLFormElement) {
     return null;
   return {
     guest_name: name,
+    invitation_no: Number(data.get("invitation_no")) || null,
     seats,
     attending,
     note,
@@ -50,6 +51,7 @@ export default function GuestFields({
   children?: React.ReactNode;
 }) {
   const [seats, setSeats] = useState<number | "">(guest?.seats ?? 1);
+  const [later, setLater] = useState(false);
   const [names, setNames] = useState<string[]>([]);
   const count = Math.max(0, Math.min(maxSeats, Math.floor(Number(seats))));
   const [reply, setReply] = useState(
@@ -66,7 +68,7 @@ export default function GuestFields({
           name="guest"
           required
           maxLength={100}
-          placeholder="Nora og Elias"
+          placeholder="F.eks. Nora eller Familien Hansen"
           defaultValue={guest?.guest_name}
         />
       </label>
@@ -96,16 +98,29 @@ export default function GuestFields({
           defaultValue={guest?.phone}
         />
       </label>
+      <label>
+        Invitasjonsnr. (valgfritt)
+        <input
+          name="invitation_no"
+          type="number"
+          min={1}
+          max={999999}
+          defaultValue={guest?.invitation_no ?? ""}
+          placeholder="Ett nummer per husstand"
+        />
+      </label>
       {!showReply && count > 1 && (
         <fieldset className="grid min-w-0 gap-2">
           <legend className="font-medium">Hvem inviterer dere?</legend>
           <p className="mb-1 text-sm text-stone-600">
-            Én SMS og én svarlenke til hele husstanden. De kan oppgi navn og
-            matbehov når de svarer.
+            Én SMS til nummeret over. Skriv ett navn per person, også
+            mottakeren. Navnene vises i svarskjemaet.
           </p>
           {Array.from({ length: count }, (_, i) => (
             <input
               key={i}
+              required={!later}
+              pattern={String.raw`.*\S.*`}
               name={"person" + i}
               aria-label={"Navn på gjest " + (i + 1)}
               placeholder={"Gjest " + (i + 1) + " · Fullt navn"}
@@ -119,6 +134,14 @@ export default function GuestFields({
               }}
             />
           ))}
+          <label className="choice text-sm">
+            <input
+              type="checkbox"
+              checked={later}
+              onChange={(e) => setLater(e.target.checked)}
+            />
+            La gjestene fylle inn manglende navn selv
+          </label>
         </fieldset>
       )}
       <details>
@@ -155,7 +178,7 @@ export default function GuestFields({
         </label>
       )}
       {showReply && (
-        <details>
+        <details open={!!guest && count > 1 && safeReply === ""}>
           <summary className="cursor-pointer font-medium">
             Rediger navn, bordgruppe og matbehov
           </summary>

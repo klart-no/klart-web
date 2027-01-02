@@ -4,6 +4,8 @@ import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
 import { useState, useEffect } from "react";
 
+import { englishDate, invitationPath, type Language } from "@/lib/invitations";
+import LanguageChoice from "./invitations/LanguageChoice";
 import Artwork, { illustrations } from "./invitations/Artwork";
 export const themes = [
   "Fjord",
@@ -45,16 +47,25 @@ type Details = Pick<
 export function Stationery({
   w,
   guest,
+  language = "nb",
   link,
 }: {
   w: Details;
   guest: string;
+  language?: Language;
   link?: string;
 }) {
+  const en = language === "en";
+  const date = en ? englishDate : formatDate;
   const d = w.invitation || {};
+  const details = en ? d.detailsEn || d.details : d.details;
+  const greeting = en
+    ? d.greetingEn || "We’d love you to celebrate our wedding with us!"
+    : w.greeting;
   const theme = Math.max(0, themes.indexOf(d.theme ?? ""));
   return (
     <article
+      lang={language}
       className={"stationery design" + theme + (d.modern ? " modern" : "")}
     >
       <div className="rounded-[inherit] border border-current/40 px-5 py-10 sm:px-9">
@@ -144,14 +155,18 @@ export function Stationery({
               <span className="-ml-3 size-9 shrink-0 rounded-full border-2" />
             </div>
           )}
-          <p className="eyebrow">{d.heading || "Vi gifter oss"}</p>
+          <p className="eyebrow">
+            {en
+              ? d.headingEn || "We’re getting married"
+              : d.heading || "Vi gifter oss"}
+          </p>
           <h1 className="my-5 text-4xl sm:text-5xl">{w.couple}</h1>
         </div>
         {d.photo?.startsWith("data:image/jpeg;base64,") && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={d.photo}
-            alt="Brudeparet"
+            alt={en ? "The couple" : "Brudeparet"}
             className={
               "mx-auto mb-4 object-cover " +
               (d.frame === "arch"
@@ -165,19 +180,21 @@ export function Stationery({
           />
         )}
         <p className="text-lg font-medium">
-          {formatDate(w.event_date)}
-          {d.time && " · kl. " + d.time}
+          {date(w.event_date)}
+          {d.time && (en ? " · " : " · kl. ") + d.time}
         </p>
         <p>{w.venue}</p>
         <div className="mx-auto my-6 w-12 border-t border-current/50" />
-        <p className="font-serif text-2xl">Kjære {guest}</p>
-        <p className="mt-3 whitespace-pre-line">{w.greeting}</p>
-        {d.details && (
-          <p className="mt-5 whitespace-pre-line text-sm">{d.details}</p>
+        <p className="font-serif text-2xl">
+          {en ? "Dear" : "Kjære"} {guest}
+        </p>
+        <p className="mt-3 whitespace-pre-line">{greeting}</p>
+        {details && (
+          <p className="mt-5 whitespace-pre-line text-sm">{details}</p>
         )}
         {link && (
           <QRCodeSVG
-            title="Personlig svarlenke"
+            title={en ? "Personal RSVP link" : "Personlig svarlenke"}
             value={link}
             size={136}
             marginSize={4}
@@ -185,8 +202,9 @@ export function Stationery({
           />
         )}
         <p className="mt-5 text-sm">
-          {link ? "Skann for å svare · " : ""}Svar innen{" "}
-          {formatDate(w.deadline || w.event_date)}
+          {link ? (en ? "Scan to RSVP · " : "Skann for å svare · ") : ""}
+          {en ? "Please RSVP by " : "Svar innen "}
+          {date(w.deadline || w.event_date)}
         </p>
       </div>
     </article>
@@ -231,6 +249,7 @@ export function Designer({
       notice("Kan ikke mellomlagre. Lagre før du bytter side.");
     }
   }, [d, text, draftKey, changed]);
+  const [language, setLanguage] = useState<Language>("nb");
   const [expanded, expand] = useState(false);
   const [bulk, printAll] = useState(false);
   useEffect(() => {
@@ -466,6 +485,42 @@ export function Designer({
             onChange={(e) => update({ details: e.target.value })}
           />
         </label>
+        <details className="space-y-3">
+          <summary className="cursor-pointer font-medium">
+            Engelsk versjon
+          </summary>
+          <p className="text-sm">
+            Standardteksten er oversatt. Skriv egne tekster her. Uten engelsk
+            praktisk informasjon vises originalen. Programmet oversettes under
+            Program.
+          </p>
+          <label>
+            Overskrift
+            <input
+              maxLength={55}
+              value={d.headingEn || ""}
+              placeholder="We’re getting married"
+              onChange={(e) => update({ headingEn: e.target.value })}
+            />
+          </label>
+          <label>
+            Hilsen
+            <textarea
+              maxLength={800}
+              value={d.greetingEn || ""}
+              placeholder="We’d love you to celebrate our wedding with us!"
+              onChange={(e) => update({ greetingEn: e.target.value })}
+            />
+          </label>
+          <label>
+            Praktisk informasjon
+            <textarea
+              maxLength={600}
+              value={d.detailsEn || ""}
+              onChange={(e) => update({ detailsEn: e.target.value })}
+            />
+          </label>
+        </details>
         <button className="primary" disabled={busy}>
           Lagre invitasjon
         </button>{" "}
@@ -490,16 +545,21 @@ export function Designer({
             ))}
           </select>
         </label>
+        <LanguageChoice value={language} change={setLanguage} />
         <div className={bulk ? "" : "print-sheet"}>
           <Stationery
+            language={language}
             w={draft}
-            guest={current?.guest_name || "gjester"}
+            guest={
+              current?.guest_name || (language === "en" ? "guests" : "gjester")
+            }
             link={
               current && w.event_date
                 ? location.origin +
-                  "/invitasjon#" +
-                  (demo ? "demo-" : "") +
-                  current.token
+                  invitationPath(
+                    language,
+                    (demo ? "demo-" : "") + current.token,
+                  )
                 : undefined
             }
           />
@@ -512,13 +572,12 @@ export function Designer({
                 className="break-inside-avoid break-after-page last:break-after-auto"
               >
                 <Stationery
+                  language={language}
                   w={draft}
                   guest={g.guest_name}
                   link={
                     location.origin +
-                    "/invitasjon#" +
-                    (demo ? "demo-" : "") +
-                    g.token
+                    invitationPath(language, (demo ? "demo-" : "") + g.token)
                   }
                 />
               </div>

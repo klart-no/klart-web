@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Guest } from "@/lib/wedding";
+import { keepInvitees, type Guest } from "@/lib/wedding";
 import GuestFields, { readGuestFields } from "./GuestFields";
 
 // Change a guest's name, number invited and reply by hand,
@@ -29,6 +29,8 @@ export default function EditGuestForm({
           setError("Sjekk navn, antall og svar.");
           return;
         }
+        if (fields.attending !== null)
+          fields.members = keepInvitees(original, fields.members, fields.seats);
         if (await onSave({ ...guest, ...fields })) onCancel();
       }}
     >

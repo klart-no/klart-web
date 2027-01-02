@@ -1,3 +1,4 @@
+import HouseholdNames from "@/components/wedding/guests/HouseholdNames";
 import { invitationText, recipient } from "@/lib/invitations";
 import { Stationery } from "../Stationery";
 import MessageEditor from "./MessageEditor";
@@ -35,7 +36,7 @@ export default function ManualPreview({
     );
   const next = chosen[(chosen.indexOf(g) + 1) % chosen.length];
   const url = link(g);
-  const text = invitationText(w, g, reminder, url, custom);
+  const text = invitationText(w, g, reminder, url, custom, flow.language);
   const phone = recipient(g, "sms");
   return (
     <div className="space-y-4">
@@ -60,6 +61,7 @@ export default function ManualPreview({
             ))}
           </select>
         </label>
+        <HouseholdNames guest={g} />
         {chosen.length > 1 && (
           <button
             type="button"
@@ -78,7 +80,12 @@ export default function ManualPreview({
             Vis invitasjonen til {g.guest_name}
           </summary>
           <div className="mx-auto mt-3 max-w-lg">
-            <Stationery w={w} guest={g.guest_name} link={url} />
+            <Stationery
+              language={flow.language}
+              w={w}
+              guest={g.guest_name}
+              link={url}
+            />
           </div>
         </details>
         <p className="text-sm">

@@ -1,3 +1,6 @@
+import HouseholdNames from "@/components/wedding/guests/HouseholdNames";
+import LanguageChoice from "./invitations/LanguageChoice";
+import { invitationPath, type Language } from "@/lib/invitations";
 import Share from "./Share";
 import { QRCodeCanvas } from "qrcode.react";
 import { useState, useRef } from "react";
@@ -23,8 +26,9 @@ export default function InviteCard({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState("");
   const [editing, setEditing] = useState(false);
+  const [language, setLanguage] = useState<Language>("nb");
   const url =
-    location.origin + "/invitasjon#" + (demo ? "demo-" : "") + g.token;
+    location.origin + invitationPath(language, (demo ? "demo-" : "") + g.token);
   function download() {
     if (!canvas.current) return;
     const a = document.createElement("a");
@@ -43,6 +47,7 @@ export default function InviteCard({
         {[g.phone, g.email].filter(Boolean).join(" · ") ||
           "Ingen kontaktinformasjon"}
       </p>
+      <HouseholdNames guest={g} />
       {editing ? (
         <EditGuestForm
           guest={g}
@@ -63,6 +68,7 @@ export default function InviteCard({
         <p>Velg bryllupsdato i Innstillinger for å dele invitasjonen.</p>
       ) : (
         <>
+          <LanguageChoice value={language} change={setLanguage} />
           <QRCodeCanvas
             ref={canvas}
             size={900}
@@ -104,6 +110,7 @@ export default function InviteCard({
           </div>
           <p role="status">{copied}</p>
           <Share
+            language={language}
             g={g}
             w={w}
             busy={busy}

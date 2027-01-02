@@ -1,6 +1,8 @@
 /** Keep drafts, delivery quota and preview state in one mounted hook across invitation steps. */
 import { issue, responseIssue } from "@/lib/diagnostics";
 import {
+  type Language,
+  invitationPath,
   batchLimit,
   canInvite,
   destinationOwners,
@@ -54,9 +56,19 @@ export function useInvitationFlow({
   const target = guests.find((g) => g.id === initialGuest);
   const [groupName, setGroupName] = useState<string>(restored?.groupName || "");
   const [group, setGroup] = useState("");
-  const [custom, setMessage] = useState<string>(
+  const [language, setLanguage] = useState<Language>(
+    !target && restored?.language === "en" ? "en" : "nb",
+  );
+  const [english, setEnglish] = useState<string>(
+    target ? "" : restored?.english || "",
+  );
+  const [norwegian, setNorwegian] = useState<string>(
     target ? "" : restored?.custom || "",
   );
+  const [custom, setMessage] =
+    language === "en"
+      ? ([english, setEnglish] as const)
+      : ([norwegian, setNorwegian] as const);
   const [input, setContacts] = useState<Contact[]>(
       () => restored?.input || Array.from({ length: 3 }, blank),
     ),
@@ -88,12 +100,14 @@ export function useInvitationFlow({
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
     try {
-      if (dirty || custom || groupName || selected.length)
+      if (dirty || norwegian || english || groupName || selected.length)
         sessionStorage.setItem(
           key,
           JSON.stringify({
             input,
-            custom,
+            custom: norwegian,
+            english,
+            language,
             groupName,
             selected,
             reminder,
@@ -105,7 +119,18 @@ export function useInvitationFlow({
     } catch {
       setStorageError(true);
     }
-  }, [input, custom, groupName, dirty, key, selected, reminder, sample]);
+  }, [
+    input,
+    norwegian,
+    english,
+    language,
+    groupName,
+    dirty,
+    key,
+    selected,
+    reminder,
+    sample,
+  ]);
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter(Boolean)),
   ].sort();
@@ -219,6 +244,7 @@ export function useInvitationFlow({
   const example = chosen.find((g) => g.id === sample) || chosen[0];
   const version = JSON.stringify([
     w.revision,
+    language,
     custom,
     channel,
     reminder,
@@ -236,9 +262,7 @@ export function useInvitationFlow({
   function link(g: Guest) {
     return (
       (live ? "https://www.nordicoccasions.no" : location.origin) +
-      "/invitasjon#" +
-      (demo ? "demo-" : "") +
-      g.token
+      invitationPath(language, (demo ? "demo-" : "") + g.token)
     );
   }
   async function send() {
@@ -283,6 +307,7 @@ export function useInvitationFlow({
         body: JSON.stringify({
           confirm: true,
           template: custom,
+          language,
           channel,
           reminder,
           owner: w.owner_id,
@@ -342,6 +367,8 @@ export function useInvitationFlow({
   }
   return {
     completed,
+    language,
+    setLanguage,
     method,
     setMethod,
     bulk,
