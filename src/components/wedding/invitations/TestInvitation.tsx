@@ -5,6 +5,7 @@ import {
   type Language,
   recipient,
   smsDraft,
+  whatsappDraft,
 } from "@/lib/invitations";
 import type { Wedding } from "@/lib/wedding";
 import { themes } from "../Stationery";
@@ -17,12 +18,18 @@ export default function TestInvitation({ w }: { w: Wedding }) {
     language,
     "test-" + Math.max(0, themes.indexOf(w.invitation?.theme ?? "")),
   );
+  const message = () =>
+    (language === "en"
+      ? "TEST – Hi Hansen family! Try your invitation here: "
+      : "TEST – Hei Familien Hansen! Prøv invitasjonen her: ") +
+    location.origin +
+    path;
   return (
     <details className="rounded-xl bg-stone-50 p-4">
       <summary className="cursor-pointer">Send testinvitasjon</summary>
       <p className="my-3 text-sm">
         Prøv den lagrede malen med en fiktiv familie. Svar lagres ikke. Du
-        sender selv fra Meldinger.
+        sender selv fra Meldinger eller WhatsApp.
       </p>
       <LanguageChoice value={language} change={setLanguage} />
       <label>
@@ -42,18 +49,24 @@ export default function TestInvitation({ w }: { w: Wedding }) {
               /iPhone|iPad|iPod/.test(navigator.userAgent) ||
               (navigator.platform === "MacIntel" &&
                 navigator.maxTouchPoints > 1);
-            location.href = smsDraft(
-              number,
-              (language === "en"
-                ? "TEST – Hi Hansen family! Try your invitation here: "
-                : "TEST – Hei Familien Hansen! Prøv invitasjonen her: ") +
-                location.origin +
-                path,
-              apple,
-            );
+            location.href = smsDraft(number, message(), apple);
           }}
         >
           Åpne test i Meldinger
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!number}
+          onClick={() =>
+            window.open(
+              whatsappDraft(number, message()),
+              "_blank",
+              "noopener,noreferrer",
+            )
+          }
+        >
+          Åpne test i WhatsApp
         </button>
         <a className="minor" href={path} target="_blank" rel="noreferrer">
           Åpne test her

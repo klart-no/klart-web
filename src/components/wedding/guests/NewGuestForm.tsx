@@ -116,7 +116,7 @@ export default function NewGuestForm({
       {error && <p role="alert">{error}</p>}
       {!manual && (
         <p className="text-sm text-stone-600">
-          Ingen SMS sendes når dere lagrer. Lenke og QR-kode finner dere i
+          Ingen meldinger sendes når dere lagrer. Lenke og QR-kode finner dere i
           gjestelisten.
         </p>
       )}

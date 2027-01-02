@@ -96,6 +96,10 @@ export function useInvitationFlow({
   const [sample, setSample] = useState<string>(
     target?.id || restored?.sample || "",
   );
+  const [method, setMethod] = useState<
+    "phone" | "whatsapp" | "practice" | "batch"
+  >(!target && restored?.whatsapp === true ? "whatsapp" : "phone");
+  const whatsapp = method === "whatsapp";
   const dirty = input.some((row) => row.some(Boolean));
   const [storageError, setStorageError] = useState(false);
   useEffect(() => {
@@ -112,6 +116,7 @@ export function useInvitationFlow({
             selected,
             reminder,
             sample,
+            whatsapp,
           }),
         );
       else sessionStorage.removeItem(key);
@@ -130,6 +135,7 @@ export function useInvitationFlow({
     selected,
     reminder,
     sample,
+    whatsapp,
   ]);
   const groups = [
     ...new Set(guests.map((g) => g.circle).filter(Boolean)),
@@ -213,9 +219,9 @@ export function useInvitationFlow({
   }, [demo]);
   // Bind the preview to recipient revisions and provider mode. Any change requires a fresh review.
   // An asynchronous provider check must never turn a rehearsal into a real send.
-  const [method, setMethod] = useState<"phone" | "practice" | "batch">("phone");
+
   const canBatch = !demo && enabled[channel];
-  const bulk = method !== "phone";
+  const bulk = method === "batch" || method === "practice";
   const live = method === "batch" && canBatch;
   const { rows, errors } = validateContacts(input, guests);
   const blocked = new Set(
@@ -367,6 +373,7 @@ export function useInvitationFlow({
   }
   return {
     completed,
+    whatsapp,
     language,
     setLanguage,
     method,

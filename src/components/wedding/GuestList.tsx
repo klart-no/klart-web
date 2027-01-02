@@ -336,7 +336,7 @@ export default function GuestList({
             />
           </div>
           <button className="secondary" onClick={() => invite()}>
-            Velg gjester til SMS →
+            Velg gjester til SMS eller WhatsApp →
           </button>
         </div>
         <p className="text-sm text-stone-600">
