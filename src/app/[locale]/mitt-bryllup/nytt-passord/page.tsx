@@ -3,7 +3,7 @@
 import { isolatedClient } from "@/lib/supabase/isolated";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 export default function ResetPassword() {
   const token = useRef<string | null>(null);

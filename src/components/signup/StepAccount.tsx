@@ -2,7 +2,7 @@
 import ConfirmEmail, { useConfirmation } from "@/components/auth/ConfirmEmail";
 import { confirmationFor } from "@/lib/signupConfirmation";
 import { issue, issueUnlessFixable } from "@/lib/diagnostics";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { regions } from "@/data/regions";
 import type { Kind } from "@/lib/supplier";
 import { supplierStart } from "@/lib/supplierStart";

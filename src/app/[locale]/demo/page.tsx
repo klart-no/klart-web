@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { SupplierDirectory } from "@/components/hub/Directory";
 import { searchQuery } from "@/components/hub/discovery";
 import { catalog, demoListing } from "./catalog";

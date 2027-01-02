@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { catalog, demoListing } from "../src/app/demo/catalog.ts";
+import { catalog, demoListing } from "../src/app/[locale]/demo/catalog.ts";
 import {
   change,
   validDay,
   resolveOffer,
   type Offer,
-} from "../src/app/demo/offers.ts";
+} from "../src/app/[locale]/demo/offers.ts";
 import { keywordMatch } from "../src/components/hub/discovery.ts";
 import { matches } from "../src/components/hub/model.ts";
 const now = "2030-01-01";

@@ -1,0 +1,42 @@
+{
+  "Language": {
+    "label": "Språk"
+  },
+  "Calendar": {
+    "title": "Koble kalenderen din",
+    "intro": "Lim inn den private iCal-lenken fra Google, Outlook eller Apple. Vi henter bare datoer du er opptatt, aldri tittel, sted eller deltakere. Avtaler markert som «ledig» blokkerer ikke datoen.",
+    "loading": "Henter status…",
+    "connectedTo": "Koblet til {host}.",
+    "updated": "Sist oppdatert {date} · {days}.",
+    "busyDays": "{count, plural, one {# opptatt dato} other {# opptatte datoer}}",
+    "waiting": "Venter på første henting.",
+    "newLink": "Ny kalenderlenke",
+    "privateLink": "Privat kalenderlenke (iCal)",
+    "connect": "Koble til",
+    "replace": "Bytt lenke",
+    "connecting": "Kobler til…",
+    "refresh": "Oppdater nå",
+    "disconnect": "Koble fra",
+    "done": {
+      "connected": "Kalenderen er koblet til.",
+      "refreshed": "Kalenderen er oppdatert.",
+      "disconnected": "Kalenderen er koblet fra."
+    },
+    "help": {
+      "title": "Hvor finner jeg lenken?",
+      "google": "Google: Innstillinger → velg kalender → «Hemmelig adresse i iCal-format»",
+      "outlook": "Outlook: Innstillinger → Kalender → Delte kalendere → Publiser",
+      "apple": "Apple: Kalender i iCloud → Del → Offentlig kalender"
+    },
+    "secret": "Lenken er hemmelig: alle som har den kan se kalenderen din. Vi lagrer den kryptert og viser den aldri igjen. Du kan når som helst koble fra eller lage en ny lenke hos kalenderleverandøren.",
+    "advice": {
+      "url": "Lenken ser ikke riktig ut. Lim inn hele iCal-lenken (https://…) fra kalenderen din.",
+      "blocked": "Lenken peker til en adresse vi ikke kan hente fra. Bruk den offentlige iCal-lenken fra Google, Outlook eller Apple.",
+      "dns": "Fant ikke nettstedet i lenken. Sjekk at lenken er kopiert helt.",
+      "status": "Kalenderen svarte ikke med en kalenderfil. Lenken kan være slått av eller byttet ut. Lag en ny i kalenderen din.",
+      "format": "Lenken ga ikke en gyldig kalender. Sjekk at det er iCal-lenken (slutter ofte på .ics).",
+      "slow": "Kalenderen er for stor eller treg til å hente. Prøv igjen senere.",
+      "other": "Kunne ikke hente kalenderen akkurat nå. Prøv igjen senere."
+    }
+  }
+}

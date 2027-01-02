@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { supplierStart } from "@/lib/supplierStart";
 import { isolatedClient } from "@/lib/supabase/isolated";

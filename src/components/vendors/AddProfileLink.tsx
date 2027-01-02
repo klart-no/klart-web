@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 // Knappen øverst til høyre: «Legg til din profil i …-listen».
 export default function AddProfileLink({

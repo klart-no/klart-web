@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import PlaceholderImage from "@/components/ui/PlaceholderImage";
 import { formatPriceRange } from "@/lib/format";
 import { formatFollowers, SERVICE_LABELS } from "@/lib/photographers";

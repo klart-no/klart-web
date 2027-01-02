@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import RentalBrowser from "@/components/rental/RentalBrowser";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import {
   getAllRentalItems,
   isRentalCategory,

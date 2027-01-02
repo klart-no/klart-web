@@ -1,5 +1,5 @@
 /** Render the operator queue or a supplier's own profile cards. */
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { Review } from "./Review";
 import { Profile } from "./Directory";
 import { Editor } from "./Controls";

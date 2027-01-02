@@ -1,6 +1,6 @@
 "use client";
 import Suppliers from "./Suppliers";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useSaved } from "@/components/venues/Saved";
 import { getAllVenues } from "@/lib/venues";
 import { formatPriceRange } from "@/lib/format";

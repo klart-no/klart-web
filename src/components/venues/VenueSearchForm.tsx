@@ -1,5 +1,5 @@
 import { getAllVenues } from "@/lib/venues";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 // Søkefeltet: region, dato, antall gjester. Vanlig skjema – søket havner i nettadressen,
 // så et søk kan deles som lenke.
 import { regions } from "@/data/regions";

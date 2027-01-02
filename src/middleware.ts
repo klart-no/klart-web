@@ -1,4 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import createIntlMiddleware from "next-intl/middleware";
+import { splitLocale } from "@/i18n/languages";
+import { routing } from "@/i18n/routing";
+
+const intl = createIntlMiddleware(routing);
+
+// Pages get their language from the address (/en/dj). API calls and files do not.
+function localised(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  if (path.startsWith("/api/") || path.startsWith("/_next/") || /\.[a-z0-9]+$/i.test(path))
+    return NextResponse.next();
+  return intl(request);
+}
 
 const cookie = "no_preview";
 const lifetime = 12 * 60 * 60;
@@ -49,9 +62,12 @@ export async function middleware(request: NextRequest) {
   if (!password) return gate("Forhåndsvisningen er midlertidig stengt.", 503);
   // The shell contains no guest data. Only no_rsvp can resolve the fragment token.
   const path = request.nextUrl.pathname;
+  // Only the invitation page itself may carry a language prefix: /en/invitasjon
+  // is the same public page as /invitasjon. Files and the reply API never do.
+  const page = splitLocale(path).path;
   const display =
     ["GET", "HEAD"].includes(request.method) &&
-    (path === "/invitasjon" ||
+    (page === "/invitasjon" ||
       /^\/invites\/(lofoten|lys|peoner|skog)\.svg$/.test(path) ||
       /^\/_next\/static\/(chunks|css)\/[a-zA-Z0-9_./%-]+\.(js|css)$/.test(
         path,
@@ -69,7 +85,7 @@ export async function middleware(request: NextRequest) {
   )
     return NextResponse.json(null, { status: 403, headers });
   if ((display || reply) && !request.headers.has("next-action")) {
-    const response = NextResponse.next();
+    const response = localised(request);
     if (!path.startsWith("/_next/")) {
       for (const [name, value] of Object.entries(headers))
         response.headers.set(name, value);
@@ -92,7 +108,7 @@ export async function middleware(request: NextRequest) {
       Number(expires) > now &&
       (await crypto.subtle.verify("HMAC", key, bytes, message(expires)))
     ) {
-      const result = NextResponse.next();
+      const result = localised(request);
       for (const [name, value] of Object.entries(headers))
         result.headers.set(name, value);
       return result;

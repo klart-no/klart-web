@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import CategoryGrid from "@/components/home/CategoryGrid";
 import { supplierTypes } from "@/lib/supplier";
 export const metadata = { title: "Bli leverandør | NordicOccasions" };

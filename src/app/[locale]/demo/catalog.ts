@@ -1,5 +1,5 @@
-import type { Kind } from "../../lib/supplier.ts";
-import type { Listing } from "../../components/hub/model.ts";
+import type { Kind } from "../../../lib/supplier.ts";
+import type { Listing } from "../../../components/hub/model.ts";
 
 type Package = { name: string; price: number; includes: string };
 export type Supplier = {

@@ -15,7 +15,7 @@ import { syncAdvice, syncFeed, type SyncFailure } from "@/lib/ical/sync";
 
 export type CalendarResult =
   | { ok: true; days?: number }
-  | { ok: false; message: string };
+  | { ok: false; message: string; code?: string };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = "Fant ikke profilen. Last inn siden på nytt.";
@@ -78,7 +78,7 @@ async function run(listing: string, sealed: string): Promise<CalendarResult> {
   if (result.ok) return { ok: true, days: result.days };
   // "key" and "other" are on our side; the rest the supplier can act on.
   if (result.code === "key" || result.code === "other") return failure();
-  return { ok: false, message: syncAdvice(result.code) };
+  return { ok: false, message: syncAdvice(result.code), code: result.code };
 }
 
 export async function connectCalendar(
@@ -91,10 +91,8 @@ export async function connectCalendar(
   try {
     url = cleanFeedUrl(String(link));
   } catch (error) {
-    return {
-      ok: false,
-      message: syncAdvice(error instanceof FeedError ? error.code : "url"),
-    };
+    const code = error instanceof FeedError ? error.code : "url";
+    return { ok: false, message: syncAdvice(code), code };
   }
   let sealed: string;
   try {

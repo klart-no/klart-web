@@ -30,7 +30,7 @@ Be om feilkoden, eventuell kort referanse, tidspunkt med tidssone og handlingen 
 | OFFER-001 / 002             | Laste eller oppdatere forespørsler                | `components/wedding/Board.tsx` og `components/market/Couple.tsx`. Sjekk no_market_manage                                                              |
 | OFFER-003 / 004             | Hente oppdrag eller sende tilbud                  | `components/market/Supplier.tsx`. Sjekk no_market_feed, no_market_bid og eksisterende tilbud                                                          |
 | PHOTO-001 / 002 / 003 / 004 | Laste opp, åpne, moderere eller laste ned bilder  | `app/api/album/route.ts` og `components/wedding/Album.tsx`. Sjekk lagringstilgang og oppdater utløpte bildelenker                                     |
-| APP-001                     | Siden kunne ikke vises                            | `app/error.tsx` og `app/global-error.tsx` (feil i selve layouten). Finn den berørte siden og gjenskap med syntetiske data                                                                               |
+| APP-001                     | Siden kunne ikke vises                            | `app/[locale]/error.tsx` og `app/global-error.tsx` (feil i selve layouten). Finn den berørte siden og gjenskap med syntetiske data                                                                               |
 
 ## Feil personen kan rette selv
 

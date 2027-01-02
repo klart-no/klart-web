@@ -1,6 +1,6 @@
 import VenueQuestion from "@/components/venue-page/VenueQuestion";
 import { SaveButton } from "@/components/venues/Saved";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
 import BefaringForm from "@/components/venue-page/BefaringForm";
 import OwnerInfo from "@/components/venue-page/OwnerInfo";

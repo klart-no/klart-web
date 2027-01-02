@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { type Kind, supplierTypes } from "@/lib/supplier";
 import { editorPath } from "@/lib/supplierStart";
 import { createClient } from "@/lib/supabase/server";

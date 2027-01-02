@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { editorPath, type profileProgress } from "@/lib/supplierStart";
 import { supplierTypes } from "@/lib/supplier";
 

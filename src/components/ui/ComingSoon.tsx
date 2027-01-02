@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 // Felles side for kategorier som ikke er bygget ennå.
 export default function ComingSoon({

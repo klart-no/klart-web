@@ -35,6 +35,20 @@ Add tests for new logic. Name new test files `tests/<topic>.test.ts`; `npm test`
 - Ask the other maintainer for review. Merge with a merge commit, as the history already does.
 - Delete the branch after merging.
 
+## Languages
+
+There are two separate language lists, in `src/i18n/languages.ts`.
+
+- **The site** (directories, planner, supplier side) is Norwegian (source) and English. Norwegian keeps today's addresses (`/dj`); English gets a prefix (`/en/dj`). Pages live under `src/app/[locale]/`; API routes stay in `src/app/api/`.
+- **The guest pages** (invitation, RSVP, wedding card) can be shown in eight languages: Norwegian, English, German, French, Spanish, Tamil, Hindi and Urdu (Urdu is right to left). The guest's language is carried in the link (`/invitasjon?lang=ta#token`) and stored per guest, so the address never changes. A language is offered to couples only when `ready: true`, which means a native reader has reviewed its texts. Do not switch it on before that.
+
+Rules for texts:
+
+- Site texts live in `src/i18n/messages/nb.json` and `en.json`. They must have exactly the same keys and placeholders (a test fails otherwise). Use them with `useTranslations("Namespace")`, or `getTranslations` on the server. See `components/hub/CalendarLink.tsx` for a worked example. New screens use the dictionary from the start; older screens move one area at a time.
+- Links come from `@/i18n/navigation` (`Link`, `useRouter`, `usePathname`), not `next/link`, so the visitor stays in their language.
+- Only what we write is translated. Text a supplier or couple types is shown as written.
+- The password gate in `src/middleware.ts` understands a language prefix only for the public invitation page (`/en/invitasjon`). Do not widen that.
+
 ## Environments
 
 Local development talks to the **test** Supabase project. Keep `.env.local` pointed at it.

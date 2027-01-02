@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 
 // Shown for unknown addresses. It renders inside the normal layout, so the menu stays available.
 export default function NotFound() {

@@ -5,7 +5,7 @@ import { formatDate, formatNok } from "@/lib/format";
 import { type PlannerPage } from "@/lib/plannerPages";
 import OverviewAlerts from "./OverviewAlerts";
 import type { Guest, Wedding } from "@/lib/wedding";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import type { weddingProgress } from "./weddingProgress";
 export default function Dashboard({
   w,
