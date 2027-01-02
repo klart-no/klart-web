@@ -1,6 +1,6 @@
 import type { GuestPage } from "./nb.ts";
 
-// DRAFT: not yet reviewed by a native reader. Keep `ready: false` in languages.ts.
+// DRAFT: not yet reviewed by a native reader. Switched on before review at the owner's request; corrections welcome.
 const hi: GuestPage = {
   loading: "निमंत्रण लोड हो रहा है …",
   loadFailed: "निमंत्रण लोड नहीं हो सका। कृपया फिर कोशिश करें।",

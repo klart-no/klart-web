@@ -23,18 +23,19 @@ export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && Object.hasOwn(siteLanguages, value);
 }
 
-// `ready` means a native reader has reviewed the texts. Only ready languages
+// `ready` means the language is switched on. de, fr, es, ta, hi and ur were
+// enabled before a native reader reviewed them. Only ready languages
 // are offered to couples when they choose a language for their guests; the
 // others still fall back to English for any text they lack.
 export const guestLanguages = {
   nb: { name: "Norsk", tag: "nb-NO", direction: "ltr", ready: true },
   en: { name: "English", tag: "en-GB", direction: "ltr", ready: true },
-  de: { name: "Deutsch", tag: "de-DE", direction: "ltr", ready: false },
-  fr: { name: "Français", tag: "fr-FR", direction: "ltr", ready: false },
-  es: { name: "Español", tag: "es-ES", direction: "ltr", ready: false },
-  ta: { name: "தமிழ்", tag: "ta-IN", direction: "ltr", ready: false },
-  hi: { name: "हिन्दी", tag: "hi-IN", direction: "ltr", ready: false },
-  ur: { name: "اردو", tag: "ur-PK", direction: "rtl", ready: false },
+  de: { name: "Deutsch", tag: "de-DE", direction: "ltr", ready: true },
+  fr: { name: "Français", tag: "fr-FR", direction: "ltr", ready: true },
+  es: { name: "Español", tag: "es-ES", direction: "ltr", ready: true },
+  ta: { name: "தமிழ்", tag: "ta-IN", direction: "ltr", ready: true },
+  hi: { name: "हिन्दी", tag: "hi-IN", direction: "ltr", ready: true },
+  ur: { name: "اردو", tag: "ur-PK", direction: "rtl", ready: true },
 } as const;
 
 export type GuestLanguage = keyof typeof guestLanguages;

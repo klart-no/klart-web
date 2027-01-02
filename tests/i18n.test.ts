@@ -48,9 +48,9 @@ test("guests can get eight languages, and only Urdu is right to left", () => {
   assert.equal(directionOf("xx"), "ltr");
 });
 
-test("couples are offered reviewed guest languages only, and the site languages are among them", () => {
+test("couples are offered the switched-on guest languages, and the site languages are among them", () => {
   assert.ok(readyGuestLanguages.includes("nb") && readyGuestLanguages.includes("en"));
-  assert.ok(!readyGuestLanguages.includes("ta"));
+  assert.deepEqual([...readyGuestLanguages].sort(), [...guestLocales].sort());
   for (const l of locales) assert.ok(isGuestLanguage(l));
 });
 
