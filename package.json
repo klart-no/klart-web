@@ -8,7 +8,11 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write src",
-    "db:push": "supabase db push --remote",
+    "db:test": "node scripts/database.mjs test",
+    "db:live": "node scripts/database.mjs live",
+    "env:status": "node scripts/environment.mjs status",
+    "env:save": "node scripts/environment.mjs save",
+    "env:use": "node scripts/environment.mjs use",
     "registry:refresh": "node scripts/iana-registry.mjs",
     "test": "node --experimental-strip-types --no-warnings --test \"tests/**/*.test.ts\""
   },

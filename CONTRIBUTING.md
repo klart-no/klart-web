@@ -35,6 +35,14 @@ Add tests for new logic. Name new test files `tests/<topic>.test.ts`; `npm test`
 - Ask the other maintainer for review. Merge with a merge commit, as the history already does.
 - Delete the branch after merging.
 
+## Environments
+
+Local development talks to the **test** Supabase project. Keep `.env.local` pointed at it.
+
+- `npm run env:status` shows which project `.env.local` points at and catches mistakes such as a `/rest/v1` address or a missing key. It never prints values.
+- To switch, keep one file per project: `npm run env:save test` (while `.env.local` points at test), make `.env.live` the same way, then `npm run env:use test` or `npm run env:use live`. The script refuses to copy a file that points at the wrong project or has unsaved changes. These files are ignored by git. Restart `npm run dev` after a switch.
+- Vercel keeps Production and Preview values separately. Preview must use the test project.
+
 ## Database migrations
 
 Migrations live in `supabase/migrations/` and are applied to the live project, so treat them as history that is never rewritten.
@@ -45,7 +53,7 @@ Migrations live in `supabase/migrations/` and are applied to the live project, s
 4. **Every new table needs row level security and explicit grants.** New Supabase projects do not give the API roles access to tables by default. Add policies for each role that should have access, and keep privileged logic in `SECURITY DEFINER` functions with `set search_path = ''`.
 5. **Add a SQL test** under `supabase/tests/` for new access rules or functions. Wrap it in `begin; ... rollback;` so it leaves no data behind and use synthetic users only.
 6. **Test on an empty, disposable Supabase project first**, never on the live one: apply all migrations in order, then run the scripts in `supabase/tests/`.
-7. **Check which project is linked before any push**: `cat supabase/.temp/project-ref`. Run `npx supabase db push --remote --dry-run` first and read the list. It should contain only your new file. If it lists older files or errors about missing versions, stop and ask.
+7. **Use the guarded commands**: `npm run db:test -- dry-run`, then `npm run db:test -- push`; later `npm run db:live -- dry-run` and `npm run db:live -- push`. They show which project is the target and link back to the test project afterwards. Read the dry run list: It should contain only your new file. If it lists older files or errors about missing versions, stop and ask.
 8. Never replay old migration files on a populated database.
 9. **Apply migrations only with the CLI, and only after the PR is merged.** The order is: merge the PR into `main`, `git pull`, check the linked project, `npx supabase db push --remote --dry-run`, read the list, then `npx supabase db push --remote`. Do not paste migration SQL into the Supabase SQL editor or have an AI tool apply it through the dashboard. Those record the migration under the time you ran it, not the version in the filename, and the next `db push` then refuses with "Remote migration versions not found in local migrations directory". If that happens, stop and ask before running `migration repair`.
 10. **Test project first.** Push to the disposable test project and run the SQL tests before the live push. The live push is a separate, deliberate step.

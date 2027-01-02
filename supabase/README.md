@@ -4,7 +4,7 @@
 
 The 18 migration files use the same version numbers as the live project's migration history, so `supabase migration list --remote` shows every file as applied and `supabase db push` only sends new files. The first two files are the original marketplace migrations reconstructed from the project's schema history; their SQL matches the live definitions apart from a header comment and statement splitting. For a blank disposable Supabase target, provision managed Auth and Storage, then apply the files in filename order. Never replay migrations against an existing database by filename alone. Follow the [recovery guide](../ops/recovery/README.md) and compare definitions before upgrades.
 
-`npm run db:push` runs `supabase db push --remote` (after `npx supabase login` and `npx supabase link --project-ref <ref>`). It always targets the linked project, so check which project is linked first. On an existing project it currently stops with a version mismatch: the live history records most migrations under 14-digit timestamps while the files here use 12-digit versions. Use it on an empty project only, until that is reconciled.
+Use the guarded commands, after `npx supabase login`: `npm run db:test -- status|dry-run|push` and `npm run db:live -- status|dry-run|push` (add `--include-all` only when the dry run asks for it). They link the project you name, print which one it is, and link back to the test project afterwards. A live push needs a dry run first and a typed confirmation, so it cannot be run by an AI tool or a script. The project references are in `supabase/projects.json`.
 
 ### Baseline checks
 
