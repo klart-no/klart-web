@@ -68,6 +68,8 @@ export async function middleware(request: NextRequest) {
   const display =
     ["GET", "HEAD"].includes(request.method) &&
     (page === "/invitasjon" ||
+      path === "/fjord.webp" ||
+      path === "/fjord-mobile.webp" ||
       /^\/invites\/(lofoten|lys|peoner|skog)\.svg$/.test(path) ||
       /^\/_next\/static\/(chunks|css)\/[a-zA-Z0-9_./%-]+\.(js|css)$/.test(
         path,
