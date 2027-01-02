@@ -3,23 +3,25 @@ import PhotographerAboutStep from "@/components/photographer/PhotographerAboutSt
 import PhotographerCvStep from "@/components/photographer/PhotographerCvStep";
 import PortfolioStep from "@/components/photographer/PortfolioStep";
 import SignupWizard from "@/components/signup/SignupWizard";
+import { getTranslations } from "next-intl/server";
 
-export default function PhotographerSignupPage() {
+export default async function PhotographerSignupPage() {
+  const t = await getTranslations("Signup.photo");
   return (
     <div className="mx-auto max-w-2xl">
       <SignupWizard
         kind="photographer"
         steps={[
           {
-            title: "Fotografprofil",
-            label: "Profil",
-            intro: "Fyll inn navn og region. Resten er valgfritt.",
+            title: t("step1Title"),
+            label: t("step1Label"),
+            intro: t("step1Intro"),
             content: (
               <>
                 <PhotographerAboutStep />
                 <details className="rounded-xl bg-stone-50 p-4">
                   <summary className="cursor-pointer font-medium">
-                    Erfaring, lenker og CV (valgfritt)
+                    {t("cvSummary")}
                   </summary>
                   <div className="mt-4 space-y-4">
                     <PhotographerCvStep />
@@ -29,22 +31,22 @@ export default function PhotographerSignupPage() {
             ),
           },
           {
-            title: "Pakker og priser",
-            label: "Priser",
-            intro: "Prispakkene viser brudeparet hva de får for pengene.",
+            title: t("step2Title"),
+            label: t("step2Label"),
+            intro: t("step2Intro"),
             content: <PackagesStep />,
           },
           {
-            title: "Portefølje",
-            label: "Bilder",
-            intro: "Velg bilder du har rett til å dele.",
+            title: t("step3Title"),
+            label: t("step3Label"),
+            intro: t("step3Intro"),
             media: true,
             content: <PortfolioStep />,
           },
           {
-            title: "Se over profilen",
-            label: "Sjekk",
-            intro: "Du kan endre opplysningene før du sender inn.",
+            title: t("step4Title"),
+            label: t("step4Label"),
+            intro: t("step4Intro"),
             content: null,
           },
         ]}

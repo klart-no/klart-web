@@ -9,10 +9,12 @@ import { supplierStart } from "@/lib/supplierStart";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
+import { useTranslations } from "next-intl";
 export default function StepAccount({
   loginFirst = false,
   kind,
 }: { loginFirst?: boolean; kind?: Kind } = {}) {
+  const t = useTranslations("Signup");
   const [signup, toggle] = useState(!!kind && !loginFirst),
     [busy, setBusy] = useState(false),
     [notice, show] = useState("");
@@ -35,12 +37,16 @@ export default function StepAccount({
   return (
     <section className="space-y-3 rounded-2xl bg-white p-6 shadow-sm">
       <h2 className="text-3xl">
-        {forgot ? "Glemt passord?" : signup ? "Opprett konto" : "Logg inn"}
+        {forgot
+          ? t("forgotTitle")
+          : signup
+            ? t("signupTitle")
+            : t("loginTitle")}
       </h2>
       {!forgot &&
         (!kind ? (
           <Link className="inline-block underline" href="/leverandor">
-            Ny hos oss? Bli leverandør
+            {t("newHere")}
           </Link>
         ) : (
           <button
@@ -52,20 +58,13 @@ export default function StepAccount({
               show("");
             }}
           >
-            {signup ? "Har du konto? Logg inn" : "Ny hos oss? Opprett konto"}
+            {signup ? t("haveAccount") : t("newAccount")}
           </button>
         ))}
       {forgot ? (
-        <p>
-          Skriv inn e-postadressen til leverandørkontoen din. Du kan åpne lenken
-          på mobilen eller datamaskinen.
-        </p>
+        <p>{t("forgotText")}</p>
       ) : (
-        <p>
-          {signup
-            ? "Legg inn priser og bilder senere i Min bedrift. E-posten blir kontaktadresse når profilen publiseres."
-            : "Har du Mitt bryllup? Bruk samme konto."}
-        </p>
+        <p>{signup ? t("signupText") : t("loginText")}</p>
       )}
       <form
         className="space-y-4"
@@ -82,7 +81,7 @@ export default function StepAccount({
             region: data.get("region"),
           });
           if (signup && !start) {
-            show("Fyll inn navn og velg region.");
+            show(t("needNameRegion"));
             return;
           }
           setBusy(true);
@@ -99,15 +98,11 @@ export default function StepAccount({
                   issueUnlessFixable(
                     error.status ?? 0,
                     "AUTH-003",
-                    error.status === 429
-                      ? "For mange forsøk. Vent litt og prøv igjen."
-                      : "Kunne ikke sende lenken. Prøv igjen senere.",
+                    error.status === 429 ? t("tooMany") : t("sendFail"),
                   ),
                 );
               } else {
-                show(
-                  "Hvis kontoen finnes, får du en lenke på e-post. Etter at du har valgt nytt passord, velg «Min bedrift».",
-                );
+                show(t("resetSent"));
               }
               return;
             }
@@ -141,10 +136,10 @@ export default function StepAccount({
                   result.error.status ?? 0,
                   signup ? "AUTH-001" : "AUTH-002",
                   result.error.status === 429
-                    ? "For mange forsøk. Vent litt og prøv igjen."
+                    ? t("tooMany")
                     : signup
-                      ? "Kunne ikke opprette konto. Sjekk e-post og passord eller prøv å logge inn."
-                      : "Sjekk e-post og passord og at du har bekreftet e-postadressen.",
+                      ? t("signupFail")
+                      : t("loginFail"),
                 ),
               );
             else if (kind) {
@@ -155,7 +150,7 @@ export default function StepAccount({
               issue(
                 forgot ? "AUTH-003" : signup ? "AUTH-001" : "AUTH-002",
                 "network",
-                "Kunne ikke koble til. Prøv igjen.",
+                t("connectFail"),
               ),
             );
           } finally {
@@ -166,7 +161,7 @@ export default function StepAccount({
         {signup && (
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={labelClass}>
-              {kind === "dj" ? "Artist- eller bedriftsnavn" : "Bedriftsnavn"}
+              {kind === "dj" ? t("artistName") : t("companyName")}
               <input
                 type="text"
                 name="company"
@@ -177,14 +172,14 @@ export default function StepAccount({
               />
             </label>
             <label className={labelClass}>
-              Region
+              {t("region")}
               <select
                 name="region"
                 required
                 defaultValue=""
                 className={fieldClass}
               >
-                <option value="">Velg region</option>
+                <option value="">{t("chooseRegion")}</option>
                 {regions.map((r) => (
                   <option key={r}>{r}</option>
                 ))}
@@ -193,7 +188,7 @@ export default function StepAccount({
           </div>
         )}
         <label className={labelClass}>
-          E-post
+          {t("email")}
           <input
             className={fieldClass}
             name="email"
@@ -207,7 +202,7 @@ export default function StepAccount({
         </label>
         {!forgot && (
           <label className={labelClass}>
-            {signup ? "Passord (minst 8 tegn)" : "Passord"}
+            {signup ? t("passwordNew") : t("password")}
             <input
               className={fieldClass}
               key={signup ? "signup" : "login"}
@@ -225,12 +220,12 @@ export default function StepAccount({
           className="w-full rounded-lg bg-navy-900 px-5 py-3 text-white"
         >
           {busy
-            ? "Vent litt …"
+            ? t("wait")
             : forgot
-              ? "Send lenke"
+              ? t("sendLink")
               : signup
-                ? "Opprett gratis konto"
-                : "Logg inn"}
+                ? t("createFree")
+                : t("login")}
         </button>
       </form>
       {!signup && (
@@ -243,7 +238,7 @@ export default function StepAccount({
             show("");
           }}
         >
-          {forgot ? "Tilbake til innlogging" : "Glemt passord?"}
+          {forgot ? t("backLogin") : t("forgotLink")}
         </button>
       )}
     </section>

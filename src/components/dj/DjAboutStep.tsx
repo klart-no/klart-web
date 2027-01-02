@@ -5,7 +5,9 @@ import { useDraftDefaults } from "@/components/signup/Draft";
 import { useState } from "react";
 import { fieldClass, labelClass } from "@/components/ui/formStyles";
 import { regions } from "@/data/regions";
+import { useTranslations } from "next-intl";
 
+// The stored values stay Norwegian; only the labels are translated.
 const GENRES = [
   "Pop",
   "House",
@@ -15,15 +17,17 @@ const GENRES = [
   "90-tall",
   "Norsk allsang",
   "Latin",
-];
+] as const;
 const INCLUDED = [
   "Lydanlegg",
   "Lys",
   "Mikrofon til taler",
   "Musikk til seremonien",
-];
+] as const;
 
 export default function DjAboutStep() {
+  const t = useTranslations("Signup");
+  const d = useTranslations("Signup.dj");
   const defaults = useDraftDefaults();
   const [genres, setGenres] = useState<string[]>(() =>
     GENRES.filter((tag) => defaults.tags?.includes(tag)).slice(
@@ -39,34 +43,34 @@ export default function DjAboutStep() {
   return (
     <>
       <label className={labelClass}>
-        Artistnavn
+        {d("artist")}
         <input
           required
           name="name"
-          placeholder="F.eks. DJ Nordlys"
+          placeholder={d("artistExample")}
           className={fieldClass}
         />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={labelClass}>
-          Hjemsted (region)
+          {t("home")}
           <select required name="region" className={fieldClass}>
-            <option value="">Velg region</option>
+            <option value="">{t("chooseRegion")}</option>
             {regions.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </label>
         <label className={labelClass}>
-          Reiser til
+          {t("travelsTo")}
           <select name="travel" className={fieldClass}>
-            <option>Kun egen region</option>
-            <option>Nabofylker</option>
-            <option>Hele Norge</option>
+            <option value="Kun egen region">{t("travelOwn")}</option>
+            <option value="Nabofylker">{t("travelNeighbours")}</option>
+            <option value="Hele Norge">{t("travelAll")}</option>
           </select>
         </label>
         <label className={labelClass}>
-          Pris fra (kr)
+          {t("priceFrom")}
           <input
             name="priceMin"
             type="number"
@@ -78,7 +82,7 @@ export default function DjAboutStep() {
           />
         </label>
         <label className={labelClass}>
-          Pris til (kr)
+          {t("priceTo")}
           <input
             name="priceMax"
             type="number"
@@ -101,12 +105,12 @@ export default function DjAboutStep() {
         }
       >
         <summary className="cursor-pointer font-medium">
-          Sjangre, utstyr og om deg (valgfritt)
+          {d("optional")}
         </summary>
         <div className="mt-4 space-y-4">
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-stone-700">
-              Sjangre (velg flere)
+              {d("genres")}
             </legend>
             <div className="flex flex-wrap gap-2">
               {GENRES.map((g) => {
@@ -119,7 +123,7 @@ export default function DjAboutStep() {
                     onClick={() => toggle(g)}
                     className={`rounded-full border px-4 py-2 text-sm ${on ? "border-gold-500 bg-gold-50 font-semibold text-gold-800" : "border-stone-300 bg-white"}`}
                   >
-                    {g}
+                    {d(`genre.${g}`)}
                   </button>
                 );
               })}
@@ -127,7 +131,7 @@ export default function DjAboutStep() {
           </fieldset>
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-stone-700">
-              Inkludert i prisen
+              {d("included")}
             </legend>
             <div className="grid gap-2 text-sm sm:grid-cols-2">
               {INCLUDED.map((i) => (
@@ -138,17 +142,17 @@ export default function DjAboutStep() {
                     value={i}
                     className="h-5 w-5"
                   />{" "}
-                  {i}
+                  {d(`incl.${i}`)}
                 </label>
               ))}
             </div>
           </fieldset>
           <label className={labelClass}>
-            Om deg
+            {d("about")}
             <textarea
               name="about"
               rows={4}
-              placeholder="Fortell hvem du er og hva slags stemning du skaper"
+              placeholder={d("aboutHint")}
               className={fieldClass}
             />
           </label>

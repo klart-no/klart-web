@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { uploadClass } from "@/components/ui/formStyles";
 import { maxBytes, types } from "@/lib/supplier";
+import { useTranslations } from "next-intl";
 
 // Keep the native file list in sync with what the supplier sees. Submission reads it directly.
 export default function UploadField(props: {
@@ -11,6 +12,7 @@ export default function UploadField(props: {
   multiple?: boolean;
   onFiles: (files: FileList) => void;
 }) {
+  const t = useTranslations("Signup");
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [error, show] = useState("");
@@ -59,10 +61,7 @@ export default function UploadField(props: {
     const skipped = picked.length - valid.length;
     apply(next);
     if (skipped)
-      show(
-        skipped +
-          " fil(er) ble utelatt. Sjekk format og størrelse (maks 50 MB).",
-      );
+      show(t("skipped", { count: skipped }));
   }
   return (
     <div className="min-w-0 space-y-2">
@@ -75,8 +74,8 @@ export default function UploadField(props: {
         <span className="break-all">
           {files.length
             ? props.multiple
-              ? "Legg til flere · " + files.length + " valgt"
-              : "Bytt fil"
+              ? t("addMore", { count: files.length })
+              : t("replaceFile")
             : props.hint}
         </span>
         <input
@@ -105,7 +104,7 @@ export default function UploadField(props: {
             <img
               key={url}
               src={url}
-              alt={"Forhåndsvisning " + (i + 1)}
+              alt={t("previewN", { n: i + 1 })}
               className="aspect-square w-full rounded-xl object-cover"
             />
           ))}
@@ -114,7 +113,7 @@ export default function UploadField(props: {
       {!!files.length && (
         <details>
           <summary className="cursor-pointer text-sm underline">
-            Se eller fjern filer ({files.length})
+            {t("seeRemove", { count: files.length })}
           </summary>
           <ul className="max-h-56 overflow-y-auto text-sm">
             {files.map((file, i) => (
@@ -126,10 +125,10 @@ export default function UploadField(props: {
                 <button
                   type="button"
                   className="shrink-0 p-2 underline"
-                  aria-label={"Fjern " + file.name}
+                  aria-label={t("removeFile", { name: file.name })}
                   onClick={() => apply(files.filter((_, index) => index !== i))}
                 >
-                  Fjern
+                  {t("remove")}
                 </button>
               </li>
             ))}
