@@ -99,6 +99,8 @@ export default function Batch(props: InvitationProps) {
         <>
           {notice && <p role="status">{notice}</p>}
           <Designer
+            batchLanguage={flow.batchLanguage}
+            setBatchLanguage={flow.setBatchLanguage}
             w={w}
             guests={guests}
             save={save}
@@ -259,7 +261,11 @@ export default function Batch(props: InvitationProps) {
           )}
           {panel === "select" && (
             <>
-              <TestInvitation w={w} />
+              <TestInvitation
+                key={flow.language}
+                w={w}
+                initialLanguage={flow.language}
+              />
               <RecipientSelection
                 flow={flow}
                 guests={guests}

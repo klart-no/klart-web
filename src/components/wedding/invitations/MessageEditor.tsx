@@ -14,10 +14,17 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
         : "Hei {fornavn}! Vi gifter oss {dato} og håper {du} vil feire med oss. Gi beskjed om hvem som kommer og eventuelle allergier innen {svarfrist}. Hilsen {brudepar}";
   return (
     <div className="space-y-2">
+      <LanguageChoice
+        value={flow.batchLanguage}
+        change={flow.setBatchLanguage}
+        reset={() => flow.setBatchLanguage(undefined)}
+        label="Språk for melding og invitasjon til alle valgte"
+      />
       {flow.present.length > 1 && (
         <LanguageChoice
           value={flow.language}
-          change={flow.setLanguage}
+          label="Rediger tekst for dette språket"
+          change={flow.selectExampleLanguage}
           options={flow.present}
         />
       )}
@@ -34,7 +41,7 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
           rows={4}
           maxLength={600}
           value={custom}
-          placeholder="Skriv en felles tekst eller bruk forslaget nedenfor"
+          placeholder="Skriv en egen tekst eller la feltet stå tomt"
           onChange={(e) => setMessage(e.target.value)}
         />
       </label>
@@ -71,9 +78,9 @@ export default function MessageEditor({ flow }: { flow: InvitationFlow }) {
         ))}
       </div>
       <p className="text-sm text-stone-600">
-        Teksten gjelder alle valgte. Vi fyller inn feltene i klammer og legger
-        til en privat svarlenke for hver husstand. Tomt felt gir
-        standardmeldingen.
+        Teksten gjelder alle valgte med samme språk. Vi fyller inn feltene i
+        klammer og legger til en privat svarlenke for hver husstand. Tomt felt
+        gir standardmeldingen.
       </p>
     </div>
   );

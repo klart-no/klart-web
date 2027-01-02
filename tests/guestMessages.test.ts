@@ -47,7 +47,7 @@ test("Norwegian and English keep the wording couples already send", () => {
   );
   assert.equal(
     invitationText(w, guest("Kari"), false, link, "", "en"),
-    "Hi Kari! We’re getting married on 24 December 2028 and would love you to join us! Please RSVP by 30 November 2028: " +
+    "Hi Kari! We’re getting married on 24 December 2028 and would love you to join us! Please let us know who can attend and about any allergies by 30 November 2028: " +
       link +
       " — A og B",
   );

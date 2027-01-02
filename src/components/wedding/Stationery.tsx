@@ -227,12 +227,16 @@ export function Designer({
   save,
   busy,
   onContinue,
+  batchLanguage,
+  setBatchLanguage,
 }: {
   w: Wedding;
   guests: Guest[];
   demo: boolean;
   busy: boolean;
   onContinue: () => void;
+  batchLanguage?: Language;
+  setBatchLanguage: (lang?: Language) => void;
   save: (w: Wedding) => Promise<boolean>;
 }) {
   const formId = useId();
@@ -267,7 +271,7 @@ export function Designer({
       notice("Kan ikke mellomlagre. Lagre før du bytter side.");
     }
   }, [d, text, draftKey, changed]);
-  const [language, setLanguage] = useState<Language>("nb");
+
   const [expanded, expand] = useState(false);
   const [bulk, printAll] = useState(false);
   useEffect(() => {
@@ -281,6 +285,7 @@ export function Designer({
   const [id, pick] = useState("");
   const [saved, mark] = useState(false);
   const current = guests.find((g) => g.id === id);
+  const language = batchLanguage ?? current?.language ?? "nb";
   const draft = {
     ...w,
     invitation: Object.keys(d).length ? d : { modern: false },
@@ -589,7 +594,12 @@ export function Designer({
             ))}
           </select>
         </label>
-        <LanguageChoice value={language} change={setLanguage} />
+        <LanguageChoice
+          value={batchLanguage}
+          change={setBatchLanguage}
+          reset={() => setBatchLanguage()}
+          label="Språk for melding og invitasjon til alle valgte"
+        />
         <div className={bulk ? "" : "print-sheet"}>
           <Stationery
             language={language}
@@ -614,12 +624,15 @@ export function Designer({
                 className="break-inside-avoid break-after-page last:break-after-auto"
               >
                 <Stationery
-                  language={language}
+                  language={batchLanguage ?? g.language}
                   w={draft}
                   guest={g.guest_name}
                   link={
                     location.origin +
-                    invitationPath(language, (demo ? "demo-" : "") + g.token)
+                    invitationPath(
+                      batchLanguage ?? g.language ?? "nb",
+                      (demo ? "demo-" : "") + g.token,
+                    )
                   }
                 />
               </div>

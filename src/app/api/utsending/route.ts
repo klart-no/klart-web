@@ -76,6 +76,7 @@ export async function POST(req: Request) {
       reminder,
       confirm,
       templates = {},
+      batchLanguage,
     }: {
       channel: Channel;
       owner: string;
@@ -84,10 +85,14 @@ export async function POST(req: Request) {
       reminder: boolean;
       confirm: boolean;
       templates?: Record<string, string>;
+      batchLanguage?: Guest["language"];
     } = await req.json();
     if (
       confirm !== true ||
       !validTemplates(templates) ||
+      (batchLanguage !== undefined &&
+        (!isGuestLanguage(batchLanguage) ||
+          !guestLanguages[batchLanguage].ready)) ||
       !["sms", "email"].includes(channel) ||
       !uuid.test(owner) ||
       !Number.isInteger(revision) ||
@@ -189,7 +194,7 @@ export async function POST(req: Request) {
     const jobs: Job[] = data.map(
       ({ job, guest }: { job: string; guest: string }) => {
         const g = rows.find((row) => row.id === guest)!;
-        const language = guestLanguageOf(g.language);
+        const language = batchLanguage ?? guestLanguageOf(g.language);
         return {
           job,
           guest,
