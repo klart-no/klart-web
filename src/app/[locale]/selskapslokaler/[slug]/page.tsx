@@ -8,6 +8,7 @@ import Reviews from "@/components/venue-page/Reviews";
 import VenueDetails from "@/components/venue-page/VenueDetails";
 import VenueGallery from "@/components/venue-page/VenueGallery";
 import { getVenue } from "@/lib/venues";
+import { getTranslations } from "next-intl/server";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -19,6 +20,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
   const { date } = await searchParams;
   const venue = getVenue(slug);
   if (!venue) notFound();
+  const t = await getTranslations("Venues");
 
   return (
     <div className="space-y-8">
@@ -26,7 +28,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
         href="/selskapslokaler"
         className="text-sm text-stone-500 hover:text-navy-950"
       >
-        ← Tilbake til alle lokaler
+        {t("back")}
       </Link>
       <div className="relative">
         <VenueGallery images={venue.images} />
@@ -36,7 +38,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
         href="#kontakt"
         className="block rounded-xl bg-navy-900 p-3 text-center text-white lg:hidden"
       >
-        Spør om pris og ledighet ↓
+        {t("askPrice")}
       </a>
 
       <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
@@ -53,7 +55,7 @@ export default async function VenuePage({ params, searchParams }: Props) {
           />
           <details className="mt-4">
             <summary className="rounded-xl border border-gold-300 bg-white p-4 text-center font-medium">
-              Avtal befaring
+              {t("visit")}
             </summary>
             <BefaringForm
               venueSlug={venue.slug}

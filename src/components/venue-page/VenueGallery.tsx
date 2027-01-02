@@ -1,8 +1,10 @@
 "use client";
 import { useState, useRef } from "react";
+import { useTranslations } from "next-intl";
 import PlaceholderImage from "@/components/ui/PlaceholderImage";
 import type { VenueImage } from "@/types/venue";
 export default function VenueGallery({ images }: { images: VenueImage[] }) {
+  const t = useTranslations("Venues");
   const [active, setActive] = useState(0);
   const start = useRef<number | null>(null);
   const modal = useRef<HTMLDialogElement>(null);
@@ -17,7 +19,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
           <div className="flex items-center gap-3 rounded-full bg-navy-950/90 px-2 text-white">
             <button
               type="button"
-              aria-label="Forrige bilde"
+              aria-label={t("prevImage")}
               className="size-11"
               onClick={() => move(-1)}
             >
@@ -28,7 +30,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
             </span>
             <button
               type="button"
-              aria-label="Neste bilde"
+              aria-label={t("nextImage")}
               className="size-11"
               onClick={() => move(1)}
             >
@@ -41,7 +43,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
   }
   return (
     <section
-      aria-label="Bilder av lokalet"
+      aria-label={t("galleryLabel")}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") move(1);
         if (e.key === "ArrowLeft") move(-1);
@@ -61,7 +63,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
         <div className="relative col-span-full sm:col-span-2">
           <button
             type="button"
-            aria-label="Åpne bildegalleri"
+            aria-label={t("galleryOpen")}
             className="absolute inset-0"
             onClick={() => modal.current?.showModal()}
           >
@@ -82,7 +84,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
                   className="min-h-0 overflow-hidden"
                   key={step}
                   type="button"
-                  aria-label={"Vis bilde " + (i + 1)}
+                  aria-label={t("showImage", { n: i + 1 })}
                   onClick={() => setActive(i)}
                 >
                   <PlaceholderImage
@@ -96,7 +98,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
       </div>
       <dialog
         ref={modal}
-        aria-label="Bildegalleri"
+        aria-label={t("galleryDialog")}
         className="fixed m-auto h-[80dvh] w-[95vw] max-w-5xl rounded-xl backdrop:bg-navy-950/85"
       >
         <PlaceholderImage
@@ -105,7 +107,7 @@ export default function VenueGallery({ images }: { images: VenueImage[] }) {
         />
         <button
           type="button"
-          aria-label="Lukk galleri"
+          aria-label={t("galleryClose")}
           onClick={() => modal.current?.close()}
           className="absolute top-4 right-4 size-11 rounded-full bg-white text-2xl"
         >
