@@ -4,7 +4,9 @@ import { formatDate } from "@/lib/format";
 import { QRCodeSVG } from "qrcode.react";
 import { useState, useEffect } from "react";
 
-import { englishDate, invitationPath, type Language } from "@/lib/invitations";
+import { invitationPath, type Language } from "@/lib/invitations";
+import { directionOf } from "@/i18n/languages";
+import { displayDate, fill, guestPage } from "@/lib/guestMessages";
 import LanguageChoice from "./invitations/LanguageChoice";
 import Artwork, { illustrations } from "./invitations/Artwork";
 export const themes = [
@@ -56,16 +58,23 @@ export function Stationery({
   link?: string;
 }) {
   const en = language === "en";
-  const date = en ? englishDate : formatDate;
+  const t = guestPage(language);
+  const date = (iso: string) => displayDate(iso, language);
   const d = w.invitation || {};
-  const details = en ? d.detailsEn || d.details : d.details;
+  // Text the couple wrote is shown as written: Norwegian for Norwegian, their
+  // English text for English. The other languages show the practical details
+  // in English when there are any, and a standard greeting.
+  const details = language === "nb" ? d.details : d.detailsEn || d.details;
   const greeting = en
-    ? d.greetingEn || "We’d love you to celebrate our wedding with us!"
-    : w.greeting;
+    ? d.greetingEn || t.greeting
+    : language === "nb"
+      ? w.greeting
+      : t.greeting;
   const theme = Math.max(0, themes.indexOf(d.theme ?? ""));
   return (
     <article
       lang={language}
+      dir={directionOf(language)}
       className={"stationery design" + theme + (d.modern ? " modern" : "")}
     >
       <div className="rounded-[inherit] border border-current/40 px-5 py-10 sm:px-9">
@@ -157,8 +166,10 @@ export function Stationery({
           )}
           <p className="eyebrow">
             {en
-              ? d.headingEn || "We’re getting married"
-              : d.heading || "Vi gifter oss"}
+              ? d.headingEn || t.married
+              : language === "nb"
+                ? d.heading || t.married
+                : t.married}
           </p>
           <h1 className="my-5 text-4xl sm:text-5xl">{w.couple}</h1>
         </div>
@@ -166,7 +177,7 @@ export function Stationery({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={d.photo}
-            alt={en ? "The couple" : "Brudeparet"}
+            alt={t.photoAlt}
             className={
               "mx-auto mb-4 object-cover " +
               (d.frame === "arch"
@@ -181,12 +192,12 @@ export function Stationery({
         )}
         <p className="text-lg font-medium">
           {date(w.event_date)}
-          {d.time && (en ? " · " : " · kl. ") + d.time}
+          {d.time && " · " + fill(t.clock, { time: d.time })}
         </p>
         <p>{w.venue}</p>
         <div className="mx-auto my-6 w-12 border-t border-current/50" />
         <p className="font-serif text-2xl">
-          {en ? "Dear" : "Kjære"} {guest}
+          {t.dear} {guest}
         </p>
         <p className="mt-3 whitespace-pre-line">{greeting}</p>
         {details && (
@@ -194,7 +205,7 @@ export function Stationery({
         )}
         {link && (
           <QRCodeSVG
-            title={en ? "Personal RSVP link" : "Personlig svarlenke"}
+            title={t.qrTitle}
             value={link}
             size={136}
             marginSize={4}
@@ -202,9 +213,8 @@ export function Stationery({
           />
         )}
         <p className="mt-5 text-sm">
-          {link ? (en ? "Scan to RSVP · " : "Skann for å svare · ") : ""}
-          {en ? "Please RSVP by " : "Svar innen "}
-          {date(w.deadline || w.event_date)}
+          {link ? t.scanToRsvp + " · " : ""}
+          {fill(t.rsvpBy, { date: date(w.deadline || w.event_date) })}
         </p>
       </div>
     </article>
@@ -550,9 +560,7 @@ export function Designer({
           <Stationery
             language={language}
             w={draft}
-            guest={
-              current?.guest_name || (language === "en" ? "guests" : "gjester")
-            }
+            guest={current?.guest_name || guestPage(language).guestsWord}
             link={
               current && w.event_date
                 ? location.origin +

@@ -9,6 +9,14 @@ import hi from "../i18n/guest/hi.ts";
 import nb, { type GuestDictionary } from "../i18n/guest/nb.ts";
 import ta from "../i18n/guest/ta.ts";
 import ur from "../i18n/guest/ur.ts";
+import pageDe from "../i18n/guest/page/de.ts";
+import pageEn from "../i18n/guest/page/en.ts";
+import pageEs from "../i18n/guest/page/es.ts";
+import pageFr from "../i18n/guest/page/fr.ts";
+import pageHi from "../i18n/guest/page/hi.ts";
+import pageNb, { type GuestPage } from "../i18n/guest/page/nb.ts";
+import pageTa from "../i18n/guest/page/ta.ts";
+import pageUr from "../i18n/guest/page/ur.ts";
 import {
   guestLanguageOf,
   guestLanguages,
@@ -100,4 +108,33 @@ export function smsParts(text: string): {
     length,
     parts: length <= 160 ? 1 : Math.ceil(length / 153),
   };
+}
+
+// The invitation page, envelope, card and reply form in the guest's language.
+const pages: Record<GuestLanguage, GuestPage> = {
+  nb: pageNb,
+  en: pageEn,
+  de: pageDe,
+  fr: pageFr,
+  es: pageEs,
+  ta: pageTa,
+  hi: pageHi,
+  ur: pageUr,
+};
+export function guestPage(language: unknown): GuestPage {
+  return pages[guestLanguageOf(language)];
+}
+
+// A date for reading on the card and page: Norwegian gets "14. august 2027",
+// the others their own long form.
+export function displayDate(iso: string, language: unknown): string {
+  const code = guestLanguageOf(language);
+  if (code !== "nb") return guestDate(iso, code);
+  const date = new Date((iso || "") + "T12:00:00");
+  if (!iso || Number.isNaN(date.getTime())) return "Dato ikke bestemt";
+  return date.toLocaleDateString("nb-NO", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }

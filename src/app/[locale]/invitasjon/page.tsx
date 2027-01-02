@@ -13,17 +13,23 @@ import {
 import { Stationery, themes } from "@/components/wedding/Stationery";
 import { useState, useEffect } from "react";
 import { demoKey, type Plan, type Invite, today } from "@/lib/wedding";
-import { formatDate } from "@/lib/format";
 
 import Envelope from "./Envelope";
-import { englishDate } from "@/lib/invitations";
+import { displayDate, fill, guestPage } from "@/lib/guestMessages";
+import {
+  directionOf,
+  guestLanguageOf,
+  type GuestLanguage,
+} from "@/i18n/languages";
 async function request(
-  en: boolean,
+  lang: GuestLanguage,
   count?: number,
   note = "",
   members: Member[] = [],
   revision = 0,
 ): Promise<Invite> {
+  const t = guestPage(lang);
+  const plain = lang !== "nb";
   const token = window.location.hash.slice(1);
   const test = /^test-(\d|1[0-5])$/.exec(token);
   if (test) {
@@ -34,7 +40,12 @@ async function request(
       deadline: year + "-06-01",
       venue: "Fjordstuen",
       greeting: "Vi håper dere vil feire dagen sammen med oss!",
-      guest_name: en ? "Hansen family" : "Familien Hansen",
+      guest_name:
+        lang === "nb"
+          ? "Familien Hansen"
+          : lang === "en"
+            ? "Hansen family"
+            : "Hansen",
       seats: 4,
       closed: false,
       attending: count ?? null,
@@ -57,35 +68,19 @@ async function request(
   }
   if (token.startsWith("demo-")) {
     const raw = localStorage.getItem(demoKey);
-    if (!raw)
-      throw new DisplayError(
-        en
-          ? "Open this demo invitation in the browser where it was created."
-          : "Demoinvitasjonen kan bare åpnes i nettleseren der den ble laget.",
-      );
+    if (!raw) throw new DisplayError(t.demoElsewhere);
     const { wedding, guests }: Plan = JSON.parse(raw);
     const guest = guests.find((g) => g.token === token.slice(5));
-    if (!guest)
-      throw new DisplayError(
-        en ? "Invalid invitation." : "Ugyldig invitasjon.",
-      );
+    if (!guest) throw new DisplayError(t.invalidInvitation);
     const deadline = wedding.deadline || wedding.event_date;
     if (!wedding.event_date || today() > wedding.event_date)
-      throw new DisplayError(
-        en ? "This invitation has expired." : "Invitasjonen er utløpt.",
-      );
+      throw new DisplayError(t.expired);
     const closed = today() > deadline;
     if (count !== undefined) {
       if (closed || count < 0 || count > guest.seats)
-        throw new DisplayError(
-          en ? "Unable to save your reply." : "Svaret kunne ikke registreres.",
-        );
+        throw new DisplayError(t.replyNotSaved);
       if (revision !== (guest.revision || 0))
-        throw new DisplayError(
-          en
-            ? "The details have changed. Please reload the page."
-            : "Opplysningene er endret. Last inn siden på nytt.",
-        );
+        throw new DisplayError(t.detailsChanged);
       guest.revision = revision + 1;
       guest.members = preservePeople(guest, keepInvitees(guest, members));
       guest.replied_at = new Date().toISOString();
@@ -101,18 +96,10 @@ async function request(
       deadline,
       closed,
     });
-    if (!view)
-      throw new DisplayError(
-        en ? "This invitation has expired." : "Invitasjonen er utløpt.",
-      );
+    if (!view) throw new DisplayError(t.expired);
     return view;
   }
-  if (!token)
-    throw new DisplayError(
-      en
-        ? "Please open the full invitation link."
-        : "Åpne hele lenken fra invitasjonen.",
-    );
+  if (!token) throw new DisplayError(t.openFull);
   const r = await fetch("/api/invitasjon", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -121,12 +108,12 @@ async function request(
   });
   if (!r.ok)
     throw new DisplayError(
-      en
+      plain
         ? r.status === 409
-          ? "The reply changed or the deadline passed. Please reload the page."
+          ? t.changedOrDeadline
           : r.status >= 500
-            ? "The service is temporarily unavailable. Please try again."
-            : "The invitation link is invalid or has expired."
+            ? t.unavailable
+            : t.linkInvalid
         : responseIssue(
             r,
             count === undefined ? "RSVP-002" : "RSVP-001",
@@ -144,7 +131,7 @@ async function request(
   return r.json();
 }
 export default function Invitation() {
-  const [en, setEn] = useState<boolean | null>(null);
+  const [lang, setLang] = useState<GuestLanguage | null>(null);
   const [info, setInfo] = useState<Invite | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const [saved, setSaved] = useState(false);
@@ -163,10 +150,15 @@ export default function Invitation() {
       location.reload();
     }
     window.addEventListener("hashchange", reload);
-    const english = new URLSearchParams(location.search).get("lang") === "en";
-    setEn(english);
-    document.documentElement.lang = english ? "en" : "nb";
-    request(english)
+    const chosen = guestLanguageOf(
+      new URLSearchParams(location.search).get("lang"),
+    );
+    setLang(chosen);
+    const root = document.documentElement;
+    const before = { lang: root.lang, dir: root.dir };
+    root.lang = chosen;
+    root.dir = directionOf(chosen);
+    request(chosen)
       .then((data) => {
         if (live) {
           setInfo(data);
@@ -177,13 +169,15 @@ export default function Invitation() {
       .catch((e) => {
         if (live)
           setError(
-            english && !(e instanceof DisplayError)
-              ? "Unable to load the invitation. Please try again."
+            chosen !== "nb" && !(e instanceof DisplayError)
+              ? guestPage(chosen).loadFailed
               : explain(e, "RSVP-002"),
           );
       });
     return () => {
       live = false;
+      root.lang = before.lang;
+      root.dir = before.dir;
       window.removeEventListener("hashchange", reload);
     };
   }, []);
@@ -212,18 +206,20 @@ export default function Invitation() {
       window.removeEventListener("focus", checkDate);
     };
   }, [info]);
-  if (en === null) return null;
+  if (lang === null) return null;
+  const t = guestPage(lang);
   if (!info)
     return (
       <p role="status" className="p-10 text-center">
-        {error || (en ? "Loading invitation…" : "Henter invitasjonen …")}
+        {error || t.loading}
       </p>
     );
-  const guestName = info.closed && en ? "guests" : info.guest_name;
+  const guestName =
+    info.closed && lang !== "nb" ? t.guestsWord : info.guest_name;
   if (!opened)
     return (
       <Envelope
-        en={en}
+        language={lang}
         guest={guestName}
         couple={info.couple}
         onOpen={() => open(true)}
@@ -242,73 +238,54 @@ export default function Invitation() {
       tabIndex={-1}
       className="outline-none planner min-h-svh mx-auto max-w-2xl overflow-hidden rounded-3xl bg-white text-center shadow-sm"
     >
-      {test && (
-        <p className="bg-gold-100 p-2">
-          {en
-            ? "Test invitation · Replies are not saved"
-            : "Testinvitasjon · Svar lagres ikke"}
-        </p>
-      )}
+      {test && <p className="bg-gold-100 p-2">{t.testBanner}</p>}
       <div className="motion-safe:animate-[reveal_650ms_ease-out]">
-        <Stationery language={en ? "en" : "nb"} w={info} guest={guestName} />
+        <Stationery language={lang} w={info} guest={guestName} />
       </div>
       <div className="p-6 sm:p-10">
         {!!info.program?.length && (
-          <div className="mb-7 space-y-2 text-left">
-            <h2 className="text-2xl">
-              {en ? "Wedding programme" : "Program for dagen"}
-            </h2>
+          <div className="mb-7 space-y-2 text-start">
+            <h2 className="text-2xl">{t.programme}</h2>
             {info.program.map((s, i) => (
               <p className="flex gap-5 border-b border-stone-200 py-2" key={i}>
                 <b>{s.time}</b>
-                {en ? s.titleEn || s.title : s.title}
+                {lang === "nb" ? s.title : s.titleEn || s.title}
               </p>
             ))}
           </div>
         )}
         {!!info.chairs?.length && (
           <div className="mb-5 rounded-xl bg-gold-100 p-4">
-            <h2 className="text-2xl">
-              {en ? "Your seats" : "Her sitter dere"}
-            </h2>
+            <h2 className="text-2xl">{t.yourSeats}</h2>
             {info.chairs.map((s, i) => (
               <p key={i}>
                 {info.members?.[s.person]?.name ||
-                  (en ? "Guest " : "Gjest ") + (s.person + 1)}{" "}
-                · {s.table} · {en ? "seat" : "plass"} {s.seat}
+                  fill(t.guestN, { n: String(s.person + 1) })}{" "}
+                · {fill(t.seatOf, { table: s.table, seat: String(s.seat) })}
               </p>
             ))}
           </div>
         )}
         <div id="reply" tabIndex={-1} className="outline-none">
           {info.closed ? (
-            <p>
-              {en
-                ? "The RSVP deadline has passed. Previous replies are hidden. Please contact the couple for changes."
-                : "Svarfristen er utløpt. Tidligere svar er skjult. Kontakt brudeparet for endringer."}
-            </p>
+            <p>{t.closed}</p>
           ) : saved ? (
             <div role="status">
               <h2 className="my-4 text-2xl">
-                {en ? "Thank you for replying, " : "Takk for svaret, "}
-                {info.guest_name}!
+                {fill(t.thanks, { name: info.guest_name })}
               </h2>
               <p>
-                {en
-                  ? count
-                    ? count + " attending"
-                    : "Unable to attend"
-                  : count
-                    ? count + " kommer"
-                    : "Kommer ikke"}
+                {count
+                  ? fill(t.attendingN, { n: String(count) })
+                  : t.notAttending}
               </p>
               <button className="minor mt-4" onClick={() => setSaved(false)}>
-                {en ? "Edit reply" : "Endre svar"}
+                {t.editReply}
               </button>
             </div>
           ) : (
             <form
-              className="grid gap-5 text-left"
+              className="grid gap-5 text-start"
               onSubmit={async (e) => {
                 e.preventDefault();
                 if (count === null) return;
@@ -323,21 +300,17 @@ export default function Invitation() {
                     count,
                   );
                   if (!members || !validMembers(members, count))
-                    throw new DisplayError(
-                      en
-                        ? "Check the names and permission to share dietary information."
-                        : "Sjekk navn og tillatelse til å dele matopplysninger.",
-                    );
+                    throw new DisplayError(t.checkNames);
                   setInfo(
-                    await request(en, count, note, members, info.revision),
+                    await request(lang, count, note, members, info.revision),
                   );
                   setConfirmed(false);
                   pick(Array.from({ length: count }, (_, i) => i));
                   setSaved(true);
                 } catch (e) {
                   setError(
-                    en && !(e instanceof DisplayError)
-                      ? "Could not save your reply. Please try again."
+                    lang !== "nb" && !(e instanceof DisplayError)
+                      ? t.saveError
                       : explain(e, "RSVP-001"),
                   );
                 } finally {
@@ -347,13 +320,7 @@ export default function Invitation() {
             >
               <fieldset disabled={busy} className="space-y-4">
                 <legend className="mb-3 font-medium">
-                  {info.seats === 1
-                    ? en
-                      ? "Will you attend?"
-                      : "Kommer du?"
-                    : en
-                      ? "Who will attend?"
-                      : "Hvem kommer?"}
+                  {info.seats === 1 ? t.askSingle : t.askMany}
                 </legend>
                 {info.seats > 1 &&
                   slots.map((i) => (
@@ -373,19 +340,13 @@ export default function Invitation() {
                         }
                       />
                       {info.members?.[i]?.name ||
-                        (en ? "Guest " : "Gjest ") + (i + 1)}
+                        fill(t.guestN, { n: String(i + 1) })}
                     </label>
                   ))}
                 <div className="grid grid-cols-2 gap-2">
                   {(info.seats === 1
-                    ? [
-                        en ? "Yes, gladly" : "Ja, gjerne",
-                        en ? "Unable to attend" : "Kan ikke komme",
-                      ]
-                    : [
-                        en ? "Everyone will attend" : "Alle kommer",
-                        en ? "No one can attend" : "Ingen kan komme",
-                      ]
+                    ? [t.yesGladly, t.cannotAttend]
+                    : [t.everyone, t.nobody]
                   ).map((label, i) => (
                     <button
                       key={label}
@@ -413,7 +374,7 @@ export default function Invitation() {
                     }}
                   >
                     <People
-                      en={en}
+                      language={lang}
                       guest
                       count={count}
                       members={picks.map((i) => {
@@ -433,9 +394,7 @@ export default function Invitation() {
                   </div>
                 )}
                 <label>
-                  {en
-                    ? "Message to the couple (optional)"
-                    : "Hilsen til brudeparet (valgfritt)"}
+                  {t.message}
                   <textarea
                     rows={3}
                     name="note"
@@ -454,23 +413,8 @@ export default function Invitation() {
                       onChange={(e) => setConfirmed(e.target.checked)}
                     />
                     <span>
-                      {en ? (
-                        <>
-                          {info.seats > 1 &&
-                            "I have permission to reply on behalf of everyone on this invitation and share their information. "}
-                          I consent to sharing names, dietary information and
-                          seating arrangements with the couple and their
-                          caterer.
-                        </>
-                      ) : (
-                        <>
-                          {info.seats > 1 &&
-                            "Jeg bekrefter at jeg har tillatelse til å svare på vegne av alle i invitasjonen og dele opplysningene deres. "}
-                          Jeg samtykker til at navn, matopplysninger og
-                          eventuell bordplassering deles med brudeparet og
-                          cateringfirmaet deres.
-                        </>
-                      )}
+                      {info.seats > 1 && t.consentAll + " "}
+                      {t.consent}
                     </span>
                   </label>
                 )}
@@ -479,22 +423,14 @@ export default function Invitation() {
                   className="primary w-full"
                 >
                   {busy
-                    ? en
-                      ? "Saving…"
-                      : "Lagrer …"
+                    ? t.saving
                     : info.attending === null
-                      ? en
-                        ? "Confirm RSVP"
-                        : "Bekreft svar"
-                      : en
-                        ? "Update RSVP"
-                        : "Oppdater svar"}
+                      ? t.confirm
+                      : t.update}
                 </button>
               </fieldset>
               <p className="text-center text-sm">
-                {en
-                  ? "Please RSVP by " + englishDate(info.deadline)
-                  : "Svar innen " + formatDate(info.deadline)}
+                {fill(t.rsvpBy, { date: displayDate(info.deadline, lang) })}
               </p>
               {error && <p role="alert">{error}</p>}
             </form>
