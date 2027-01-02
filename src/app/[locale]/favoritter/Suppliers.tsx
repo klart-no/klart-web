@@ -2,7 +2,8 @@
 import { useState, useEffect } from "react";
 import { useSaved, supplierKey } from "@/components/venues/Saved";
 import { savedSuppliers } from "@/components/hub/savedSuppliers";
-import { supplierNames, type Comparison } from "@/components/hub/discovery";
+import { type Comparison } from "@/components/hub/discovery";
+import { useLocale, useTranslations } from "next-intl";
 import { supplierTypes, type Kind } from "@/lib/supplier";
 
 function Group({
@@ -14,35 +15,40 @@ function Group({
   rows: Comparison[];
   remove: (id: string) => void;
 }) {
+  const t = useTranslations("Suppliers");
   const fields: [string, (row: Comparison) => string][] = [
-    ["Pris", (r) => r.price],
-    ["Tjeneste", (r) => r.service],
-    ["Region", (r) => r.region],
-    ["Leveringstid", (r) => r.delivery],
-    ["Reiseområde", (r) => r.travel],
+    [t("cmp.price"), (r) => r.price],
+    [t("cmp.service"), (r) => r.service],
+    [t("cmp.region"), (r) => r.region],
+    [t("cmp.delivery"), (r) => r.delivery],
+    [t("cmp.travel"), (r) => r.travel],
     [
-      kind === "dj" ? "Musikk" : kind === "rental" ? "Utstyr" : "Stil",
+      kind === "dj"
+        ? t("cmp.music")
+        : kind === "rental"
+          ? t("cmp.equipment")
+          : t("cmp.style"),
       (r) => r.focus,
     ],
-    ["Inkludert", (r) => r.includes],
-    ["Pakker", (r) => r.packages.join("\n")],
+    [t("cmp.included"), (r) => r.includes],
+    [t("cmp.packages"), (r) => r.packages.join("\n")],
   ];
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-3xl">{supplierNames[kind]}</h2>
+        <h2 className="text-3xl">{t(`kind.${kind}`)}</h2>
         <a className="underline" href={supplierTypes[kind].path}>
-          Finn flere →
+          {t("cmp.findMore")}
         </a>
       </div>
       <div className="overflow-x-auto rounded-2xl bg-white p-4 shadow-sm">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">
-            Sammenlign {supplierNames[kind]}
+            {t("cmp.compare", { kind: t(`kind.${kind}`) })}
           </caption>
           <thead>
             <tr>
-              <th scope="col">Leverandør</th>
+              <th scope="col">{t("cmp.supplier")}</th>
               {rows.map((r) => (
                 <th
                   key={r.id}
@@ -72,7 +78,7 @@ function Group({
                       key={r.id}
                       className="max-w-sm break-words p-3 align-top whitespace-pre-line"
                     >
-                      {value(r) || "Ikke oppgitt"}
+                      {value(r) || t("cmp.notGiven")}
                     </td>
                   ))}
                 </tr>
@@ -83,10 +89,10 @@ function Group({
                 <td key={r.id} className="p-3">
                   <button
                     className="underline"
-                    aria-label={"Fjern " + r.name + " fra lagrede"}
+                    aria-label={t("cmp.removeAria", { name: r.name })}
                     onClick={() => remove(r.id)}
                   >
-                    Fjern
+                    {t("cmp.remove")}
                   </button>
                 </td>
               ))}
@@ -98,6 +104,8 @@ function Group({
   );
 }
 export default function Suppliers({ hasVenues }: { hasVenues: boolean }) {
+  const t = useTranslations("Suppliers");
+  const locale = useLocale();
   const { ids, toggle, error } = useSaved(supplierKey);
   const [rows, set] = useState<Comparison[] | null>();
   const [revision, retry] = useState(0);
@@ -108,7 +116,7 @@ export default function Suppliers({ hasVenues }: { hasVenues: boolean }) {
     async function load(ids: string[]) {
       const result: Comparison[] = [];
       for (let i = 0; i < ids.length; i += 50) {
-        const items = await savedSuppliers(ids.slice(i, i + 50));
+        const items = await savedSuppliers(ids.slice(i, i + 50), locale);
         if (!current) return;
         if (!items) throw Error();
         result.push(...items);
@@ -121,28 +129,28 @@ export default function Suppliers({ hasVenues }: { hasVenues: boolean }) {
     return () => {
       current = false;
     };
-  }, [ids, revision]);
-  if (error) return <p role="alert">Nettleseren blokkerer lagring.</p>;
+  }, [ids, revision, locale]);
+  if (error) return <p role="alert">{t("cmp.blocked")}</p>;
   if (!ids?.length)
     return ids && !hasVenues ? (
       <p className="rounded-2xl bg-white p-6">
-        Du har ikke lagret noe ennå. Velg en kategori for å komme i gang.
+        {t("cmp.nothing")}
       </p>
     ) : null;
   if (rows === undefined)
-    return <p role="status">Henter lagrede leverandører …</p>;
+    return <p role="status">{t("cmp.loading")}</p>;
   if (!rows)
     return (
       <p role="alert">
-        Kunne ikke hente leverandørene.{" "}
+        {t("cmp.loadFailed")}{" "}
         <button className="underline" onClick={() => retry((n) => n + 1)}>
-          Prøv igjen
+          {t("cmp.retry")}
         </button>
       </p>
     );
   return (
     <>
-      {(Object.keys(supplierNames) as Kind[]).map((kind) => {
+      {(["dj", "photographer", "rental"] as Kind[]).map((kind) => {
         const group = rows
           .filter((r) => r.kind === kind && ids.includes(r.id))
           .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
@@ -154,9 +162,9 @@ export default function Suppliers({ hasVenues }: { hasVenues: boolean }) {
         .filter((id) => !rows.some((r) => r.id === id))
         .map((id) => (
           <p key={id}>
-            En lagret profil er ikke lenger tilgjengelig.{" "}
+            {t("cmp.gone")}{" "}
             <button className="underline" onClick={() => toggle(id)}>
-              Fjern
+              {t("cmp.remove")}
             </button>
           </p>
         ))}

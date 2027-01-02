@@ -6,10 +6,17 @@ export const supplierNames = {
   photographer: "Fotografer",
   rental: "Utstyrsutleie",
 };
-export function prices(row: Pick<Listing, "price_min" | "price_max">) {
+const services = {
+  nb: { both: "Foto og video", video: "Video", photo: "Foto" },
+  en: { both: "Photo and video", video: "Video", photo: "Photo" },
+};
+export function prices(
+  row: Pick<Listing, "price_min" | "price_max">,
+  locale = "nb",
+) {
   return row.price_min === row.price_max
-    ? formatNok(row.price_min)
-    : formatPriceRange(row.price_min, row.price_max);
+    ? formatNok(row.price_min, locale)
+    : formatPriceRange(row.price_min, row.price_max, locale);
 }
 
 export function summary(
@@ -24,24 +31,26 @@ export function summary(
     | "price_max"
     | "details"
   >,
+  locale = "nb",
 ) {
+  const words = locale === "en" ? services.en : services.nb;
   const { id, name, region, kind, details: d } = row;
   return {
     id,
     name,
     kind,
     region,
-    price: prices(row),
+    price: prices(row, locale),
     href: section(kind) + "/" + encodeURIComponent(row.slug),
     focus: tags(d.styles ?? d.genres).join(", ") || str(d.equipment),
     travel: str(d.travel),
     service:
       kind === "photographer"
         ? d.service === "begge"
-          ? "Foto og video"
+          ? words.both
           : d.service === "video"
-            ? "Video"
-            : "Foto"
+            ? words.video
+            : words.photo
         : "",
     delivery: str(d.deliveryTime),
     includes: tags(d.included).join(", "),
@@ -49,7 +58,7 @@ export function summary(
       (p) =>
         p.name +
         " · " +
-        formatNok(+p.price) +
+        formatNok(+p.price, locale) +
         (p.includes ? " — " + p.includes : ""),
     ),
   };

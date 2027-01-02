@@ -2,7 +2,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { configured } from "./server";
 import { savedIds, summary } from "./discovery";
-export async function savedSuppliers(input: unknown) {
+export async function savedSuppliers(input: unknown, locale = "nb") {
   const ids = savedIds(input);
   if (!ids.length) return [];
   if (!configured) return null;
@@ -14,5 +14,5 @@ export async function savedSuppliers(input: unknown) {
     .in("kind", ["dj", "photographer", "rental"])
     .in("id", ids);
   if (error) return null;
-  return data.map(summary);
+  return data.map((row) => summary(row, locale === "en" ? "en" : "nb"));
 }

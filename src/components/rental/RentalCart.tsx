@@ -6,6 +6,7 @@ import { fieldClass } from "@/components/ui/formStyles";
 import { formatNok } from "@/lib/format";
 import { rentalTotal } from "@/lib/rentals";
 import type { RentalItem } from "@/types/rental";
+import { useLocale, useTranslations } from "next-intl";
 
 type Props = {
   items: RentalItem[];
@@ -22,6 +23,8 @@ export default function RentalCart({
   onRemove,
   onSent,
 }: Props) {
+  const t = useTranslations("Rental");
+  const locale = useLocale();
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
   const empty = items.length === 0;
@@ -47,17 +50,15 @@ export default function RentalCart({
       return;
     }
     const body = await res.json().catch(() => ({}));
-    setError(body.error ?? "Noe gikk galt. Prøv igjen.");
+    setError(locale === "nb" && body.error ? body.error : t("error"));
     setStatus("idle");
   }
 
   if (status === "sent") {
     return (
       <div className="rounded-2xl bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-semibold">Forespørselen er kontrollert</h2>
-        <p className="mt-2 text-stone-600">
-          Dette er en test. Ingen bestilling er sendt.
-        </p>
+        <h2 className="text-xl font-semibold">{t("sentTitle")}</h2>
+        <p className="mt-2 text-stone-600">{t("sentText")}</p>
       </div>
     );
   }
@@ -67,12 +68,11 @@ export default function RentalCart({
       onSubmit={onSubmit}
       className="space-y-4 rounded-2xl bg-white p-6 shadow-sm"
     >
-      <h2 className="text-xl font-semibold">Din bestilling</h2>
+      <h2 className="text-xl font-semibold">{t("order")}</h2>
 
       {empty ? (
         <p className="text-stone-500">
-          Ingenting valgt ennå. Trykk «Legg til» på det du trenger. Du kan velge
-          fra flere kategorier.
+          {t("empty")}
         </p>
       ) : (
         <ul className="space-y-2">
@@ -83,10 +83,10 @@ export default function RentalCart({
             >
               <span>{item.name}</span>
               <span className="flex items-center gap-2 whitespace-nowrap">
-                {formatNok(item.price)}
+                {formatNok(item.price, locale)}
                 <button
                   type="button"
-                  aria-label={`Fjern ${item.name}`}
+                  aria-label={t("removeItem", { name: item.name })}
                   onClick={() => onRemove(item.id)}
                   className="h-8 w-8 rounded-full bg-stone-100 hover:bg-stone-200"
                 >
@@ -99,20 +99,25 @@ export default function RentalCart({
       )}
 
       <p className="flex justify-between border-t border-stone-200 pt-3 text-lg font-bold">
-        <span>Estimert total</span>
-        <span>{formatNok(rentalTotal(items))}</span>
+        <span>{t("total")}</span>
+        <span>{formatNok(rentalTotal(items), locale)}</span>
       </p>
 
-      <select name="delivery" className={fieldClass} aria-label="Levering">
-        <option>Levering og oppsett på lokalet</option>
-        <option>Jeg henter selv</option>
+      <select name="delivery" className={fieldClass} aria-label={t("delivery")}>
+        <option value="Levering og oppsett på lokalet">{t("deliveryOn")}</option>
+        <option value="Jeg henter selv">{t("pickup")}</option>
       </select>
-      <input name="name" required placeholder="Navn" className={fieldClass} />
+      <input
+        name="name"
+        required
+        placeholder={t("name")}
+        className={fieldClass}
+      />
       <input
         name="email"
         type="email"
         required
-        placeholder="E-post"
+        placeholder={t("email")}
         className={fieldClass}
       />
 
@@ -122,13 +127,13 @@ export default function RentalCart({
         className="w-full rounded-lg bg-navy-900 py-3 font-semibold text-white hover:bg-navy-700 disabled:bg-stone-400"
       >
         {status === "sending"
-          ? "Sender…"
+          ? t("sending")
           : empty
-            ? "Velg noe først"
-            : `Send forespørsel (${items.length})`}
+            ? t("pickFirst")
+            : t("send", { count: items.length })}
       </button>
       <p className="text-center text-xs text-stone-500">
-        Gratis og uforpliktende. Vi bekrefter tilgjengelighet og endelig pris.
+        {t("free")}
       </p>
     </form>
   );

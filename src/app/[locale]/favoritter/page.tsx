@@ -5,23 +5,27 @@ import { useSaved } from "@/components/venues/Saved";
 import { getAllVenues } from "@/lib/venues";
 import { formatPriceRange } from "@/lib/format";
 import VenueCard from "@/components/venues/VenueCard";
+import { useLocale, useTranslations } from "next-intl";
+import { isEvent } from "@/lib/eventLabel";
 export default function SavedPage() {
+  const t = useTranslations("Saved");
+  const events = useTranslations("Events");
+  const locale = useLocale();
   const { ids } = useSaved();
   const list = getAllVenues().filter((v) => ids?.includes(v.slug));
   return (
     <div className="space-y-6">
-      <h1 className="text-4xl">Lagret</h1>
-      <p>
-        Trykk på hjertet for å lagre i denne nettleseren. Sammenlign
-        leverandører i samme kategori her.
-      </p>
-      <nav aria-label="Finn flere" className="flex flex-wrap gap-3">
-        {[
-          ["Lokaler", "/selskapslokaler"],
-          ["DJ", "/dj"],
-          ["Fotograf", "/fotograf"],
-          ["Utleie", "/utstyr/utleiere"],
-        ].map(([name, href]) => (
+      <h1 className="text-4xl">{t("title")}</h1>
+      <p>{t("intro")}</p>
+      <nav aria-label={t("findMore")} className="flex flex-wrap gap-3">
+        {(
+          [
+            [t("venues"), "/selskapslokaler"],
+            [t("dj"), "/dj"],
+            [t("photographer"), "/fotograf"],
+            [t("rental"), "/utstyr/utleiere"],
+          ] as const
+        ).map(([name, href]) => (
           <Link
             key={href}
             href={href}
@@ -33,10 +37,10 @@ export default function SavedPage() {
       </nav>
       <Suppliers hasVenues={list.length > 0} />
       {!ids ? (
-        <p>Laster …</p>
+        <p>{t("loading")}</p>
       ) : list.length === 0 ? null : (
         <>
-          <h2 className="text-3xl">Lokaler</h2>
+          <h2 className="text-3xl">{t("venues")}</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((v) => (
               <VenueCard venue={v} key={v.slug} />
@@ -48,11 +52,11 @@ export default function SavedPage() {
         <div className="overflow-x-auto rounded-2xl bg-white p-4">
           <table className="w-full text-left text-sm">
             <caption className="p-3 text-left font-serif text-2xl">
-              Sammenlign lokaler
+              {t("compareVenues")}
             </caption>
             <thead>
               <tr>
-                <th scope="col">Lokale</th>
+                <th scope="col">{t("venue")}</th>
                 {list.map((v) => (
                   <th key={v.slug} scope="col" className="min-w-48 p-3">
                     {v.name}
@@ -61,7 +65,13 @@ export default function SavedPage() {
               </tr>
             </thead>
             <tbody>
-              {["Sted", "Pris", "Gjester", "Anledninger", "Fasiliteter"].map(
+              {[
+                t("place"),
+                t("price"),
+                t("guests"),
+                t("occasions"),
+                t("facilities"),
+              ].map(
                 (label, i) => (
                   <tr key={label} className="border-t border-stone-200">
                     <th scope="row">{label}</th>
@@ -70,9 +80,11 @@ export default function SavedPage() {
                         {
                           [
                             v.place,
-                            formatPriceRange(v.priceMin, v.priceMax),
+                            formatPriceRange(v.priceMin, v.priceMax, locale),
                             v.capacity,
-                            v.eventTypes.join(", "),
+                            v.eventTypes
+                              .map((e) => (isEvent(e) ? events(e) : e))
+                              .join(", "),
                             v.facilities.join(", "),
                           ][i]
                         }

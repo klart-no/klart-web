@@ -13,7 +13,7 @@ export const STYLES = [
   "Klassisk",
   "Lys og luftig",
   "Mørk og stemningsfull",
-];
+] as const;
 
 export const SERVICE_LABELS: Record<PhotoService, string> = {
   foto: "Foto",

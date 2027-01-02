@@ -4,10 +4,13 @@
 import { useState } from "react";
 import { formatNok } from "@/lib/format";
 import type { RentalItem } from "@/types/rental";
+import { useLocale, useTranslations } from "next-intl";
 
 type Props = { item: RentalItem; picked: boolean; onToggle: () => void };
 
 export default function RentalItemCard({ item, picked, onToggle }: Props) {
+  const t = useTranslations("Rental");
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const isCar = item.category === "bryllupsbil";
 
@@ -15,7 +18,7 @@ export default function RentalItemCard({ item, picked, onToggle }: Props) {
     <article className="grid overflow-hidden rounded-2xl bg-white shadow-sm sm:grid-cols-[220px_1fr]">
       <div
         role="img"
-        aria-label={`Bilde av ${item.name}`}
+        aria-label={t("imageOf", { name: item.name })}
         className={`flex min-h-44 items-end bg-gradient-to-br p-3 ${item.tone}`}
       >
         <span className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold">
@@ -41,10 +44,10 @@ export default function RentalItemCard({ item, picked, onToggle }: Props) {
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-2">
           <p className="text-lg font-semibold">
-            {isCar && "fra "}
-            {formatNok(item.price)}
+            {isCar && t("from")}
+            {formatNok(item.price, locale)}
             <span className="text-sm font-normal text-stone-500">
-              {isCar ? " per bryllup" : " per arrangement"}
+              {isCar ? t("perWedding") : t("perEvent")}
             </span>
           </p>
           <div className="flex gap-2">
@@ -54,7 +57,7 @@ export default function RentalItemCard({ item, picked, onToggle }: Props) {
               onClick={() => setOpen(!open)}
               className="rounded-lg border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-stone-50"
             >
-              {open ? "Skjul detaljer" : "Se spesifikasjoner"}
+              {open ? t("hide") : t("specs")}
             </button>
             <button
               type="button"
@@ -66,7 +69,7 @@ export default function RentalItemCard({ item, picked, onToggle }: Props) {
                   : "bg-navy-900 text-white hover:bg-navy-700"
               }`}
             >
-              {picked ? "Lagt til ✓" : "Legg til"}
+              {picked ? t("added") : t("add")}
             </button>
           </div>
         </div>

@@ -3,7 +3,6 @@
 import { Link } from "@/i18n/navigation";
 import { SaveButton } from "../venues/Saved";
 import {
-  supplierNames,
   prices,
   searchQuery,
   keywordMatch,
@@ -15,10 +14,7 @@ import { issue } from "@/lib/diagnostics";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { parseVendorSearch } from "@/lib/vendors";
-import {
-  parsePhotographerSearch,
-  PHOTO_PRICE_OPTIONS,
-} from "@/lib/photographers";
+import { parsePhotographerSearch } from "@/lib/photographers";
 import VendorFilterForm from "@/components/vendors/VendorFilterForm";
 import PhotographerFilters from "@/components/photographer/PhotographerFilters";
 import { formatNok } from "@/lib/format";
@@ -33,9 +29,13 @@ import {
   packages,
   section,
   matches,
+  type FieldKey,
+  type LinkKey,
 } from "./model";
 import { sign, columns, configured } from "./server";
+import { getLocale, getTranslations } from "next-intl/server";
 type Search = Promise<Record<string, string | string[] | undefined>>;
+
 const unavailable = () => <p role="alert">{issue("SUP-003", "unavailable")}</p>;
 function publicRows(kind: Kind) {
   return createAdminClient()
@@ -45,16 +45,17 @@ function publicRows(kind: Kind) {
     .eq("status", "published")
     .not("owner_user_id", "is", null);
 }
-function label(r: Listing) {
+type T = Awaited<ReturnType<typeof getTranslations<"Suppliers">>>;
+function label(r: Listing, t: T) {
   return r.kind === "rental"
-    ? "Utleie"
+    ? t("label.rental")
     : r.kind === "dj"
-      ? "DJ"
+      ? t("label.dj")
       : r.details.service === "begge"
-        ? "Foto og video"
+        ? t("label.both")
         : r.details.service === "video"
-          ? "Video"
-          : "Foto";
+          ? t("label.video")
+          : t("label.photo");
 }
 function filters(kind: Kind, params: Awaited<Search>) {
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
@@ -83,8 +84,10 @@ async function Card({
   query: string;
   image?: string;
 }) {
+  const t = await getTranslations("Suppliers");
+  const locale = await getLocale();
   const [cover] = image ? [{ url: image }] : await sign(row, true);
-  const card = summary(row);
+  const card = summary(row, locale);
   const highlights =
     card.focus ||
     packages(row.details.packages)
@@ -95,7 +98,7 @@ async function Card({
     <article className="relative min-w-0 overflow-hidden rounded-3xl bg-white shadow-sm transition hover:shadow-lg">
       {image ? (
         <span className="absolute top-3 right-3 rounded-full bg-navy-950 px-3 py-2 text-sm text-white">
-          Demo
+          {t("demo")}
         </span>
       ) : (
         <SaveButton supplier slug={row.id} name={row.name} />
@@ -128,15 +131,15 @@ async function Card({
         )}
         <div className="flex flex-1 flex-col gap-2 p-5">
           <p className="text-sm text-gold-700">
-            {label(row)} · {row.region}
-            {card.travel.startsWith("Hele Norge") && " · Hele Norge"}
+            {label(row, t)} · {row.region}
+            {card.travel.startsWith("Hele Norge") && " · " + t("allNorway")}
           </p>
           <h2 className="break-words text-3xl">{row.name}</h2>
           <p className="mb-2 line-clamp-2 break-words text-stone-600">
             {highlights || row.about}
           </p>
           <span className="mt-auto text-sm font-medium text-gold-700">
-            Se profil →
+            {t("viewProfile")}
           </span>
         </div>
       </a>
@@ -155,6 +158,8 @@ export async function SupplierDirectory({
   kind: Kind;
   searchParams: Search;
 }) {
+  const t = await getTranslations("Suppliers");
+  const locale = await getLocale();
   const search = filters(kind, await searchParams),
     photo = kind === "photographer",
     base = demo ? "/demo" : section(kind);
@@ -173,28 +178,38 @@ export async function SupplierDirectory({
   const query = searchQuery(params);
   const shared = searchQuery({ region: search.region, date: search.date });
   const hint = {
-    dj: "F.eks. jazz eller lys",
-    photographer: "F.eks. dokumentarisk",
-    rental: "F.eks. fotoboks",
+    dj: t("hintDj"),
+    photographer: t("hintPhotographer"),
+    rental: t("hintRental"),
   }[kind];
+  const upTo = (n: number) => t("upTo", { amount: formatNok(n, locale) });
+  const steps = (values: number[]) => [
+    { value: "", label: t("allPrices") },
+    ...values.map((n) => ({ value: String(n), label: upTo(n) })),
+  ];
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="mb-2 text-4xl">{supplierNames[kind]}</h1>
+          <h1 className="mb-2 text-4xl">{t(`kind.${kind}`)}</h1>
           {demo ? (
-            <p>Velg en profil og hent et prøvetilbud.</p>
+            <p>{t("demoPrompt")}</p>
           ) : (
             <p className="text-stone-600">
-              Bruk hjertet for å{" "}
-              <Link href="/favoritter" className="underline underline-offset-4">
-                sammenligne lagrede leverandører
-              </Link>
-              .
+              {t.rich("saveHint", {
+                link: (chunks) => (
+                  <Link
+                    href="/favoritter"
+                    className="underline underline-offset-4"
+                  >
+                    {chunks}
+                  </Link>
+                ),
+              })}
             </p>
           )}
         </div>
-        <nav aria-label="Velg tjeneste" className="flex flex-wrap gap-2">
+        <nav aria-label={t("chooseService")} className="flex flex-wrap gap-2">
           {Object.entries(supplierTypes).map(([key, item]) => (
             <a
               key={key}
@@ -216,7 +231,7 @@ export async function SupplierDirectory({
                   : "border border-stone-300 hover:bg-white")
               }
             >
-              {item.label}
+              {t(`tab.${key as Kind}`)}
             </a>
           ))}
         </nav>
@@ -231,15 +246,10 @@ export async function SupplierDirectory({
           hint={hint}
           priceOptions={
             photo
-              ? PHOTO_PRICE_OPTIONS
+              ? steps([15000, 25000, 40000])
               : kind === "rental"
-                ? [
-                    { value: "", label: "Alle priser" },
-                    { value: "2000", label: "Opptil 2 000 kr" },
-                    { value: "5000", label: "Opptil 5 000 kr" },
-                    { value: "10000", label: "Opptil 10 000 kr" },
-                  ]
-                : undefined
+                ? steps([2000, 5000, 10000])
+                : steps([8000, 12000, 16000])
           }
         >
           {photo && <PhotographerFilters search={search} />}
@@ -248,35 +258,40 @@ export async function SupplierDirectory({
       {!data.length ? (
         <div className="rounded-3xl bg-white p-10 text-center">
           <h2 className="mb-3 text-3xl">
-            Vi tar imot de første{" "}
-            {kind === "rental" ? "utleierne" : photo ? "fotografene" : "DJ-ene"}
+            {t(
+              kind === "rental"
+                ? "firstRental"
+                : photo
+                  ? "firstPhotographer"
+                  : "firstDj",
+            )}
           </h2>
-          <p>Her vises profilene så snart de er godkjent.</p>
+          <p>{t("emptyText")}</p>
           <a
             className="mt-5 inline-block rounded-full bg-navy-900 px-6 py-3 text-white"
             href={base + "/registrer"}
           >
-            Registrer deg gratis →
+            {t("register")}
           </a>
         </div>
       ) : !results.length ? (
         <div className="rounded-2xl bg-white p-8 text-center">
-          <h2 className="text-2xl">Ingen treff med disse filtrene</h2>
+          <h2 className="text-2xl">{t("noMatch")}</h2>
           <a className="mt-3 inline-block underline" href={reset}>
-            Vis alle
+            {t("showAll")}
           </a>
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>
-              <strong>{results.length} treff</strong>
-              {search.date && !demo && " · Bekreft datoen med leverandøren."}
+              <strong>{t("hits", { count: results.length })}</strong>
+              {search.date && !demo && t("confirmDate")}
             </p>
             <div className="flex gap-4">
               {searchQuery(search) && (
                 <a href={reset} className="underline">
-                  Nullstill
+                  {t("reset")}
                 </a>
               )}
               <a
@@ -286,7 +301,7 @@ export async function SupplierDirectory({
                 }
                 className="underline"
               >
-                {search.sort ? "Sorter etter navn" : "Laveste startpris først"}
+                {search.sort ? t("sortByName") : t("sortByPrice")}
               </a>
             </div>
           </div>
@@ -306,16 +321,16 @@ export async function SupplierDirectory({
         <div className="flex flex-wrap gap-5 text-sm underline">
           {process.env.SITE_PASSWORD && (
             <Link href={"/demo?kind=" + kind}>
-              Prøv med fiktive leverandører →
+              {t("tryDemo")}
             </Link>
           )}
           {kind === "rental" && (
             <Link href="/utstyr/fotoboks">
-              Se eksempler på utstyr og priser →
+              {t("rentalExamples")}
             </Link>
           )}
           {!!data.length && (
-            <a href={base + "/registrer"}>Bli leverandør gratis →</a>
+            <a href={base + "/registrer"}>{t("becomeFree")}</a>
           )}
         </div>
       )}
@@ -330,6 +345,8 @@ export async function Profile({
   row: Listing;
   live?: boolean;
 }) {
+  const t = await getTranslations("Suppliers");
+  const locale = await getLocale();
   const files = await sign(r),
     d = r.details;
   const styles = tags(d.styles ?? d.genres);
@@ -338,7 +355,7 @@ export async function Profile({
       <header className="relative space-y-2 pr-14">
         {live && <SaveButton supplier slug={r.id} name={r.name} />}
         <p className="text-sm text-gold-700">
-          {label(r)} · {r.region}
+          {label(r, t)} · {r.region}
         </p>
         {live ? (
           <h1 className="text-4xl">{r.name}</h1>
@@ -346,10 +363,10 @@ export async function Profile({
           <h2 className="text-4xl">{r.name}</h2>
         )}
         <p>{styles.join(" · ")}</p>
-        <strong>{prices(r)}</strong>
+        <strong>{prices(r, locale)}</strong>
         {live && packages(d.packages).length > 0 && (
           <a className="ml-3 inline-block text-sm underline" href="#pakker">
-            Se pakker ↓
+            {t("seePackages")}
           </a>
         )}
       </header>
@@ -358,7 +375,7 @@ export async function Profile({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {files.map((f, i) =>
             !f.url ? (
-              <p key={i}>Fil utilgjengelig</p>
+              <p key={i}>{t("fileMissing")}</p>
             ) : f.group === "video" ? (
               <video
                 key={i}
@@ -373,7 +390,7 @@ export async function Profile({
                   loading="lazy"
                   className="aspect-square w-full rounded-xl object-cover"
                   src={f.url}
-                  alt={r.name + " · bilde " + (i + 1)}
+                  alt={t("imageN", { name: r.name, n: i + 1 })}
                 />
               </a>
             ),
@@ -387,28 +404,30 @@ export async function Profile({
           className="scroll-mt-5 rounded-xl bg-stone-50 p-4"
         >
           <h3 className="text-xl">
-            {p.name} · {formatNok(+p.price)}
+            {p.name} · {formatNok(+p.price, locale)}
           </h3>
           {p.includes}
         </section>
       ))}
       {!!tags(d.included).length && (
-        <p>Inkludert · {tags(d.included).join(", ")}</p>
+        <p>{t("included", { list: tags(d.included).join(", ") })}</p>
       )}
       <dl className="grid gap-3 sm:grid-cols-2">
-        {Object.entries(fields).map(
-          ([k, title]) =>
+        {(Object.keys(fields) as FieldKey[]).map(
+          (k) =>
             str(d[k]) && (
               <div key={k}>
-                <dt className="text-sm text-stone-500">{title}</dt>
+                <dt className="text-sm text-stone-500">
+                  {t(`field.${k}`)}
+                </dt>
                 <dd>{str(d[k])}</dd>
               </div>
             ),
         )}
       </dl>
       <div className="flex flex-wrap gap-5">
-        {Object.entries(links).map(
-          ([k, title]) =>
+        {(Object.keys(links) as LinkKey[]).map(
+          (k) =>
             link(d[k]) && (
               <a
                 className="underline"
@@ -417,13 +436,13 @@ export async function Profile({
                 rel="nofollow noreferrer"
                 target="_blank"
               >
-                {title} ↗
+                {t(`link.${k}`)} ↗
               </a>
             ),
         )}
       </div>
       <p className="border-t border-stone-200 pt-4">
-        Kontakt · {r.contact_email}
+        {t("contact", { email: r.contact_email })}
       </p>
     </article>
   );
@@ -438,6 +457,7 @@ export async function Detail({
   searchParams: Search;
 }) {
   if (!configured) return unavailable();
+  const t = await getTranslations("Suppliers");
   const { data, error } = await publicRows(kind)
     .eq("slug", (await params).slug)
     .maybeSingle();
@@ -450,7 +470,7 @@ export async function Detail({
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <a href={saved ? "/favoritter" : section(kind) + searchQuery(search)}>
-        ← {saved ? "Tilbake til Lagret" : "Tilbake til søkeresultater"}
+        ← {saved ? t("backSaved") : t("backResults")}
       </a>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem]">
         <Profile row={row} live />
@@ -462,7 +482,7 @@ export async function Detail({
             blocked={row.listing_busy_dates.map((d) => d.date)}
           />
           <Link className="block text-center text-sm underline" href="/favoritter">
-            Sammenlign lagrede leverandører →
+            {t("compareSaved")}
           </Link>
         </aside>
       </div>
